@@ -19,29 +19,27 @@ const groups = await getHazardGroups();
       the counts below add up to more than the number of recalls.
     </p>
 
-    {
-      groups.length === 0 ? (
-        <div class="alert alert-info">
-          <span>No hazards to show yet — the recall database has not been populated.</span>
-        </div>
-      ) : (
-        <ul class="grid gap-3 sm:grid-cols-2">
-          {groups.map(group => (
-            <li>
-              <a
-                href={withBase(`/hazards/${group.slug}/`)}
-                class="surface card flex-row items-center justify-between gap-3 p-4 transition-colors hover:border-primary"
-              >
-                <span class="flex min-w-0 items-center gap-3">
-                  <CategoryIcon slug={group.slug} />
-                  <span class="font-semibold">{group.name}</span>
-                </span>
-                <span class="badge badge-neutral shrink-0">{group.recalls.length}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    {groups.length === 0 ? (
+      <div class="alert alert-info">
+        <span>No hazards to show yet — the recall database has not been populated.</span>
+      </div>
+    ) : (
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {groups.map(group => (
+          <li>
+            <a
+              href={withBase(`/hazards/${group.slug}/`)}
+              class="surface card flex-row items-center justify-between gap-3 p-4 transition-colors hover:border-primary"
+            >
+              <span class="flex min-w-0 items-center gap-3">
+                <CategoryIcon slug={group.slug} />
+                <span class="font-semibold">{group.name}</span>
+              </span>
+              <span class="badge badge-neutral shrink-0">{group.recalls.length}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
   </main>
 </Layout>
