@@ -17,32 +17,33 @@ const groups = await getProductTypeGroups();
     <p class="mb-6 text-base-content/80">
       Recalls grouped by the kind of item. A recall can cover more than one kind, so it may appear
       in several groups. If you can't find your item here, try{' '}
-      <a href={withBase('/recalls/')} class="link link-primary">searching</a> by brand or product name.
+      <a href={withBase('/recalls/')} class="link link-primary">
+        searching
+      </a>{' '}
+      by brand or product name.
     </p>
 
-    {
-      groups.length === 0 ? (
-        <div class="alert alert-info">
-          <span>No products to show yet — the recall database has not been populated.</span>
-        </div>
-      ) : (
-        <ul class="grid gap-3 sm:grid-cols-2">
-          {groups.map(group => (
-            <li>
-              <a
-                href={withBase(`/products/${group.slug}/`)}
-                class="surface card flex-row items-center justify-between gap-3 p-4 transition-colors hover:border-primary"
-              >
-                <span class="flex min-w-0 items-center gap-3">
-                  <CategoryIcon slug={group.slug} />
-                  <span class="font-semibold">{group.name}</span>
-                </span>
-                <span class="badge badge-neutral shrink-0">{group.recalls.length}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    {groups.length === 0 ? (
+      <div class="alert alert-info">
+        <span>No products to show yet — the recall database has not been populated.</span>
+      </div>
+    ) : (
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {groups.map(group => (
+          <li>
+            <a
+              href={withBase(`/products/${group.slug}/`)}
+              class="surface card flex-row items-center justify-between gap-3 p-4 transition-colors hover:border-primary"
+            >
+              <span class="flex min-w-0 items-center gap-3">
+                <CategoryIcon slug={group.slug} />
+                <span class="font-semibold">{group.name}</span>
+              </span>
+              <span class="badge badge-neutral shrink-0">{group.recalls.length}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
   </main>
 </Layout>

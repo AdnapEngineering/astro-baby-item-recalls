@@ -42,17 +42,19 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
     </a>
     <h1 class="mb-2 text-2xl font-bold">{group.name}</h1>
     <p class="mb-6 text-base-content/80">
-      {count} recall{count === 1 ? '' : 's'} with this hazard, newest first{
-        paged && `; showing ${page.start + 1}–${page.end + 1}`
-      }. To narrow by brand or product type, <a
-        href={withBase(`/recalls/?hazard=${group.slug}`)}
-        class="link link-primary">search within these recalls</a
-      >.
+      {count} recall{count === 1 ? '' : 's'} with this hazard, newest first
+      {paged && `; showing ${page.start + 1}–${page.end + 1}`}. To narrow by brand or product type,{' '}
+      <a href={withBase(`/recalls/?hazard=${group.slug}`)} class="link link-primary">
+        search within these recalls
+      </a>
+      .
     </p>
 
     {/* No client directive: the rows render to static HTML here, with no JS shipped. */}
     <ul class="space-y-3">
-      {page.data.map(recall => <RecallListItem recall={recall} />)}
+      {page.data.map(recall => (
+        <RecallListItem recall={recall} />
+      ))}
     </ul>
 
     <PageLinks page={page} firstPage={`/hazards/${group.slug}/`} />

@@ -11,142 +11,140 @@ const { photos, title } = Astro.props;
 const many = photos.length > 1;
 ---
 
-{
-  photos.length > 0 && (
-    <section
-      class="mb-6"
-      aria-label="Product photos"
-      aria-roledescription={many ? 'carousel' : undefined}
-      data-photo-slider
-    >
-      {/* A scroll-snap track: it swipes and scrolls on its own, so every photo stays
+{photos.length > 0 && (
+  <section
+    class="mb-6"
+    aria-label="Product photos"
+    aria-roledescription={many ? 'carousel' : undefined}
+    data-photo-slider
+  >
+    {/* A scroll-snap track: it swipes and scrolls on its own, so every photo stays
           reachable without JavaScript. The script below only adds the buttons and counter.
           Focusable because a scrollable region must be operable from the keyboard.
           The first photo is usually the page's largest element, so it loads eagerly and first;
           the rest stay lazy. */}
-      <div
-        class="photo-track flex snap-x snap-mandatory overflow-x-auto rounded-box bg-base-200"
-        tabindex={many ? 0 : undefined}
-        role={many ? 'group' : undefined}
-        aria-label={many ? `${photos.length} photos; scroll sideways to see each` : undefined}
-        data-track
-      >
-        {photos.map((photo, index) => (
-          <figure class="w-full shrink-0 snap-center p-4" data-slide>
-            <img
-              src={photo.url}
-              alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
-              class="mx-auto h-72 max-w-full object-contain sm:h-96"
-              loading={index === 0 ? 'eager' : 'lazy'}
-              fetchpriority={index === 0 ? 'high' : undefined}
-              decoding="async"
-              data-slide-img
-              data-caption={photo.caption ?? ''}
-            />
-            {photo.caption && (
-              <figcaption class="mt-2 text-center text-sm text-base-content/70">
-                {photo.caption}
-              </figcaption>
-            )}
-          </figure>
-        ))}
-      </div>
+    <div
+      class="photo-track flex snap-x snap-mandatory overflow-x-auto rounded-box bg-base-200"
+      tabindex={many ? 0 : undefined}
+      role={many ? 'group' : undefined}
+      aria-label={many ? `${photos.length} photos; scroll sideways to see each` : undefined}
+      data-track
+    >
+      {photos.map((photo, index) => (
+        <figure class="w-full shrink-0 snap-center p-4" data-slide>
+          <img
+            src={photo.url}
+            alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
+            class="mx-auto h-72 max-w-full object-contain sm:h-96"
+            loading={index === 0 ? 'eager' : 'lazy'}
+            fetchpriority={index === 0 ? 'high' : undefined}
+            decoding="async"
+            data-slide-img
+            data-caption={photo.caption ?? ''}
+          />
+          {photo.caption && (
+            <figcaption class="mt-2 text-center text-sm text-base-content/70">
+              {photo.caption}
+            </figcaption>
+          )}
+        </figure>
+      ))}
+    </div>
 
-      <div class="mt-2 flex flex-wrap items-center justify-between gap-2" data-controls hidden>
-        {many ? (
-          <>
-            <button type="button" class="btn btn-sm" data-prev>
-              <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
-            </button>
-            <p class="text-sm" aria-live="polite" data-counter>
-              Photo 1 of {photos.length}
-            </p>
-            <div class="flex items-center gap-2">
-              <button type="button" class="btn btn-sm btn-outline" data-zoom>
-                View full size
-              </button>
-              <button type="button" class="btn btn-sm" data-next>
-                Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </>
-        ) : (
-          <div class="ml-auto">
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-2" data-controls hidden>
+      {many ? (
+        <>
+          <button type="button" class="btn btn-sm" data-prev>
+            <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
+          </button>
+          <p class="text-sm" aria-live="polite" data-counter>
+            Photo 1 of {photos.length}
+          </p>
+          <div class="flex items-center gap-2">
             <button type="button" class="btn btn-sm btn-outline" data-zoom>
               View full size
             </button>
-          </div>
-        )}
-      </div>
-
-      {many && (
-        <div
-          class="mt-2 flex gap-2 overflow-x-auto pb-1"
-          role="group"
-          aria-label="Choose a photo"
-          data-thumbs
-          hidden
-        >
-          {photos.map((photo, index) => (
-            <button
-              type="button"
-              class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-white p-1 transition-colors hover:border-primary"
-              aria-label={`Show photo ${index + 1} of ${photos.length}`}
-              aria-current={index === 0 ? 'true' : undefined}
-              data-thumb={index}
-            >
-              <img
-                src={photo.url}
-                alt=""
-                aria-hidden="true"
-                class="h-full w-full object-contain"
-                loading="lazy"
-                decoding="async"
-              />
+            <button type="button" class="btn btn-sm" data-next>
+              Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
             </button>
-          ))}
-        </div>
-      )}
-
-      {many && (
-        <noscript>
-          <p class="mt-2 text-center text-sm">
-            {photos.length} photos — scroll sideways to see each.
-          </p>
-        </noscript>
-      )}
-
-      <dialog class="modal" aria-label="Full size product photo" data-lightbox>
-        <div class="modal-box max-w-4xl bg-base-100 p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-sm font-medium text-base-content/70" data-lightbox-title />
-            <form method="dialog">
-              <button type="submit" class="btn btn-sm btn-outline">
-                Close
-              </button>
-            </form>
           </div>
-          <figure class="rounded-box bg-base-200 p-2">
-            <img
-              src=""
-              alt=""
-              class="mx-auto max-h-[75vh] max-w-full object-contain"
-              data-lightbox-img
-            />
-            <figcaption
-              class="mt-2 text-center text-sm text-base-content/80"
-              data-lightbox-caption
-              hidden
-            />
-          </figure>
+        </>
+      ) : (
+        <div class="ml-auto">
+          <button type="button" class="btn btn-sm btn-outline" data-zoom>
+            View full size
+          </button>
         </div>
-        <form method="dialog" class="modal-backdrop">
-          <button type="submit">Close</button>
-        </form>
-      </dialog>
-    </section>
-  )
-}
+      )}
+    </div>
+
+    {many && (
+      <div
+        class="mt-2 flex gap-2 overflow-x-auto pb-1"
+        role="group"
+        aria-label="Choose a photo"
+        data-thumbs
+        hidden
+      >
+        {photos.map((photo, index) => (
+          <button
+            type="button"
+            class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-white p-1 transition-colors hover:border-primary"
+            aria-label={`Show photo ${index + 1} of ${photos.length}`}
+            aria-current={index === 0 ? 'true' : undefined}
+            data-thumb={index}
+          >
+            <img
+              src={photo.url}
+              alt=""
+              aria-hidden="true"
+              class="h-full w-full object-contain"
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+        ))}
+      </div>
+    )}
+
+    {many && (
+      <noscript>
+        <p class="mt-2 text-center text-sm">
+          {photos.length} photos — scroll sideways to see each.
+        </p>
+      </noscript>
+    )}
+
+    <dialog class="modal" aria-label="Full size product photo" data-lightbox>
+      <div class="modal-box max-w-4xl bg-base-100 p-4">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <p class="text-sm font-medium text-base-content/70" data-lightbox-title />
+          <form method="dialog">
+            <button type="submit" class="btn btn-sm btn-outline">
+              Close
+            </button>
+          </form>
+        </div>
+        <figure class="rounded-box bg-base-200 p-2">
+          <img
+            src=""
+            alt=""
+            class="mx-auto max-h-[75vh] max-w-full object-contain"
+            data-lightbox-img
+          />
+          <figcaption
+            class="mt-2 text-center text-sm text-base-content/80"
+            data-lightbox-caption
+            hidden
+          />
+        </figure>
+      </div>
+      <form method="dialog" class="modal-backdrop">
+        <button type="submit">Close</button>
+      </form>
+    </dialog>
+  </section>
+)}
 
 <style>
   .photo-track {

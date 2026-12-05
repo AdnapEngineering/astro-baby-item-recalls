@@ -30,22 +30,20 @@ const types = PRODUCT_TYPES.filter(p =>
     <p class="mb-6 text-base-content/80">
       Type a product, brand, or store to check whether something you own has been recalled.
     </p>
-    {
-      details.length === 0 ? (
-        <div class="alert alert-info">
-          <span>No recalls to show yet — the recall database has not been populated.</span>
-        </div>
-      ) : (
-        <RecallSearch
-          initial={initial}
-          total={details.length}
-          pageSize={LIST_PAGE_SIZE}
-          indexUrl={withBase('/recalls/search-index.json')}
-          hazards={hazards}
-          types={types}
-          client:load
-        />
-      )
-    }
+    {details.length === 0 ? (
+      <div class="alert alert-info">
+        <span>No recalls to show yet — the recall database has not been populated.</span>
+      </div>
+    ) : (
+      <RecallSearch
+        initial={initial}
+        total={details.length}
+        pageSize={LIST_PAGE_SIZE}
+        indexUrl={withBase('/recalls/search-index.json')}
+        hazards={hazards}
+        types={types}
+        client:load
+      />
+    )}
   </main>
 </Layout>

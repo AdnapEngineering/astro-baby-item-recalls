@@ -52,39 +52,39 @@ const lastUpdated = details.reduce<string | null>(
             class="input min-w-0 w-full"
             placeholder="e.g. crib, stroller, Walmart"
           />
-          <button type="submit" class="btn btn-primary">Search</button>
+          <button type="submit" class="btn btn-primary">
+            Search
+          </button>
         </div>
       </form>
 
-      {
-        (topProducts.length > 0 || topHazards.length > 0) && (
-          <div class="mb-5">
-            <p class="mb-2 text-sm font-medium text-base-content/80">Quick browse</p>
-            <ul class="flex flex-wrap gap-2" aria-label="Popular recall categories">
-              {topProducts.map(group => (
-                <li>
-                  <a
-                    href={withBase(`/products/${group.slug}/`)}
-                    class="badge badge-info hover:underline"
-                  >
-                    {group.name}
-                  </a>
-                </li>
-              ))}
-              {topHazards.map(group => (
-                <li>
-                  <a
-                    href={withBase(`/hazards/${group.slug}/`)}
-                    class="badge badge-warning hover:underline"
-                  >
-                    {group.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      }
+      {(topProducts.length > 0 || topHazards.length > 0) && (
+        <div class="mb-5">
+          <p class="mb-2 text-sm font-medium text-base-content/80">Quick browse</p>
+          <ul class="flex flex-wrap gap-2" aria-label="Popular recall categories">
+            {topProducts.map(group => (
+              <li>
+                <a
+                  href={withBase(`/products/${group.slug}/`)}
+                  class="badge badge-info hover:underline"
+                >
+                  {group.name}
+                </a>
+              </li>
+            ))}
+            {topHazards.map(group => (
+              <li>
+                <a
+                  href={withBase(`/hazards/${group.slug}/`)}
+                  class="badge badge-warning hover:underline"
+                >
+                  {group.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <h2 class="mb-2 text-lg font-semibold">How to check a product</h2>
       <ol class="mb-4 list-inside list-decimal space-y-1">
@@ -96,44 +96,40 @@ const lastUpdated = details.reduce<string | null>(
         </li>
       </ol>
 
-      {
-        lastUpdated && (
-          <p class="text-sm text-base-content/70">
-            Recall data last updated{' '}
-            <time datetime={lastUpdated}>{formatRecallDate(lastUpdated)}</time>.
-          </p>
-        )
-      }
+      {lastUpdated && (
+        <p class="text-sm text-base-content/70">
+          Recall data last updated{' '}
+          <time datetime={lastUpdated}>{formatRecallDate(lastUpdated)}</time>.
+        </p>
+      )}
     </section>
 
     <section>
       <h2 class="mb-4 text-2xl font-bold">Latest recalls</h2>
-      {
-        latest.length === 0 ? (
-          <div class="alert alert-info">
-            <span>No recalls to show yet — the recall database has not been populated.</span>
-          </div>
-        ) : (
-          <>
-            <ul class="mb-4 space-y-3">
-              {latest.map(recall => (
-                <RecallListItem recall={recall} headingLevel={3} />
-              ))}
-            </ul>
-            <p class="flex flex-wrap gap-4">
-              <a href={withBase('/recalls/')} class="link link-primary">
-                Search all {details.length} recalls →
-              </a>
-              <a href={withBase('/products/')} class="link link-primary">
-                Browse recalls by product →
-              </a>
-              <a href={withBase('/hazards/')} class="link link-primary">
-                Browse recalls by hazard →
-              </a>
-            </p>
-          </>
-        )
-      }
+      {latest.length === 0 ? (
+        <div class="alert alert-info">
+          <span>No recalls to show yet — the recall database has not been populated.</span>
+        </div>
+      ) : (
+        <>
+          <ul class="mb-4 space-y-3">
+            {latest.map(recall => (
+              <RecallListItem recall={recall} headingLevel={3} />
+            ))}
+          </ul>
+          <p class="flex flex-wrap gap-4">
+            <a href={withBase('/recalls/')} class="link link-primary">
+              Search all {details.length} recalls →
+            </a>
+            <a href={withBase('/products/')} class="link link-primary">
+              Browse recalls by product →
+            </a>
+            <a href={withBase('/hazards/')} class="link link-primary">
+              Browse recalls by hazard →
+            </a>
+          </p>
+        </>
+      )}
     </section>
   </main>
 </Layout>
