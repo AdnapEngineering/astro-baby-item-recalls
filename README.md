@@ -4,13 +4,23 @@ A web application built with Astro that surfaces children's product recalls from
 
 This project aims to provide a user experience similar to the CPSC's SaferProducts.gov Public Search, focusing specifically on baby item recalls.
 
+## Why
+
+[cpsc.gov/Recalls](https://www.cpsc.gov/Recalls) publishes every consumer product recall, but it has no usable filter for baby and children's products: the API's category fields come back empty, so a parent checking a crib has to scroll past space heaters and power tools. Car seats are a second gap. They are regulated by NHTSA, not the CPSC, so they never appear in the CPSC data at all.
+
+The alternatives each cover part of this. Kids In Danger and Babylist send newsletters and curated lists (Babylist only includes major brands or recalls over about 1,000 units), Consumer Reports keeps an edited list that is partly paywalled, and parenting sites publish articles that go stale. None is a complete, searchable, daily-updated list of children's product recalls. This site is that list: every CPSC recall that matches a children's-product keyword (see [How it works](#how-it-works)), plus every NHTSA child-seat recall since 2010, browsable by product type and hazard.
+
 ## How it works
 
-Recall data is **not** fetched from the CPSC at page load. A scheduled ingest job pulls from the CPSC API into a [Turso](https://turso.tech) (libSQL) database, and the site is statically built from that database. This keeps pages fast and independent of CPSC API availability, at the cost of one extra moving part: **new data only reaches the site when the site is rebuilt**, which the workflows handle automatically.
+Recall data is **not** fetched from the agencies at page load. A scheduled ingest job pulls from the CPSC API and the NHTSA recalls flat file into a [Turso](https://turso.tech) (libSQL) database, and the site is statically built from that database. This keeps pages fast and independent of CPSC API availability, at the cost of one extra moving part: **new data only reaches the site when the site is rebuilt**, which the workflows handle automatically.
 
 ```
-CPSC API  ──ingest──▶  Turso  ──astro build──▶  static site  ──▶  GitHub Pages
+CPSC API ──────────ingest──────┐
+                               ▼
+NHTSA flat file ──ingest:nhtsa──▶  Turso  ──astro build──▶  static site  ──▶  GitHub Pages
 ```
+
+Car seat recalls come from NHTSA, since the CPSC does not regulate them. NHTSA has a recalls API, but it looks recalls up by vehicle make, model and year, with no way to list car seat recalls. So `scripts/ingest-nhtsa.ts` downloads [`FLAT_RCL_POST_2010.zip`](https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip) (about 15 MB, refreshed daily; field list in [`RCL.txt`](https://static.nhtsa.gov/odi/ffdd/rcl/RCL.txt)), keeps the rows whose `RCLTYPECD` is `C` (child restraint), and groups them into one recall per campaign, in the same shape as a CPSC record — see [`src/lib/nhtsa.ts`](src/lib/nhtsa.ts). Each NHTSA recall is stored with `source = 'nhtsa'`, a synthetic `recall_id` of 1,000,000,000 plus the campaign's digits (CPSC IDs are five digits), and the campaign number as its recall number; its page lives at `/recalls/nhtsa-<campaign>/`. NHTSA publishes no photos, retailers or injury counts, so those sections are absent on car seat pages, and its remedy options are read from the corrective-action text.
 
 The CPSC API has no usable product category field, so children's products are identified by keyword matching against the recall title, description, product names, and hazard text. That term list lives in [`src/lib/recalls.ts`](src/lib/recalls.ts) and is the main knob for tuning what the site shows.
 
@@ -51,6 +61,9 @@ Product types (cribs and sleep, car seats, strollers, feeding, bath, furniture, 
 | `src/lib/product-types.ts`    | Build-time grouping of recalls by product type, with the coverage log line                   |
 | `src/db/migrations/`          | Hand-written SQL migrations, applied manually to an existing database                        |
 | `scripts/ingest.ts`           | The ingest job — fetches CPSC recalls and upserts into Turso                                 |
+| `scripts/ingest-nhtsa.ts`     | The NHTSA ingest — downloads the recalls flat file and upserts its car seat campaigns        |
+| `scripts/fetch-nhtsa.ts`      | Downloads the flat file with retries and streams its child-seat rows through `unzip -p`      |
+| `src/lib/nhtsa.ts`            | NHTSA row parsing, campaign grouping, and conversion to the CPSC record shape                |
 | `scripts/fetch-recalls.ts`    | Fetches the window in 7-day chunks, retrying CPSC outages with backoff                       |
 | `scripts/upsert-recall.ts`    | One recall's writes, as a single atomic `db.batch`                                           |
 | `scripts/remove-stale.ts`     | Removes recalls CPSC has withdrawn or whose RecallID it reused for another recall            |
@@ -75,7 +88,7 @@ DATABASE_AUTH_TOKEN=your-token
 
 Both are optional locally — without `DATABASE_URL` the client falls back to a local SQLite file at `file:./data/recalls.db`. The fallback is skipped in CI (where `CI` is set): a missing `DATABASE_URL` stops the build with a clear error, and a CI build that finds no recalls fails rather than publishing an empty site.
 
-For an existing database, apply the files in [`src/db/migrations/`](src/db/migrations/) in order, once each, **before** deploying the code that needs them — the ingest and the build both fail against a database missing a column the schema declares. Then run a wider ingest, such as `INGEST_DAYS=200 npm run ingest`, to fill the new columns (product identifiers, the full photo list, company names) for existing recalls in that date window. Recalls outside the window keep working: they show their single stored photo.
+For an existing database, apply the files in [`src/db/migrations/`](src/db/migrations/) in order, once each, **before** deploying the code that needs them — the ingest and the build both fail against a database missing a column the schema declares. Then run a wider ingest, such as `INGEST_DAYS=200 npm run ingest`, to fill the new columns (product identifiers, the full photo list, company names) for existing recalls in that date window. Recalls outside the window keep working: they show their single stored photo. `0003_recall_source.sql` adds `source`, defaulting existing rows to `cpsc`; it needs no re-ingest.
 
 List rows use small WebP thumbnails when `public/thumbs/` has them. The deploy workflow runs `npm run thumbnails` before building and caches the folder between runs; without it (local and fixture builds) rows show the original CPSC photos.
 
@@ -96,11 +109,15 @@ Populate the database:
 ```bash
 npm run ingest              # last 30 days
 INGEST_DAYS=200 npm run ingest   # wider window, e.g. an initial backfill
+npm run ingest:nhtsa        # every NHTSA car seat recall since 2010 (needs `unzip`)
+NHTSA_ZIP=./FLAT_RCL_POST_2010.zip npm run ingest:nhtsa   # from a downloaded copy
 ```
 
 The ingest upserts on the CPSC `recallId`, so re-running it — at any window size — refreshes existing rows rather than duplicating them. A backfill is a one-time operation; there is no reason to run a wide window twice. Each recall's row and its hazard/remedy rows are written in one transaction, so a run that fails midway leaves every recall either fully updated or untouched. The log line reports how many recalls were new versus updated. The CPSC API intermittently fails on its side while still answering 200 OK, with a single fake recall (`RecallID` 0, title "Error retrieving Recalls: …"); it fails this way consistently on larger queries (every 30-day request on 2026-10-08, while 7–21-day ones succeeded). So the ingest requests its window in 7-day chunks, treats that error record, 5xx responses, and network errors as an outage, and retries each chunk up to five times with backoff (10 s, doubling). If any chunk still fails, the whole run fails before writing anything.
 
-`RecallID` is not a stable identity, though: CPSC has published one recall under two IDs and later reused the spare ID for an unrelated recall. After upserting, the ingest removes stored recalls that CPSC has withdrawn (dated inside the fetched window, ID no longer returned) or reassigned (ID returned with a different recall number), and logs their IDs. It skips the cleanup — with a warning on the Actions run — if CPSC returned nothing or more than 10 rows would go. As a backstop, the build shows only one row per recall number, so a duplicate never reaches the page even before the ingest removes it.
+`RecallID` is not a stable identity, though: CPSC has published one recall under two IDs and later reused the spare ID for an unrelated recall. After upserting, the ingest removes stored recalls that CPSC has withdrawn (dated inside the fetched window, ID no longer returned) or reassigned (ID returned with a different recall number), and logs their IDs. It skips the cleanup — with a warning on the Actions run — if CPSC returned nothing or more than 10 rows would go. As a backstop, the build shows only one row per recall number, so a duplicate never reaches the page even before the ingest removes it. The cleanup only looks at CPSC rows; NHTSA rows would otherwise all read as withdrawn.
+
+The NHTSA ingest has no window: car seat campaigns are a few dozen in all, so every run reloads them and picks up corrections to old ones. It downloads with up to four attempts (10 s backoff, doubling), fails rather than storing anything if a child-seat row has an unexpected number of fields, campaign number or date, and fails if the file holds no car seat recalls at all. Afterwards it removes stored NHTSA recalls whose campaign is no longer in the file, with the same guards as the CPSC cleanup.
 
 ## Accessibility
 
@@ -116,7 +133,7 @@ The site deploys to GitHub Pages at the `site`/`base` configured in [`astro.conf
 
 ### `Ingest recalls` — [`.github/workflows/ingest.yml`](.github/workflows/ingest.yml)
 
-Runs `npm run ingest` against Turso.
+Runs `npm run ingest`, then `npm run ingest:nhtsa`, against Turso. The NHTSA step has `continue-on-error`, so an NHTSA outage shows as a failed step but still lets the run succeed and the rebuild publish the CPSC update.
 
 - **Daily** at 12:00 UTC (`0 12 * * *`)
 - **Manually**, via Actions → _Ingest recalls_ → _Run workflow_, or `gh workflow run "Ingest recalls" -f days=200`

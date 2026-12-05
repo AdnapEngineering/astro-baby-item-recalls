@@ -48,7 +48,7 @@ export default function RecallListItem({
       <div className="min-w-0 flex-1 space-y-1.5">
         <Heading className="leading-snug font-semibold">
           <a
-            href={withBase(`/recalls/${recall.recallId}/`)}
+            href={withBase(`/recalls/${recall.slug}/`)}
             className="link link-primary link-hover after:absolute after:inset-0 after:content-['']"
           >
             {recall.title}

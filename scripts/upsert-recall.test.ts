@@ -32,6 +32,17 @@ const item: RecallItem = {
 };
 
 describe('upsertRecall', () => {
+  it('stores the source, defaulting to CPSC', async () => {
+    await upsertRecall(db, item, 'run-1');
+    await upsertRecall(db, { ...item, RecallID: 1_024_001_000 }, 'run-1', 'nhtsa');
+
+    const rows = await db.select({ id: recalls.recallId, source: recalls.source }).from(recalls);
+    expect(rows.sort((a, b) => a.id - b.id)).toEqual([
+      { id: 1, source: 'cpsc' },
+      { id: 1_024_001_000, source: 'nhtsa' },
+    ]);
+  });
+
   it('inserts a new recall with its child rows', async () => {
     expect(await upsertRecall(db, item, 'run-1')).toBe('inserted');
 

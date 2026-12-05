@@ -283,7 +283,16 @@ export default function RecallSearch({
               >
                 cpsc.gov<span className="sr-only"> (opens in a new tab)</span>
               </a>
-              .
+              , or{' '}
+              <a
+                href="https://www.nhtsa.gov/recalls"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link link-primary"
+              >
+                nhtsa.gov<span className="sr-only"> (opens in a new tab)</span>
+              </a>{' '}
+              for car seats.
             </span>
             {filtered && (
               <button type="button" className="btn btn-sm" onClick={clearAll}>

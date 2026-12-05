@@ -12,6 +12,8 @@ import { hazardLabel, productTypeLabel, productTypes } from './recalls';
 // import the types without dragging libSQL into the browser bundle.
 
 export type RecallDetail = RecallRow & {
+  /** The recall page's URL segment; see recallSlug. */
+  slug: string;
   /** Full CPSC hazard paragraphs, in API order. */
   hazardTexts: string[];
   /** Distinct hazard categories, each with the label used for its hazard page. */
@@ -25,6 +27,18 @@ export type RecallDetail = RecallRow & {
   /** A small copy of the hero photo for list rows, when the build generated one. */
   thumbnailUrl?: string | null;
 };
+
+/**
+ * The recall page's URL segment: CPSC's RecallID ("/recalls/10345/"), or the campaign number
+ * for NHTSA ("/recalls/nhtsa-24c001000/"), whose synthetic IDs mean nothing to a reader.
+ */
+export function recallSlug(
+  recall: Pick<RecallRow, 'recallId' | 'recallNumber' | 'source'>
+): string {
+  return recall.source === 'nhtsa' && recall.recallNumber
+    ? `nhtsa-${recall.recallNumber.toLowerCase()}`
+    : String(recall.recallId);
+}
 
 /**
  * Keeps one row per CPSC recall number, preferring the copy the ingest saw most recently.
@@ -69,6 +83,7 @@ export function assembleRecallDetails(
       row.recallId,
       {
         ...row,
+        slug: recallSlug(row),
         hazardTexts: [],
         hazardTags: [],
         // Derived here rather than stored at ingest: recomputed on every build, so a change
@@ -119,6 +134,7 @@ export function recallImages(
 /** What a list row needs: enough to recognise a product and see the remedy at a glance. */
 export type RecallSummary = {
   recallId: number;
+  slug: string;
   title: string;
   recallDate: string;
   /**
@@ -138,6 +154,7 @@ export type RecallSummary = {
 export function toRecallSummary(detail: RecallDetail): RecallSummary {
   return {
     recallId: detail.recallId,
+    slug: detail.slug,
     title: detail.title,
     recallDate: detail.recallDate,
     dateLabel: formatRecallDate(detail.recallDate),

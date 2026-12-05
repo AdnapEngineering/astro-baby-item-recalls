@@ -7,6 +7,7 @@ const routes = [
   'recalls/',
   'recalls/1/',
   'recalls/2/',
+  'recalls/nhtsa-24c001000/',
   'hazards/',
   'hazards/entrapment/',
   'hazards/fall/2/',
@@ -14,6 +15,7 @@ const routes = [
   'products/sleep/',
   'products/sleep/2/',
   'products/stroller/',
+  'products/car-seat/',
 ];
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
@@ -66,10 +68,10 @@ test('search is keyboard operable and announces results without moving focus', a
   await page.goto('recalls/?q=AC-123');
   const search = page.getByRole('searchbox');
   await expect(search).toHaveValue('AC-123');
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
   await search.focus();
   await search.fill('no-such-product');
-  await expect(page.getByRole('status')).toHaveText('0 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('0 of 3 recalls match.');
   await expect(search).toBeFocused();
   expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
   await search.fill('');
@@ -81,7 +83,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await expect(hazard).toBeFocused();
   await page.keyboard.press('e');
   await expect(hazard).toHaveValue('entrapment');
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
   await expect(hazard).toBeFocused();
 });
 
@@ -94,8 +96,11 @@ test('search shows the first page and reveals more on request, moving focus to t
   const more = page.getByRole('button', { name: 'Show 1 more' });
   await more.click();
   await expect(rows).toHaveCount(2);
-  await expect(more).toHaveCount(0);
   await expect(rows.nth(1).getByRole('link')).toBeFocused();
+  await more.click();
+  await expect(rows).toHaveCount(3);
+  await expect(more).toHaveCount(0);
+  await expect(rows.nth(2).getByRole('link')).toBeFocused();
   expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
 });
 
@@ -103,12 +108,12 @@ test('product type filter reads from and writes to the URL', async ({ page }) =>
   await page.goto('recalls/?type=stroller');
   const type = page.getByRole('combobox', { name: 'Product type' });
   await expect(type).toHaveValue('stroller');
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
   await type.selectOption('sleep');
-  await expect(page.getByRole('status')).toHaveText('2 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('2 of 3 recalls match.');
   await expect(page).toHaveURL(/[?&]type=sleep\b/);
   await type.selectOption('');
-  await expect(page.getByRole('status')).toHaveText('2 recalls, newest first.');
+  await expect(page.getByRole('status')).toHaveText('3 recalls, newest first.');
   await expect(page).not.toHaveURL(/type=/);
 });
 
@@ -116,17 +121,17 @@ test('remedy filter is shareable, combinable, and removable', async ({ page }) =
   await page.goto('recalls/?remedy=refund&q=AC123');
   const remedy = page.getByRole('combobox', { name: 'Remedy' });
   await expect(remedy).toHaveValue('Refund');
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
   await remedy.selectOption('Repair');
-  await expect(page.getByRole('status')).toHaveText('0 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('0 of 3 recalls match.');
   await expect(page).toHaveURL(/[?&]remedy=repair\b/);
   await page.getByRole('button', { name: 'Remove filter Remedy: Repair' }).click();
   await expect(page).not.toHaveURL(/remedy=/);
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
   await remedy.selectOption('Refund');
   await page.getByRole('button', { name: 'Clear all filters' }).click();
-  await expect(page.getByRole('status')).toHaveText('2 recalls, newest first.');
+  await expect(page.getByRole('status')).toHaveText('3 recalls, newest first.');
   await expect(page).not.toHaveURL(/remedy=/);
 });
 
@@ -135,7 +140,7 @@ test('active filters show as chips that can be removed one at a time or all at o
 }) => {
   await page.goto('recalls/?q=acme&hazard=entrapment');
   const chips = page.getByRole('group', { name: 'Active filters' });
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
   await chips.getByRole('button', { name: 'Remove filter Hazard: Entrapment' }).click();
   await expect(page).not.toHaveURL(/hazard=/);
   await expect(page.getByRole('searchbox')).toBeFocused();
@@ -143,7 +148,7 @@ test('active filters show as chips that can be removed one at a time or all at o
 
   await page.getByRole('searchbox').fill('no-such-product');
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(page.getByRole('status')).toHaveText('2 recalls, newest first.');
+  await expect(page.getByRole('status')).toHaveText('3 recalls, newest first.');
   await expect(chips).toHaveCount(0);
   await expect(page.getByRole('searchbox')).toBeFocused();
   expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
@@ -170,7 +175,7 @@ test('hazard pages link into search filtered to that hazard', async ({ page }) =
   await page.goto('hazards/entrapment/');
   await page.getByRole('link', { name: 'search within these recalls' }).click();
   await expect(page.getByRole('combobox', { name: 'Hazard' })).toHaveValue('entrapment');
-  await expect(page.getByRole('status')).toHaveText('1 of 2 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
 });
 
 test('recall pages lead with what to do and jump to the company contact', async ({ page }) => {
@@ -236,7 +241,7 @@ test('without JavaScript the newest recalls remain readable and no nonfunctional
     await expect(page.locator('noscript p')).toBeVisible();
     await expect(page.locator('noscript p')).toContainText('Filtering requires JavaScript.');
     // The fixture build pages at one recall, so only the newest is in the page.
-    await expect(page.locator('noscript p')).toContainText('The newest 1 of 2 recalls');
+    await expect(page.locator('noscript p')).toContainText('The newest 1 of 3 recalls');
     await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(1);
   } finally {
     await context.close();

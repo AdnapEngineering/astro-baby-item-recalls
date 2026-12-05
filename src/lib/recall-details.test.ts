@@ -6,6 +6,7 @@ import {
   assertRecallsLoaded,
   dropDuplicateRecalls,
   recallImages,
+  recallSlug,
   toRecallSummary,
 } from './recall-details';
 import { filterRecalls, toSearchEntry } from './search';
@@ -14,6 +15,7 @@ function recallRow(recallId: number, overrides: Partial<RecallRow> = {}): Recall
   return {
     recallId,
     recallNumber: null,
+    source: 'cpsc',
     title: `Recall ${recallId}`,
     description: null,
     productIdentifiers: [],
@@ -77,6 +79,25 @@ describe('assembleRecallDetails', () => {
     );
     expect(details).toHaveLength(1);
     expect(details[0].hazardTexts).toEqual([]);
+  });
+});
+
+describe('recallSlug', () => {
+  it('uses the RecallID for CPSC and the campaign number for NHTSA', () => {
+    expect(recallSlug(recallRow(10345, { recallNumber: '26-001' }))).toBe('10345');
+    expect(
+      recallSlug(recallRow(1_024_001_000, { recallNumber: '24C001000', source: 'nhtsa' }))
+    ).toBe('nhtsa-24c001000');
+  });
+
+  it('carries the slug onto assembled details and list summaries', () => {
+    const [detail] = assembleRecallDetails(
+      [recallRow(1_024_001_000, { recallNumber: '24C001000', source: 'nhtsa' })],
+      [],
+      []
+    );
+    expect(detail.slug).toBe('nhtsa-24c001000');
+    expect(toRecallSummary(detail).slug).toBe('nhtsa-24c001000');
   });
 });
 

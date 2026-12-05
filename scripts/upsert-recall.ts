@@ -1,7 +1,7 @@
 import type { BatchItem } from 'drizzle-orm/batch';
 import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
-import { recalls, hazards, remedyOptions } from '../src/db/schema';
+import { recalls, hazards, remedyOptions, type RecallSource } from '../src/db/schema';
 import { hazardTag, type RecallItem } from '../src/lib/recalls';
 
 // Takes the db as a parameter, rather than importing the shared client, so tests can
@@ -14,11 +14,15 @@ import { hazardTag, type RecallItem } from '../src/lib/recalls';
  * trip. Run as separate statements, a failure between the delete and the re-insert would
  * leave the recall with no hazards, and it would drop off every hazard page until the next
  * ingest happened to touch it.
+ *
+ * NHTSA car seat campaigns arrive here too, converted to the CPSC shape by
+ * groupNhtsaCampaigns, with `source` set so the CPSC cleanup leaves them alone.
  */
 export async function upsertRecall(
   db: LibSQLDatabase,
   item: RecallItem,
-  now: string
+  now: string,
+  source: RecallSource = 'cpsc'
 ): Promise<'inserted' | 'updated'> {
   const companyNames = [
     ...(item.Manufacturers ?? []),
@@ -31,6 +35,7 @@ export async function upsertRecall(
   // API, so the [0] reads drop extras rather than crash if that ever changes.
   const fields = {
     recallNumber: item.RecallNumber ?? null,
+    source,
     title: item.Title,
     description: item.Description ?? null,
     productIdentifiers: (item.Products ?? [])
