@@ -1,4 +1,5 @@
 ---
+import CategoryIcon from '../../components/CategoryIcon.astro';
 import Layout from '../../layouts/Layout.astro';
 import { withBase } from '../../lib/nav';
 import { getProductTypeGroups } from '../../lib/product-types';
@@ -30,10 +31,13 @@ const groups = await getProductTypeGroups();
             <li>
               <a
                 href={withBase(`/products/${group.slug}/`)}
-                class="surface card flex-row items-center justify-between p-4 hover:border-primary"
+                class="surface card flex-row items-center justify-between gap-3 p-4 transition-colors hover:border-primary"
               >
-                <span class="font-semibold">{group.name}</span>
-                <span class="badge badge-neutral">{group.recalls.length}</span>
+                <span class="flex min-w-0 items-center gap-3">
+                  <CategoryIcon slug={group.slug} />
+                  <span class="font-semibold">{group.name}</span>
+                </span>
+                <span class="badge badge-neutral shrink-0">{group.recalls.length}</span>
               </a>
             </li>
           ))}

@@ -1,6 +1,7 @@
 ---
 import type { Page } from 'astro';
 import { withBase } from '../lib/nav';
+import { pageWindow } from '../lib/pagination';
 
 interface Props {
   page: Page<unknown>;
@@ -11,7 +12,7 @@ interface Props {
 const { page, firstPage } = Astro.props;
 // Built with withBase rather than page.url so every link keeps the site's trailing slash.
 const pageHref = (n: number) => withBase(n === 1 ? firstPage : `${firstPage}${n}/`);
-const numbers = Array.from({ length: page.lastPage }, (_, i) => i + 1);
+const tokens = pageWindow(page.currentPage, page.lastPage);
 ---
 
 {
@@ -22,16 +23,22 @@ const numbers = Array.from({ length: page.lastPage }, (_, i) => i + 1);
           ← Previous
         </a>
       )}
-      {numbers.map(n => (
-        <a
-          href={pageHref(n)}
-          class:list={['btn btn-sm', { 'btn-primary': n === page.currentPage }]}
-          aria-current={n === page.currentPage ? 'page' : undefined}
-        >
-          <span class="sr-only">Page </span>
-          {n}
-        </a>
-      ))}
+      {tokens.map(token =>
+        token === 'ellipsis' ? (
+          <span class="px-1 text-base-content/70" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <a
+            href={pageHref(token)}
+            class:list={['btn btn-sm', { 'btn-primary': token === page.currentPage }]}
+            aria-current={token === page.currentPage ? 'page' : undefined}
+          >
+            <span class="sr-only">Page </span>
+            {token}
+          </a>
+        )
+      )}
       {page.currentPage < page.lastPage && (
         <a href={pageHref(page.currentPage + 1)} class="btn btn-sm" rel="next">
           Next →
