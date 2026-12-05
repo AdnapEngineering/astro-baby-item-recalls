@@ -1,6 +1,7 @@
 ---
 import PhotoSlider from '../../components/PhotoSlider.astro';
 import Layout from '../../layouts/Layout.astro';
+import { hasReportedInjuries, parseContactSegments } from '../../lib/contact';
 import { formatRecallDate } from '../../lib/format';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails } from '../../lib/recall-data';
@@ -20,12 +21,19 @@ const photos = recallImages(recall);
 // Only the facts CPSC actually supplied; an empty row reads like "unknown" when it
 // usually means "not applicable".
 const facts = [
-  { term: 'Injuries', value: recall.injuries },
-  { term: 'Units affected', value: recall.unitsText },
-  { term: 'Sold at', value: recall.soldAt },
-  { term: 'Manufactured in', value: recall.country },
-  { term: 'Recall number', value: recall.recallNumber },
+  {
+    term: 'Injuries',
+    value: recall.injuries,
+    isWarning: hasReportedInjuries(recall.injuries),
+    isMono: false,
+  },
+  { term: 'Units affected', value: recall.unitsText, isWarning: false, isMono: false },
+  { term: 'Sold at', value: recall.soldAt, isWarning: false, isMono: false },
+  { term: 'Manufactured in', value: recall.country, isWarning: false, isMono: false },
+  { term: 'Recall number', value: recall.recallNumber, isWarning: false, isMono: true },
 ].filter(fact => fact.value);
+
+const contactSegments = recall.consumerContact ? parseContactSegments(recall.consumerContact) : [];
 ---
 
 <Layout
@@ -41,9 +49,15 @@ const facts = [
     <article>
       <header class="mb-6">
         <h1 class="mb-2 text-2xl font-bold">{recall.title}</h1>
-        <p class="text-base-content/70">
-          Recalled <time datetime={recall.recallDate}>{formatRecallDate(recall.recallDate)}</time>
-        </p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-base-content/70">
+            Recalled <time datetime={recall.recallDate}>{formatRecallDate(recall.recallDate)}</time>
+          </p>
+          <div class="flex items-center gap-2" data-share-controls hidden>
+            <button type="button" class="btn btn-sm btn-outline" data-copy-link> Copy link </button>
+            <span class="sr-only" aria-live="polite" data-copy-status></span>
+          </div>
+        </div>
         <div class="mt-3 flex flex-wrap gap-2">
           {
             recall.productTypes.length > 0 && (
@@ -112,16 +126,18 @@ const facts = [
       {/* Next to the photos so the label and the model numbers can be checked together. */}
       {
         recall.productIdentifiers.length > 0 && (
-          <section class="mb-6">
-            <h2 class="mb-2 text-xl font-semibold">Products and model numbers</h2>
-            <ul class="space-y-2">
+          <section class="surface mb-6 rounded-box p-4">
+            <h2 class="mb-3 text-xl font-semibold">Products and model numbers</h2>
+            <ul class="divide-y divide-base-200">
               {recall.productIdentifiers.map(product => (
-                <li>
-                  {product.name && <span>{product.name}</span>}
-                  {product.name && product.model && <span> · </span>}
+                <li class="flex flex-wrap items-baseline justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                  {product.name && <span class="font-medium">{product.name}</span>}
                   {product.model && (
-                    <span>
-                      <span class="font-semibold">Model:</span> {product.model}
+                    <span class="text-sm">
+                      <span class="font-semibold">Model:</span>{' '}
+                      <code class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-sm">
+                        {product.model}
+                      </code>
                     </span>
                   )}
                 </li>
@@ -146,13 +162,24 @@ const facts = [
 
       {
         facts.length > 0 && (
-          <section class="mb-6">
-            <h2 class="mb-2 text-xl font-semibold">Details</h2>
-            <dl class="grid gap-x-4 gap-y-2 sm:grid-cols-[max-content_1fr]">
+          <section class="surface mb-6 rounded-box p-4">
+            <h2 class="mb-3 text-xl font-semibold">Details</h2>
+            <dl class="grid gap-x-4 gap-y-2.5 sm:grid-cols-[max-content_1fr]">
               {facts.map(fact => (
                 <>
                   <dt class="font-semibold">{fact.term}</dt>
-                  <dd class="mb-2 sm:mb-0">{fact.value}</dd>
+                  <dd class="mb-2 sm:mb-0">
+                    {fact.isWarning && (
+                      <span class="badge badge-sm badge-warning mr-1.5 align-middle">Reported</span>
+                    )}
+                    {fact.isMono ? (
+                      <code class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-sm">
+                        {fact.value}
+                      </code>
+                    ) : (
+                      fact.value
+                    )}
+                  </dd>
                 </>
               ))}
             </dl>
@@ -161,10 +188,32 @@ const facts = [
       }
 
       {
-        recall.consumerContact && (
-          <section class="mb-6" id="contact" tabindex="-1">
+        contactSegments.length > 0 && (
+          <section class="surface mb-6 rounded-box p-4" id="contact" tabindex="-1">
             <h2 class="mb-2 text-xl font-semibold">Contact the company</h2>
-            <p class="whitespace-pre-line">{recall.consumerContact}</p>
+            <p class="whitespace-pre-line">
+              {contactSegments.map(segment => {
+                if (segment.type === 'text') return segment.value;
+                if (segment.type === 'url') {
+                  return (
+                    <a
+                      href={segment.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="link link-primary"
+                    >
+                      {segment.label}
+                      <span class="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  );
+                }
+                return (
+                  <a href={segment.href} class="link link-primary">
+                    {segment.label}
+                  </a>
+                );
+              })}
+            </p>
           </section>
         )
       }
@@ -175,3 +224,28 @@ const facts = [
     </article>
   </main>
 </Layout>
+
+<script>
+  const controls = document.querySelector<HTMLElement>('[data-share-controls]');
+  const button = document.querySelector<HTMLButtonElement>('[data-copy-link]');
+  const status = document.querySelector<HTMLElement>('[data-copy-status]');
+
+  if (controls && button && status && navigator.clipboard) {
+    controls.hidden = false;
+    let resetTimer: number | undefined;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        button.textContent = 'Link copied';
+        status.textContent = 'Recall link copied to clipboard.';
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          button.textContent = 'Copy link';
+          status.textContent = '';
+        }, 2500);
+      } catch {
+        status.textContent = 'Could not copy link.';
+      }
+    });
+  }
+</script>
