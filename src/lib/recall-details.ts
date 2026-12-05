@@ -6,6 +6,7 @@ import type {
   RemedyOptionRow,
 } from '../db/schema';
 import { formatRecallDate } from './format';
+import { withBase } from './nav';
 import { hazardLabel, productTypeLabel, productTypes } from './recalls';
 
 // Kept free of the DB client so the assembly can be unit-tested and so client islands can
@@ -151,15 +152,24 @@ export type RecallSummary = {
   productIdentifiers: ProductIdentifier[];
 };
 
+/**
+ * List rows of NHTSA recalls, which never have photos, show this illustration instead. Only
+ * the lists use it: the recall page shows no photo rather than a picture of some other seat.
+ */
+export const CAR_SEAT_ILLUSTRATION = '/images/car-seat.webp';
+
 export function toRecallSummary(detail: RecallDetail): RecallSummary {
+  const photo = detail.thumbnailUrl ?? detail.imageUrl;
+  const illustrated = !photo && detail.source === 'nhtsa';
   return {
     recallId: detail.recallId,
     slug: detail.slug,
     title: detail.title,
     recallDate: detail.recallDate,
     dateLabel: formatRecallDate(detail.recallDate),
-    imageUrl: detail.thumbnailUrl ?? detail.imageUrl,
-    imageAlt: detail.imageCaption || detail.title,
+    imageUrl: illustrated ? withBase(CAR_SEAT_ILLUSTRATION) : photo,
+    // Empty for the illustration: it is decoration, not a picture of the recalled seat.
+    imageAlt: illustrated ? '' : detail.imageCaption || detail.title,
     remedy: detail.remedy,
     remedyOptions: detail.remedyOptions,
     hazardTags: detail.hazardTags,
