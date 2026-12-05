@@ -149,12 +149,12 @@ export default function RecallSearch({
       <form
         role="search"
         hidden={!ready}
-        className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+        className="surface mb-4 space-y-3 rounded-box p-4"
         aria-label="Filter recalls"
         aria-describedby="search-help"
         onSubmit={e => e.preventDefault()}
       >
-        <label className="min-w-0 flex-1">
+        <label className="block">
           <span className="mb-1 block font-medium">Search by product, brand, or store</span>
           <input
             ref={searchInput}
@@ -166,54 +166,56 @@ export default function RecallSearch({
             onChange={e => update({ query: e.target.value })}
           />
         </label>
-        <label>
-          <span className="mb-1 block font-medium">Product type</span>
-          <select
-            aria-controls="recall-results"
-            className="select w-full sm:w-auto"
-            value={type}
-            onChange={e => update({ type: e.target.value })}
-          >
-            <option value="">All products</option>
-            {types.map(t => (
-              <option key={t.slug} value={t.slug}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-1 block font-medium">Hazard</span>
-          <select
-            aria-controls="recall-results"
-            className="select w-full sm:w-auto"
-            value={hazard}
-            onChange={e => update({ hazard: e.target.value })}
-          >
-            <option value="">All hazards</option>
-            {hazards.map(h => (
-              <option key={h.slug} value={h.slug}>
-                {h.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="mb-1 block font-medium">Remedy</span>
-          <select
-            aria-controls="recall-results"
-            className="select w-full sm:w-auto"
-            value={remedy}
-            onChange={e => update({ remedy: e.target.value })}
-          >
-            <option value="">All remedies</option>
-            {REMEDIES.map(option => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="mb-1 block font-medium">Product type</span>
+            <select
+              aria-controls="recall-results"
+              className="select w-full"
+              value={type}
+              onChange={e => update({ type: e.target.value })}
+            >
+              <option value="">All products</option>
+              {types.map(t => (
+                <option key={t.slug} value={t.slug}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Hazard</span>
+            <select
+              aria-controls="recall-results"
+              className="select w-full"
+              value={hazard}
+              onChange={e => update({ hazard: e.target.value })}
+            >
+              <option value="">All hazards</option>
+              {hazards.map(h => (
+                <option key={h.slug} value={h.slug}>
+                  {h.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Remedy</span>
+            <select
+              aria-controls="recall-results"
+              className="select w-full"
+              value={remedy}
+              onChange={e => update({ remedy: e.target.value })}
+            >
+              <option value="">All remedies</option>
+              {REMEDIES.map(option => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </form>
 
       {ready && chips.length > 0 && (

@@ -2,7 +2,9 @@
 import RecallListItem from '../components/RecallListItem.tsx';
 import Layout from '../layouts/Layout.astro';
 import { formatRecallDate } from '../lib/format';
+import { getHazardGroups } from '../lib/hazards';
 import { withBase } from '../lib/nav';
+import { getProductTypeGroups } from '../lib/product-types';
 import { getRecallDetails } from '../lib/recall-data';
 import { toRecallSummary } from '../lib/recall-details';
 
@@ -13,6 +15,14 @@ const LATEST_COUNT = 10;
 // showed only the last few weeks and listed recalls with no detail page behind them.
 const details = await getRecallDetails();
 const latest = details.slice(0, LATEST_COUNT).map(toRecallSummary);
+const topProducts = (await getProductTypeGroups())
+  .slice()
+  .sort((a, b) => b.recalls.length - a.recalls.length)
+  .slice(0, 4);
+const topHazards = (await getHazardGroups())
+  .slice()
+  .sort((a, b) => b.recalls.length - a.recalls.length)
+  .slice(0, 3);
 // lastSeen is stamped by every ingest run that sees a recall, so the newest one is when
 // the data was last refreshed. ISO strings, so the string max is the latest time.
 const lastUpdated = details.reduce<string | null>(
@@ -45,6 +55,36 @@ const lastUpdated = details.reduce<string | null>(
           <button type="submit" class="btn btn-primary">Search</button>
         </div>
       </form>
+
+      {
+        (topProducts.length > 0 || topHazards.length > 0) && (
+          <div class="mb-5">
+            <p class="mb-2 text-sm font-medium text-base-content/80">Quick browse</p>
+            <ul class="flex flex-wrap gap-2" aria-label="Popular recall categories">
+              {topProducts.map(group => (
+                <li>
+                  <a
+                    href={withBase(`/products/${group.slug}/`)}
+                    class="badge badge-info hover:underline"
+                  >
+                    {group.name}
+                  </a>
+                </li>
+              ))}
+              {topHazards.map(group => (
+                <li>
+                  <a
+                    href={withBase(`/hazards/${group.slug}/`)}
+                    class="badge badge-warning hover:underline"
+                  >
+                    {group.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
 
       <h2 class="mb-2 text-lg font-semibold">How to check a product</h2>
       <ol class="mb-4 list-inside list-decimal space-y-1">
