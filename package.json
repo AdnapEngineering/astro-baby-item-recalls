@@ -17,6 +17,7 @@
     "format:check": "prettier . --check",
     "prepare": "git config core.hooksPath .githooks",
     "ingest": "tsx scripts/ingest.ts",
+    "ingest:nhtsa": "tsx scripts/ingest-nhtsa.ts",
     "thumbnails": "tsx scripts/build-thumbnails.ts"
   },
   "dependencies": {

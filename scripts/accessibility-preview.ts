@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { groupNhtsaCampaigns } from '../src/lib/nhtsa';
 import { createTestDb } from './test-db';
 import { upsertRecall } from './upsert-recall';
 
@@ -51,6 +52,25 @@ try {
     },
     '2026-10-02T12:00:00.000Z'
   );
+
+  // An NHTSA car seat recall: no photos, its page at /recalls/nhtsa-24c001000/.
+  const [carSeat] = groupNhtsaCampaigns([
+    {
+      campaign: '24C001000',
+      make: 'ACME',
+      model: 'RIDE SAFE',
+      manufacturer: 'Acme Child Safety, Inc.',
+      recalledManufacturer: 'Acme Child Safety, Inc.',
+      beginManufacture: '20240301',
+      endManufacture: '20240501',
+      unitsAffected: '1286',
+      reportReceived: '20240815',
+      defect: 'The labels incorrectly state the maximum rear-facing weight.',
+      consequence: 'An incorrectly installed seat increases the risk of injury in a crash.',
+      correctiveAction: 'Acme will mail owners new labels, free of charge.',
+    },
+  ]);
+  await upsertRecall(db, carSeat!, '2026-10-02T12:00:00.000Z', 'nhtsa');
 
   const database = await db.run('PRAGMA database_list');
   const file = database.rows[0]?.file;

@@ -7,18 +7,21 @@ import { withBase } from '../../lib/nav';
 import { getRecallDetails } from '../../lib/recall-data';
 import { recallImages, type RecallDetail } from '../../lib/recall-details';
 
-// One static page per stored recall, so a parent can read everything the CPSC published
-// about it without leaving the site — and without the deployed page touching the DB.
+// One static page per stored recall, so a parent can read everything the CPSC or NHTSA
+// published about it without leaving the site — and without the deployed page touching the DB.
 export async function getStaticPaths() {
   const details = await getRecallDetails();
-  return details.map(recall => ({ params: { id: String(recall.recallId) }, props: { recall } }));
+  return details.map(recall => ({ params: { id: recall.slug }, props: { recall } }));
 }
 
 const { recall } = Astro.props as { recall: RecallDetail };
-const officialUrl = recall.url ?? 'https://www.cpsc.gov/Recalls';
+const isNhtsa = recall.source === 'nhtsa';
+const agency = isNhtsa ? 'NHTSA' : 'CPSC';
+const officialUrl =
+  recall.url ?? (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallImages(recall);
 
-// Only the facts CPSC actually supplied; an empty row reads like "unknown" when it
+// Only the facts the agency actually supplied; an empty row reads like "unknown" when it
 // usually means "not applicable".
 const facts = [
   {
@@ -30,7 +33,12 @@ const facts = [
   { term: 'Units affected', value: recall.unitsText, isWarning: false, isMono: false },
   { term: 'Sold at', value: recall.soldAt, isWarning: false, isMono: false },
   { term: 'Manufactured in', value: recall.country, isWarning: false, isMono: false },
-  { term: 'Recall number', value: recall.recallNumber, isWarning: false, isMono: true },
+  {
+    term: isNhtsa ? 'NHTSA campaign number' : 'Recall number',
+    value: recall.recallNumber,
+    isWarning: false,
+    isMono: true,
+  },
 ].filter(fact => fact.value);
 
 const contactSegments = recall.consumerContact ? parseContactSegments(recall.consumerContact) : [];
@@ -207,7 +215,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
       )}
 
       <a href={officialUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-        Read the official CPSC notice <span class="sr-only">(opens in a new tab)</span>
+        Read the official {agency} notice <span class="sr-only">(opens in a new tab)</span>
       </a>
     </article>
   </main>

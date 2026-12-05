@@ -2,7 +2,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hazards, recalls, remedyOptions } from '../src/db/schema';
 import type { RecallItem } from '../src/lib/recalls';
-import { MAX_REMOVALS, removeStaleRecalls } from './remove-stale';
+import { MAX_REMOVALS, removeStaleRecalls, removeWithdrawnNhtsa } from './remove-stale';
 import { createTestDb } from './test-db';
 import { upsertRecall } from './upsert-recall';
 
@@ -99,5 +99,63 @@ describe('removeStaleRecalls', () => {
 
     await removeStaleRecalls(db, dateWindow, [item(1), item(2)]);
     expect(await storedIds()).toEqual([1, 2]);
+  });
+});
+
+describe('CPSC cleanup and NHTSA rows', () => {
+  it('never treats a stored NHTSA recall as withdrawn by CPSC', async () => {
+    await seed(item(1));
+    await upsertRecall(
+      db,
+      item(1_024_001_000, '2026-09-10T00:00:00', '24C001000'),
+      'run-1',
+      'nhtsa'
+    );
+
+    expect(await removeStaleRecalls(db, dateWindow, [item(1)])).toEqual({
+      status: 'removed',
+      recallIds: [],
+    });
+    expect(await storedIds()).toEqual([1, 1_024_001_000]);
+  });
+});
+
+describe('removeWithdrawnNhtsa', () => {
+  async function seedNhtsa(...ids: number[]) {
+    for (const id of ids) await upsertRecall(db, item(id), 'run-1', 'nhtsa');
+  }
+
+  it('removes NHTSA campaigns missing from the file, with their child rows, and no CPSC rows', async () => {
+    await seed(item(1));
+    await seedNhtsa(1_024_001_000, 1_024_002_000);
+
+    expect(await removeWithdrawnNhtsa(db, [1_024_001_000])).toEqual({
+      status: 'removed',
+      recallIds: [1_024_002_000],
+    });
+    expect(await storedIds()).toEqual([1, 1_024_001_000]);
+    expect((await db.select().from(hazards)).map(h => h.recallId).sort()).toEqual([
+      1, 1_024_001_000,
+    ]);
+  });
+
+  it('skips the cleanup when the file held no car seat recalls', async () => {
+    await seedNhtsa(1_024_001_000);
+
+    expect(await removeWithdrawnNhtsa(db, [])).toEqual({
+      status: 'skipped',
+      reason: 'the NHTSA file held no car seat recalls',
+      recallIds: [1_024_001_000],
+    });
+    expect(await storedIds()).toEqual([1_024_001_000]);
+  });
+
+  it('skips the cleanup when more than the limit would go', async () => {
+    const ids = Array.from({ length: MAX_REMOVALS + 1 }, (_, i) => 1_020_001_000 + i * 1000);
+    await seedNhtsa(...ids, 1_026_001_000);
+
+    const result = await removeWithdrawnNhtsa(db, [1_026_001_000]);
+    expect(result.status).toBe('skipped');
+    expect(await storedIds()).toHaveLength(MAX_REMOVALS + 2);
   });
 });

@@ -1,0 +1,1 @@
+ALTER TABLE recalls ADD COLUMN source TEXT NOT NULL DEFAULT 'cpsc';

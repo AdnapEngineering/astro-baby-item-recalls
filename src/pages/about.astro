@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout
   title="About — Baby Safety Site"
-  description="What this site does, where its recall data comes from, and how often it updates."
+  description="Why this site exists, where its recall data comes from, and how often it updates."
 >
   <main id="main" tabindex="-1" class="mx-auto max-w-3xl p-4">
     <h1 class="mb-2 text-2xl font-bold">About this site</h1>
@@ -13,40 +13,70 @@ import Layout from '../layouts/Layout.astro';
     </p>
 
     <section class="mb-8">
+      <h2 class="mb-2 text-xl font-semibold">Why this site exists</h2>
+      <p>
+        The U.S. Consumer Product Safety Commission publishes every product recall, but its recall
+        list has no way to show only baby and children's products, so a parent checking a crib or a
+        high chair has to wade through recalls of space heaters and power tools. Car seats are
+        harder still: they are regulated by a different agency, the National Highway Traffic Safety
+        Administration, and never appear on the CPSC's list at all. This site puts both in one
+        place, filtered to children's products, so you can check the things you own by type, brand,
+        or hazard.
+      </p>
+    </section>
+
+    <section class="mb-8">
       <h2 class="mb-2 text-xl font-semibold">What it does</h2>
       <p>
         It collects recalls of children's products so you can search them by product, brand, or
-        store, or browse them by hazard. Each recall has its own page with a photo, the hazard, what
-        to do (refund, repair, or replace), where it was sold, how to contact the company, and a
-        link to the official notice.
+        store, or browse them by hazard. Each recall has its own page with the hazard, what to do
+        (refund, repair, or replace), photos and where it was sold when the agency published them,
+        how to contact the company, and a link to the official notice.
       </p>
     </section>
 
     <section class="mb-8">
       <h2 class="mb-2 text-xl font-semibold">Where the data comes from</h2>
-      <p class="mb-3">
-        Every recall shown here comes from the{' '}
-        <a
-          href="https://www.saferproducts.gov/RestWebServices/Recall"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="link link-primary"
-        >
-          U.S. Consumer Product Safety Commission<span class="sr-only">(opens in a new tab)</span>
-        </a>{' '}
-        public recalls API, filtered to children's products by keyword.
-      </p>
+      <ul class="mb-3 list-disc space-y-2 pl-6">
+        <li>
+          <span class="font-medium">Most products:</span> the{' '}
+          <a
+            href="https://www.saferproducts.gov/RestWebServices/Recall"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link link-primary"
+          >
+            U.S. Consumer Product Safety Commission<span class="sr-only">(opens in a new tab)</span>
+          </a>{' '}
+          public recalls API, filtered to children's products by keyword.
+        </li>
+        <li>
+          <span class="font-medium">Car seats and boosters:</span> the{' '}
+          <a
+            href="https://www.nhtsa.gov/nhtsa-datasets-and-apis"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link link-primary"
+          >
+            National Highway Traffic Safety Administration
+            <span class="sr-only">(opens in a new tab)</span>
+          </a>{' '}
+          recall data, which covers every child restraint recall since 2010. NHTSA does not publish
+          photos, so car seat recalls have none here.
+        </li>
+      </ul>
       <p>
-        Nothing is written or edited by hand — this site only reformats what the CPSC publishes. It
-        is not affiliated with or endorsed by the CPSC. For anything official, follow the link on a
-        recall page through to <span class="font-medium">cpsc.gov</span>.
+        Nothing is written or edited by hand — this site only reformats what the agencies publish.
+        It is not affiliated with or endorsed by the CPSC or NHTSA. For anything official, follow
+        the link on a recall page through to <span class="font-medium">cpsc.gov</span> or
+        <span class="font-medium">nhtsa.gov</span>.
       </p>
     </section>
 
     <section class="mb-8">
       <h2 class="mb-2 text-xl font-semibold">How current it is</h2>
       <p>
-        New recalls are collected from the CPSC once a day and the site is republished straight
+        New recalls are collected from both agencies once a day and the site is republished straight
         after, so a recall announced today should appear here by tomorrow. The home page shows when
         the data was last updated. For the very latest announcements, check{' '}
         <a
@@ -56,8 +86,33 @@ import Layout from '../layouts/Layout.astro';
           class="link link-primary"
         >
           cpsc.gov/Recalls<span class="sr-only"> (opens in a new tab)</span>
+        </a>{' '}
+        or{' '}
+        <a
+          href="https://www.nhtsa.gov/recalls"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link link-primary"
+        >
+          nhtsa.gov/recalls<span class="sr-only"> (opens in a new tab)</span>
         </a>
         .
+      </p>
+    </section>
+
+    <section class="mb-8">
+      <h2 class="mb-2 text-xl font-semibold">What it does not cover</h2>
+      <p>
+        Baby food and infant formula recalls are announced by the{' '}
+        <a
+          href="https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link link-primary"
+        >
+          Food and Drug Administration<span class="sr-only"> (opens in a new tab)</span>
+        </a>
+        , and are not on this site.
       </p>
     </section>
 

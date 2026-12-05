@@ -3,10 +3,17 @@ import { sql } from 'drizzle-orm';
 
 export type ProductIdentifier = { name: string | null; model: string | null };
 export type RecallImage = { url: string; caption: string | null };
+/** Which agency published the recall: CPSC for products, NHTSA for car seats. */
+export type RecallSource = 'cpsc' | 'nhtsa';
 
 export const recalls = sqliteTable('recalls', {
+  // CPSC's RecallID. NHTSA campaigns get a synthetic ID in a range CPSC never reaches; see
+  // nhtsaRecallId().
   recallId: integer('recall_id').primaryKey(),
-  recallNumber: text('recall_number'), // public-facing number, distinct from the API's RecallID
+  // Public-facing number, distinct from the API's RecallID: CPSC's "26-001", or NHTSA's
+  // campaign number ("24C001000").
+  recallNumber: text('recall_number'),
+  source: text('source').$type<RecallSource>().notNull().default('cpsc'),
   title: text('title').notNull(),
   description: text('description'),
   productIdentifiers: text('product_identifiers', { mode: 'json' })
