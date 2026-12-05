@@ -15,8 +15,8 @@ export default function RecallListItem({
   const Heading = `h${headingLevel}` as const;
   const products = summarizeProducts(recall.productIdentifiers);
   return (
-    <li className="surface card card-side items-start gap-3 p-4 sm:gap-4">
-      {recall.imageUrl && (
+    <li className="surface card card-side relative items-start gap-3 p-4 transition-colors hover:border-primary focus-within:border-primary sm:gap-4">
+      {recall.imageUrl ? (
         <img
           src={recall.imageUrl}
           alt={recall.imageAlt}
@@ -26,12 +26,30 @@ export default function RecallListItem({
           width={80}
           height={80}
         />
+      ) : (
+        <div
+          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-base-200 text-base-content/40 sm:h-20 sm:w-20"
+          aria-hidden="true"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            className="h-7 w-7"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="9" cy="10" r="1.5" />
+            <path d="m21 16-5-5-4 4-2-2-7 7" />
+          </svg>
+        </div>
       )}
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-1.5">
         <Heading className="leading-snug font-semibold">
           <a
             href={withBase(`/recalls/${recall.recallId}/`)}
-            className="link link-primary link-hover"
+            className="link link-primary link-hover after:absolute after:inset-0 after:content-['']"
           >
             {recall.title}
           </a>
@@ -40,7 +58,7 @@ export default function RecallListItem({
           <time dateTime={recall.recallDate} className="mr-1">
             {recall.dateLabel}
           </time>
-          {/* Same colours as the recall page's badges: blue for what it is, amber for the danger. */}
+          {/* Same colours as the recall page's badges: blue for what it is, amber for the danger, green for the remedy. */}
           {recall.productTypes.map(type => (
             <span key={type.slug} className="badge badge-sm badge-info">
               <span className="sr-only">Product type: </span>
@@ -53,6 +71,12 @@ export default function RecallListItem({
               {tag.label}
             </span>
           ))}
+          {recall.remedyOptions.map(option => (
+            <span key={option} className="badge badge-sm badge-success">
+              <span className="sr-only">Remedy: </span>
+              {option}
+            </span>
+          ))}
         </p>
         {products.text && (
           <p className="text-sm">
@@ -62,13 +86,6 @@ export default function RecallListItem({
             )}
           </p>
         )}
-        {recall.remedyOptions.length > 0 && (
-          <p className="text-sm">
-            <span className="font-semibold">Remedy:</span> {recall.remedyOptions.join(', ')}
-          </p>
-        )}
-        {/* Clipped to two lines; the recall page carries the full remedy. */}
-        {recall.remedy && <p className="line-clamp-2 text-sm">{recall.remedy}</p>}
       </div>
     </li>
   );
