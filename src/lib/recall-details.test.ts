@@ -102,6 +102,22 @@ describe('recallSlug', () => {
 });
 
 describe('toRecallSummary', () => {
+  it('gives photo-less NHTSA recalls the car seat illustration, with empty alt text', () => {
+    const [nhtsa, cpsc] = assembleRecallDetails(
+      [
+        recallRow(1_024_001_000, { recallNumber: '24C001000', source: 'nhtsa' }),
+        recallRow(1, { recallDate: '2025-01-01T00:00:00' }),
+      ],
+      [],
+      []
+    );
+    expect(toRecallSummary(nhtsa)).toMatchObject({
+      imageUrl: '/images/car-seat.webp',
+      imageAlt: '',
+    });
+    expect(toRecallSummary(cpsc)).toMatchObject({ imageUrl: null, imageAlt: 'Recall 1' });
+  });
+
   it('uses the image caption as alt text, falling back to the title', () => {
     const [withCaption, withoutCaption] = assembleRecallDetails(
       [
