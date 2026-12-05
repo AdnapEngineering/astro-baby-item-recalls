@@ -8,7 +8,7 @@ This project aims to provide a user experience similar to the CPSC's SaferProduc
 
 [cpsc.gov/Recalls](https://www.cpsc.gov/Recalls) publishes every consumer product recall, but it has no usable filter for baby and children's products: the API's category fields come back empty, so a parent checking a crib has to scroll past space heaters and power tools. Car seats are a second gap. They are regulated by NHTSA, not the CPSC, so they never appear in the CPSC data at all.
 
-The alternatives each cover part of this. Kids In Danger and Babylist send newsletters and curated lists (Babylist only includes major brands or recalls over about 1,000 units), Consumer Reports keeps an edited list that is partly paywalled, and parenting sites publish articles that go stale. None is a complete, searchable, daily-updated list of children's product recalls. This site is that list: every CPSC recall that matches a children's-product keyword (see [How it works](#how-it-works)), plus every NHTSA child-seat recall since 2010, browsable by product type and hazard.
+The alternatives each cover part of this. Kids In Danger and Babylist send newsletters and curated lists (Babylist only includes major brands or recalls over about 1,000 units), Consumer Reports keeps an edited list that is partly paywalled, and parenting sites publish articles that go stale. None is a complete, searchable, daily-updated list of children's product recalls. This site is that list: every CPSC recall that matches a children's-product keyword (see [How it works](#how-it-works)), plus every NHTSA child-seat recall since 2021, browsable by product type and hazard.
 
 ## How it works
 
@@ -109,7 +109,7 @@ Populate the database:
 ```bash
 npm run ingest              # last 30 days
 INGEST_DAYS=200 npm run ingest   # wider window, e.g. an initial backfill
-npm run ingest:nhtsa        # every NHTSA car seat recall since 2010 (needs `unzip`)
+npm run ingest:nhtsa        # every NHTSA car seat recall since 2021 (needs `unzip`)
 NHTSA_ZIP=./FLAT_RCL_POST_2010.zip npm run ingest:nhtsa   # from a downloaded copy
 ```
 
@@ -117,7 +117,15 @@ The ingest upserts on the CPSC `recallId`, so re-running it — at any window si
 
 `RecallID` is not a stable identity, though: CPSC has published one recall under two IDs and later reused the spare ID for an unrelated recall. After upserting, the ingest removes stored recalls that CPSC has withdrawn (dated inside the fetched window, ID no longer returned) or reassigned (ID returned with a different recall number), and logs their IDs. It skips the cleanup — with a warning on the Actions run — if CPSC returned nothing or more than 10 rows would go. As a backstop, the build shows only one row per recall number, so a duplicate never reaches the page even before the ingest removes it. The cleanup only looks at CPSC rows; NHTSA rows would otherwise all read as withdrawn.
 
-The NHTSA ingest has no window: car seat campaigns are a few dozen in all, so every run reloads them and picks up corrections to old ones. It downloads with up to four attempts (10 s backoff, doubling), fails rather than storing anything if a child-seat row has an unexpected number of fields, campaign number or date, and fails if the file holds no car seat recalls at all. Afterwards it removes stored NHTSA recalls whose campaign is no longer in the file, with the same guards as the CPSC cleanup.
+The NHTSA ingest has no window: it keeps campaigns with a recall date on or after `NHTSA_MIN_RECALL_DATE` in [`src/lib/nhtsa.ts`](src/lib/nhtsa.ts) (2021-01-01; seats expire 6 to 10 years after manufacture), a few dozen in all, so every run reloads them and picks up corrections to older ones. The cutoff is fixed. If you move it later, the ingest stops loading the older campaigns, but its cleanup will usually skip removing them (more than 10 at once), so delete them by hand, hazards and remedy options first:
+
+```sql
+DELETE FROM hazards WHERE recall_id IN (SELECT recall_id FROM recalls WHERE source = 'nhtsa' AND recall_date < '2021-01-01');
+DELETE FROM remedy_options WHERE recall_id IN (SELECT recall_id FROM recalls WHERE source = 'nhtsa' AND recall_date < '2021-01-01');
+DELETE FROM recalls WHERE source = 'nhtsa' AND recall_date < '2021-01-01';
+```
+
+Each run downloads with up to four attempts (10 s backoff, doubling), fails rather than storing anything if a child-seat row has an unexpected number of fields, campaign number or date, and fails if the file holds no car seat recalls at all. Afterwards it removes stored NHTSA recalls whose campaign is no longer in the file, with the same guards as the CPSC cleanup.
 
 ## Accessibility
 

@@ -43,7 +43,7 @@ jobs:
           INGEST_DAYS: ${{ inputs.days }}
 
       # Car seat recalls, which NHTSA publishes and the CPSC API never carries. Reloads every
-      # child-seat campaign since 2010 on each run, so it takes no window. Allowed to fail:
+      # child-seat campaign since 2021 on each run, so it takes no window. Allowed to fail:
       # an NHTSA outage should not hold back the CPSC update or the rebuild that follows it,
       # and each campaign is written in one transaction, so a failure never leaves one
       # half-written. The run page still shows the failed step.

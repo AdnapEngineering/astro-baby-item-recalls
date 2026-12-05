@@ -8,6 +8,7 @@ import {
   nhtsaRemedyOptions,
   nhtsaTimestamp,
   parseNhtsaLine,
+  recentNhtsaRecalls,
   titleCaseName,
   type NhtsaRow,
 } from './nhtsa';
@@ -207,5 +208,19 @@ describe('groupNhtsaCampaigns', () => {
     ]);
     expect(recall!.Title).toMatch(/^Dorel Juvenile Group recalls/);
     expect(recall!.Manufacturers).toEqual([{ Name: 'Dorel Juvenile Group' }]);
+  });
+});
+
+describe('recentNhtsaRecalls', () => {
+  it('keeps recalls from 2021 on and drops 2020 and earlier', () => {
+    const dated = (RecallDate: string) => ({ RecallDate });
+    expect(
+      recentNhtsaRecalls([
+        dated('2019-06-01T00:00:00'),
+        dated('2020-12-31T00:00:00'),
+        dated('2021-01-01T00:00:00'),
+        dated('2025-03-14T00:00:00'),
+      ]).map(item => item.RecallDate)
+    ).toEqual(['2021-01-01T00:00:00', '2025-03-14T00:00:00']);
   });
 });

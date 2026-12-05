@@ -11,6 +11,19 @@ import type { RecallItem } from './recalls';
 // still in use (manufacturers set seats to expire after 6 to 10 years).
 export const NHTSA_FLAT_FILE_URL = 'https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip';
 
+/**
+ * The earliest recall date the site keeps. Seats expire 6 to 10 years after manufacture, so
+ * older recalls rarely cover a seat still in use. Fixed rather than rolling: move it by hand.
+ * Moving it later leaves the older rows in the database, since the ingest's cleanup refuses
+ * to delete more than MAX_REMOVALS at once; delete them in SQL (see the README).
+ */
+export const NHTSA_MIN_RECALL_DATE = '2021-01-01';
+
+/** The recalls dated on or after {@link NHTSA_MIN_RECALL_DATE}. */
+export function recentNhtsaRecalls<T extends { RecallDate: string }>(items: T[]): T[] {
+  return items.filter(item => item.RecallDate >= NHTSA_MIN_RECALL_DATE);
+}
+
 /** Columns per row, as of the May 2025 field list. A different count means the file changed. */
 export const NHTSA_FIELD_COUNT = 29;
 
