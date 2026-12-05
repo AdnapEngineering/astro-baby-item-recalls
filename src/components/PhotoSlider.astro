@@ -40,6 +40,8 @@ const many = photos.length > 1;
               loading={index === 0 ? 'eager' : 'lazy'}
               fetchpriority={index === 0 ? 'high' : undefined}
               decoding="async"
+              data-slide-img
+              data-caption={photo.caption ?? ''}
             />
             {photo.caption && (
               <figcaption class="mt-2 text-center text-sm text-base-content/70">
@@ -50,19 +52,62 @@ const many = photos.length > 1;
         ))}
       </div>
 
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2" data-controls hidden>
+        {many ? (
+          <>
+            <button type="button" class="btn btn-sm" data-prev>
+              <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
+            </button>
+            <p class="text-sm" aria-live="polite" data-counter>
+              Photo 1 of {photos.length}
+            </p>
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline" data-zoom>
+                View full size
+              </button>
+              <button type="button" class="btn btn-sm" data-next>
+                Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div class="ml-auto">
+            <button type="button" class="btn btn-sm btn-outline" data-zoom>
+              View full size
+            </button>
+          </div>
+        )}
+      </div>
+
       {many && (
-        <div class="mt-2 flex items-center justify-between gap-2" data-controls hidden>
-          <button type="button" class="btn btn-sm" data-prev>
-            <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
-          </button>
-          <p class="text-sm" aria-live="polite" data-counter>
-            Photo 1 of {photos.length}
-          </p>
-          <button type="button" class="btn btn-sm" data-next>
-            Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
-          </button>
+        <div
+          class="mt-2 flex gap-2 overflow-x-auto pb-1"
+          role="group"
+          aria-label="Choose a photo"
+          data-thumbs
+          hidden
+        >
+          {photos.map((photo, index) => (
+            <button
+              type="button"
+              class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-white p-1 transition-colors hover:border-primary"
+              aria-label={`Show photo ${index + 1} of ${photos.length}`}
+              aria-current={index === 0 ? 'true' : undefined}
+              data-thumb={index}
+            >
+              <img
+                src={photo.url}
+                alt=""
+                aria-hidden="true"
+                class="h-full w-full object-contain"
+                loading="lazy"
+                decoding="async"
+              />
+            </button>
+          ))}
         </div>
       )}
+
       {many && (
         <noscript>
           <p class="mt-2 text-center text-sm">
@@ -70,6 +115,35 @@ const many = photos.length > 1;
           </p>
         </noscript>
       )}
+
+      <dialog class="modal" aria-label="Full size product photo" data-lightbox>
+        <div class="modal-box max-w-4xl bg-base-100 p-4">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-sm font-medium text-base-content/70" data-lightbox-title />
+            <form method="dialog">
+              <button type="submit" class="btn btn-sm btn-outline">
+                Close
+              </button>
+            </form>
+          </div>
+          <figure class="rounded-box bg-base-200 p-2">
+            <img
+              src=""
+              alt=""
+              class="mx-auto max-h-[75vh] max-w-full object-contain"
+              data-lightbox-img
+            />
+            <figcaption
+              class="mt-2 text-center text-sm text-base-content/80"
+              data-lightbox-caption
+              hidden
+            />
+          </figure>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+          <button type="submit">Close</button>
+        </form>
+      </dialog>
     </section>
   )
 }
@@ -78,9 +152,15 @@ const many = photos.length > 1;
   .photo-track {
     scroll-behavior: smooth;
   }
+  .photo-track [data-slide-img].is-zoomable {
+    cursor: zoom-in;
+  }
   button[aria-disabled='true'] {
     cursor: default;
     opacity: 0.5;
+  }
+  button[data-thumb][aria-current='true'] {
+    border-color: var(--color-primary);
   }
   @media (prefers-reduced-motion: reduce) {
     .photo-track {
@@ -96,31 +176,75 @@ const many = photos.length > 1;
     const prev = slider.querySelector<HTMLButtonElement>('[data-prev]');
     const next = slider.querySelector<HTMLButtonElement>('[data-next]');
     const counter = slider.querySelector<HTMLElement>('[data-counter]');
-    if (!track || !controls || !prev || !next || !counter) continue;
+    const thumbsWrap = slider.querySelector<HTMLElement>('[data-thumbs]');
+    const thumbs = Array.from(slider.querySelectorAll<HTMLButtonElement>('[data-thumb]'));
+    const zoomButton = slider.querySelector<HTMLButtonElement>('[data-zoom]');
+    const slideImages = Array.from(slider.querySelectorAll<HTMLImageElement>('[data-slide-img]'));
+    const lightbox = slider.querySelector<HTMLDialogElement>('[data-lightbox]');
+    const lightboxImg = slider.querySelector<HTMLImageElement>('[data-lightbox-img]');
+    const lightboxTitle = slider.querySelector<HTMLElement>('[data-lightbox-title]');
+    const lightboxCaption = slider.querySelector<HTMLElement>('[data-lightbox-caption]');
 
-    const count = track.querySelectorAll('[data-slide]').length;
-    const current = () => Math.round(track.scrollLeft / track.clientWidth);
+    if (!track || !controls) continue;
+
+    const count = slideImages.length;
+    const current = () =>
+      count <= 1 || track.clientWidth === 0 ? 0 : Math.round(track.scrollLeft / track.clientWidth);
     let shown = -1;
 
     const update = () => {
       const index = Math.min(count - 1, Math.max(0, current()));
       if (index === shown) return;
       shown = index;
-      counter.textContent = `Photo ${index + 1} of ${count}`;
+      if (counter) counter.textContent = `Photo ${index + 1} of ${count}`;
       // aria-disabled, not disabled: a disabled button would drop keyboard focus when
       // the last photo is reached.
-      prev.setAttribute('aria-disabled', String(index === 0));
-      next.setAttribute('aria-disabled', String(index === count - 1));
+      if (prev) prev.setAttribute('aria-disabled', String(index === 0));
+      if (next) next.setAttribute('aria-disabled', String(index === count - 1));
+      thumbs.forEach((thumb, thumbIndex) => {
+        if (thumbIndex === index) thumb.setAttribute('aria-current', 'true');
+        else thumb.removeAttribute('aria-current');
+      });
     };
 
-    const go = (step: number) => {
-      const index = Math.min(count - 1, Math.max(0, current() + step));
-      track.scrollTo({ left: index * track.clientWidth });
+    const goTo = (index: number) => {
+      const clamped = Math.min(count - 1, Math.max(0, index));
+      track.scrollTo({ left: clamped * track.clientWidth });
     };
 
-    prev.addEventListener('click', () => go(-1));
-    next.addEventListener('click', () => go(1));
-    track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+    const openLightbox = (index: number) => {
+      if (!lightbox || !lightboxImg) return;
+      const img = slideImages[index];
+      if (!img) return;
+      lightboxImg.src = img.currentSrc || img.src;
+      lightboxImg.alt = img.alt;
+      if (lightboxTitle) {
+        lightboxTitle.textContent = count > 1 ? `Photo ${index + 1} of ${count}` : 'Product photo';
+      }
+      const caption = img.dataset.caption ?? '';
+      if (lightboxCaption) {
+        lightboxCaption.textContent = caption;
+        lightboxCaption.hidden = !caption;
+      }
+      lightbox.showModal();
+    };
+
+    prev?.addEventListener('click', () => goTo(current() - 1));
+    next?.addEventListener('click', () => goTo(current() + 1));
+    thumbs.forEach((thumb, index) => {
+      thumb.addEventListener('click', () => goTo(index));
+    });
+    zoomButton?.addEventListener('click', () => openLightbox(current()));
+    slideImages.forEach((img, index) => {
+      img.classList.add('is-zoomable');
+      img.addEventListener('click', () => openLightbox(index));
+    });
+
+    if (count > 1) {
+      track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+      if (thumbsWrap) thumbsWrap.hidden = false;
+    }
+
     controls.hidden = false;
     update();
   }
