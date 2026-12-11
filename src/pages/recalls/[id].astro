@@ -129,7 +129,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
 
       {/* Next to the photos so the label and the model numbers can be checked together. */}
       {recall.productIdentifiers.length > 0 && (
-        <section class="surface mb-6 rounded-box p-4">
+        <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
           <h2 class="mb-3 text-xl font-semibold">Products and model numbers</h2>
           <ul class="divide-y divide-base-200">
             {recall.productIdentifiers.map(product => (
@@ -138,7 +138,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
                 {product.model && (
                   <span class="text-sm">
                     <span class="font-semibold">Model:</span>{' '}
-                    <code class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-sm">
+                    <code class="rounded bg-base-300 px-1.5 py-0.5 font-mono text-sm">
                       {product.model}
                     </code>
                   </span>
@@ -161,7 +161,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
       )}
 
       {facts.length > 0 && (
-        <section class="surface mb-6 rounded-box p-4">
+        <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
           <h2 class="mb-3 text-xl font-semibold">Details</h2>
           <dl class="grid gap-x-4 gap-y-2.5 sm:grid-cols-[max-content_1fr]">
             {facts.map(fact => (
@@ -172,7 +172,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
                     <span class="badge badge-sm badge-warning mr-1.5 align-middle">Reported</span>
                   )}
                   {fact.isMono ? (
-                    <code class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-sm">
+                    <code class="rounded bg-base-300 px-1.5 py-0.5 font-mono text-sm">
                       {fact.value}
                     </code>
                   ) : (
@@ -186,7 +186,11 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
       )}
 
       {contactSegments.length > 0 && (
-        <section class="surface mb-6 rounded-box p-4" id="contact" tabindex="-1">
+        <section
+          class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4"
+          id="contact"
+          tabindex="-1"
+        >
           <h2 class="mb-2 text-xl font-semibold">Contact the company</h2>
           <p class="whitespace-pre-line">
             {contactSegments.map(segment => {

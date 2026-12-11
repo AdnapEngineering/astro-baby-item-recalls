@@ -22,22 +22,29 @@ const tokens = pageWindow(page.currentPage, page.lastPage);
         ← Previous
       </a>
     )}
-    {tokens.map(token =>
-      token === 'ellipsis' ? (
-        <span class="px-1 text-base-content/70" aria-hidden="true">
-          …
-        </span>
-      ) : (
-        <a
-          href={pageHref(token)}
-          class:list={['btn btn-sm', { 'btn-primary': token === page.currentPage }]}
-          aria-current={token === page.currentPage ? 'page' : undefined}
-        >
-          <span class="sr-only">Page </span>
-          {token}
-        </a>
-      )
-    )}
+    {/* The numbers sit in one daisyUI join (at most seven of them, so it fits at 320px);
+        Previous and Next stay outside it, so the row can still wrap on a narrow screen. */}
+    <div class="join">
+      {tokens.map(token =>
+        token === 'ellipsis' ? (
+          <span
+            class="join-item btn btn-sm pointer-events-none text-base-content/70"
+            aria-hidden="true"
+          >
+            …
+          </span>
+        ) : (
+          <a
+            href={pageHref(token)}
+            class:list={['join-item btn btn-sm', { 'btn-primary': token === page.currentPage }]}
+            aria-current={token === page.currentPage ? 'page' : undefined}
+          >
+            <span class="sr-only">Page </span>
+            {token}
+          </a>
+        )
+      )}
+    </div>
     {page.currentPage < page.lastPage && (
       <a href={pageHref(page.currentPage + 1)} class="btn btn-sm" rel="next">
         Next →

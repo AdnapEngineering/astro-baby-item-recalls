@@ -8,7 +8,7 @@ const { pathname } = Astro.url;
 
 <header class="site-header border-b border-base-300 bg-base-100">
   {/* Same width as every page's <main>, so the logo and nav line up with the content. */}
-  <div class="mx-auto flex max-w-4xl flex-col items-center gap-1 px-2 py-2 sm:flex-row sm:justify-between">
+  <div class="navbar mx-auto max-w-4xl flex-col gap-1 px-2 py-2 sm:flex-row sm:justify-between">
     <div>
       <a href={withBase('/')} class="logo btn btn-ghost gap-2 text-lg font-bold text-primary">
         <svg

@@ -16,12 +16,12 @@ export default function RecallListItem({
   const heading = productHeading(recall.productIdentifiers);
   const models = summarizeModels(recall.productIdentifiers);
   return (
-    <li className="lift surface card card-side relative items-start gap-3 p-4 hover:border-primary focus-within:border-primary sm:gap-4">
+    <li className="lift card card-border border-base-300 bg-base-100 shadow-xs card-side relative items-start gap-3 p-4 hover:border-primary focus-within:border-primary sm:gap-4">
       {recall.imageUrl ? (
         <img
           src={recall.imageUrl}
           alt={recall.imageAlt}
-          className="h-20 w-20 shrink-0 rounded-md bg-white object-contain sm:h-24 sm:w-24"
+          className="h-20 w-20 shrink-0 rounded-md bg-base-100 object-contain sm:h-24 sm:w-24"
           loading="lazy"
           decoding="async"
           width={96}
@@ -29,7 +29,7 @@ export default function RecallListItem({
         />
       ) : (
         <div
-          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md bg-base-200 text-base-content/40 sm:h-24 sm:w-24"
+          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md bg-base-300 text-base-content/40 sm:h-24 sm:w-24"
           aria-hidden="true"
         >
           <svg
