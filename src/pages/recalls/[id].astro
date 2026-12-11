@@ -49,7 +49,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
   description={recall.description?.slice(0, 160) ?? `Recall details for ${recall.title}.`}
   image={photos[0]?.url}
 >
-  <main id="main" tabindex="-1" class="mx-auto max-w-3xl p-4">
+  <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <a href={withBase('/recalls/')} class="link link-primary mb-4 inline-block text-sm">
       ← All recalls
     </a>

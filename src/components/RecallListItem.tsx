@@ -1,4 +1,4 @@
-import { summarizeProducts } from '../lib/format';
+import { productHeading, summarizeModels } from '../lib/format';
 import { withBase } from '../lib/nav';
 import type { RecallSummary } from '../lib/recall-details';
 
@@ -13,22 +13,23 @@ export default function RecallListItem({
   headingLevel?: 2 | 3;
 }) {
   const Heading = `h${headingLevel}` as const;
-  const products = summarizeProducts(recall.productIdentifiers);
+  const heading = productHeading(recall.productIdentifiers);
+  const models = summarizeModels(recall.productIdentifiers);
   return (
     <li className="surface card card-side relative items-start gap-3 p-4 transition-colors hover:border-primary focus-within:border-primary sm:gap-4">
       {recall.imageUrl ? (
         <img
           src={recall.imageUrl}
           alt={recall.imageAlt}
-          className="h-16 w-16 shrink-0 rounded-md bg-white object-contain sm:h-20 sm:w-20"
+          className="h-20 w-20 shrink-0 rounded-md bg-white object-contain sm:h-24 sm:w-24"
           loading="lazy"
           decoding="async"
-          width={80}
-          height={80}
+          width={96}
+          height={96}
         />
       ) : (
         <div
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-base-200 text-base-content/40 sm:h-20 sm:w-20"
+          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md bg-base-200 text-base-content/40 sm:h-24 sm:w-24"
           aria-hidden="true"
         >
           <svg
@@ -46,44 +47,50 @@ export default function RecallListItem({
         </div>
       )}
       <div className="min-w-0 flex-1 space-y-1.5">
-        <Heading className="leading-snug font-semibold">
+        {/* Leads with what was recalled, in body colour: ten bold red press-release titles
+            read as a wall of alarm text. The whole card is the link (the ::after overlay). */}
+        <Heading className="text-lg leading-snug font-semibold">
           <a
             href={withBase(`/recalls/${recall.slug}/`)}
-            className="link link-primary link-hover after:absolute after:inset-0 after:content-['']"
+            className="link link-hover decoration-primary after:absolute after:inset-0 after:content-[''] hover:text-primary"
           >
-            {recall.title}
+            {heading.text || recall.title}
+            {heading.more > 0 && (
+              <span className="font-normal text-base-content/70"> +{heading.more} more</span>
+            )}
           </a>
         </Heading>
+        {heading.text && (
+          <p className="line-clamp-2 text-sm text-base-content/70">{recall.title}</p>
+        )}
         <p className="flex flex-wrap items-center gap-1.5 text-sm text-base-content/70">
           <time dateTime={recall.recallDate} className="mr-1">
             {recall.dateLabel}
           </time>
-          {/* Same colours as the recall page's badges: blue for what it is, amber for the danger, green for the remedy. */}
-          {recall.productTypes.map(type => (
-            <span key={type.slug} className="badge badge-sm badge-info">
-              <span className="sr-only">Product type: </span>
-              {type.label}
-            </span>
-          ))}
+          {/* The hazard is the badge that should stand out, so it comes first and is the only
+              filled one; product types are outlined, since the heading usually names the type. */}
           {recall.hazardTags.map(tag => (
             <span key={tag.slug} className="badge badge-sm badge-warning">
               <span className="sr-only">Hazard: </span>
               {tag.label}
             </span>
           ))}
-          {recall.remedyOptions.map(option => (
-            <span key={option} className="badge badge-sm badge-success">
-              <span className="sr-only">Remedy: </span>
-              {option}
+          {recall.productTypes.map(type => (
+            <span key={type.slug} className="badge badge-sm badge-outline">
+              <span className="sr-only">Product type: </span>
+              {type.label}
             </span>
           ))}
         </p>
-        {products.text && (
+        {models.text && (
           <p className="text-sm">
-            <span className="font-semibold">Product:</span> {products.text}
-            {products.more > 0 && (
-              <span className="text-base-content/70"> +{products.more} more</span>
-            )}
+            <span className="font-semibold">Model:</span> {models.text}
+            {models.more > 0 && <span className="text-base-content/70"> +{models.more} more</span>}
+          </p>
+        )}
+        {recall.remedyOptions.length > 0 && (
+          <p className="text-sm">
+            <span className="font-semibold">Remedy:</span> {recall.remedyOptions.join(' · ')}
           </p>
         )}
       </div>

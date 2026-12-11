@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRecallDate, summarizeProducts } from './format';
+import { formatRecallDate, productHeading, summarizeModels } from './format';
 
 describe('formatRecallDate', () => {
   it('formats a CPSC timestamp in en-US medium style', () => {
@@ -11,27 +11,28 @@ describe('formatRecallDate', () => {
   });
 });
 
-describe('summarizeProducts', () => {
-  const product = (n: number) => ({ name: `Crib ${n}`, model: `C-${n}` });
-
-  it('names every product when there are few', () => {
-    expect(summarizeProducts([product(1), { name: null, model: 'X' }])).toEqual({
-      text: 'Crib 1 · Model C-1; Model X',
-      more: 0,
-    });
+describe('productHeading', () => {
+  it('names distinct products and counts the rest', () => {
+    expect(
+      productHeading([
+        { name: 'Crib A' },
+        { name: ' Crib A ' },
+        { name: null },
+        { name: 'Crib B' },
+        { name: 'Crib C' },
+      ])
+    ).toEqual({ text: 'Crib A; Crib B', more: 1 });
   });
 
-  it('names the first three and counts the rest', () => {
-    expect(summarizeProducts([1, 2, 3, 4, 5].map(product))).toEqual({
-      text: 'Crib 1 · Model C-1; Crib 2 · Model C-2; Crib 3 · Model C-3',
-      more: 2,
-    });
+  it('is empty when no product is named, so the row can fall back to the title', () => {
+    expect(productHeading([{ name: null }, { name: '  ' }])).toEqual({ text: '', more: 0 });
   });
+});
 
-  it('skips products with neither a name nor a model before counting', () => {
-    expect(summarizeProducts([{ name: null, model: null }, product(1)], 1)).toEqual({
-      text: 'Crib 1 · Model C-1',
-      more: 0,
-    });
+describe('summarizeModels', () => {
+  it('lists distinct models and counts the rest', () => {
+    expect(summarizeModels(['A1', 'A1', null, 'B2', 'C3', 'D4'].map(model => ({ model })))).toEqual(
+      { text: 'A1, B2, C3', more: 1 }
+    );
   });
 });
