@@ -160,11 +160,12 @@ export function buildApiUrl({ start, end }: RecallWindow) {
 // way to narrow results to children's products. A recall is kept when it names a product
 // type (see PRODUCT_TYPES) or when its title, product names or description match this
 // list; edit both to tune what the site shows.
-// Hazard text is NOT matched. It used to be, so that STURDY Act dressers and nursing pillows
-// were not dropped, but nearly every hazard paragraph names children as the victims, which
-// let in lighters, LED tea lights, trade tools and fuel cans. Those recalls protect
-// children, but they are not children's gear, so the site leaves them out; the dressers
-// and pillows now come in through their product types.
+// Hazard text is NOT matched against this list. It used to be, so that STURDY Act dressers
+// and nursing pillows were not dropped, but nearly every hazard paragraph names children as
+// the victims, which let in lighters, LED tea lights, trade tools and fuel cans. Those
+// recalls protect children, but they are not children's gear, so the site leaves them out;
+// the dressers and pillows now come in through their product types. Only citations of
+// child-only rules (CHILD_REGULATIONS below) are read from the hazard text.
 // The product-type terms (toy, doll, plush…) carry word boundaries: unbounded, "doll" would
 // match "Dollar Tree" and "toy" would match "Toyota". A bare "booster" is a hair dryer as
 // often as a seat.
@@ -177,6 +178,27 @@ const CHILD_KEYWORDS =
 // hair-growth serum recalled for its packaging would read as a children's product.
 const NOT_AUDIENCE =
   /child[- ]?(?:resistant|resistance|proof|safe packaging)|(?:child(?:ren)?'?s?) poisoning|poisoning (?:to|of|in) (?:young )?children|(?:to|by|of) (?:young )?children\b|reach of children|keep (?:young )?children away|children (?:can|could|may)\b/gi;
+
+// Federal rules that apply only to children's products: the toy standard (ASTM F963), the
+// phthalates ban (children's toys and childcare articles), the small parts ban (toys for
+// under-3s) and the lead content limit. A recall citing one is a children's product even when
+// its text never says so, as with Stitch-themed highlighters recalled under the phthalates
+// ban. Unlike CHILD_KEYWORDS these are also read from the hazard text, where the citation
+// often sits; they cannot let adult products back in the way "children" did. Not "small parts
+// cylinder": the magnet rule, which covers adult desk magnets too, measures with it.
+const CHILD_REGULATIONS =
+  /\bstandards? for toys\b|\btoy (?:safety )?standard\b|\bASTM F963\b|\bphthalates? ban\b|\bsmall parts (?:ban|regulation|rule)\b|\blead content (?:ban|limit|standard)\b/i;
+
+// The CPSC only recalls novelty candy (roller balls, sour spray bottles), which is sold to
+// children. Title and product names only: descriptions use it for colours ("candy apple
+// red" chairs, "candy cane" lights). Not candy makers, which are kitchen appliances.
+const NOVELTY_CANDY = /\bcand(?:y|ies)\b(?! (?:makers?|machines?|canes?|apple))/i;
+
+// Companies that make children's products almost exclusively. Their recalls are kept even
+// when the text names no child audience or product type, as with MGA Entertainment's
+// Miniverse sets. Matched in the title, product names and description ("Crayola-branded").
+const CHILDREN_BRANDS =
+  /\b(?:MGA Entertainment|Mattel|Fisher-Price|Hasbro|Spin Master|VTech|LeapFrog|Melissa (?:&|and) Doug|LEGO|Little Tikes|Step2|Crayola|Hape|Playmobil|Radio Flyer)\b/;
 
 // CPSC's own Hazards[].HazardType and .HazardTypeID come back empty on every record — same
 // as Products[].CategoryID above — so the category has to be derived from the hazard prose.
@@ -302,13 +324,13 @@ export const PRODUCT_TYPES = [
     tag: 'home-safety',
     label: 'Home safety',
     pattern:
-      /\b(?:baby|safety|pet|stair|security|pressure.?mounted|hardware.?mounted) gates?\b|\b(?:baby|video|audio) monitors?\b|\boutlet (?:covers?|plugs?)\b|\b(?:cabinet|drawer) (?:locks?|latches?)\b|\b(?:corner|edge) (?:guards?|protectors?)\b|\bwindow (?:guards?|stops?)\b|\banti.?tip (?:kits?|straps?|devices?)\b|\bfurniture (?:anchors?|straps?)\b|\btip restraints?\b|\bdoor ?knob covers?\b/i,
+      /\b(?:baby|safety|pet|stair|security|pressure.?mounted|hardware.?mounted) gates?\b|\b(?:baby|video|audio) monitors?\b|\boutlet (?:covers?|plugs?)\b|\b(?:cabinet|drawer) (?:locks?|latches?)\b|\b(?:corner|edge) (?:guards?|protectors?)\b|\bwindow (?:guards?|stops?)\b|\banti.?tip (?:kits?|straps?|devices?)\b|\bfurniture (?:anchors?|straps?)\b|\btip restraints?\b|\bdoor ?knob covers?\b|\bwindow (?:coverings?|shades?|blinds?)\b|\b(?:roller|roll-?up|blackout|bamboo|zebra|cellular|roman|vertical|mini) (?:window )?(?:shades?|blinds?)\b/i,
   },
   {
     tag: 'toys',
     label: 'Toys',
     pattern:
-      /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|handwriting practice) kits?\b|\bwater balloons?\b/i,
+      /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|handwriting practice) kits?\b|\bwater balloons?\b|\bxylophones?\b|\bpounding (?:benches?|games?|toys?)\b/i,
   },
   {
     tag: 'outdoor',
@@ -350,12 +372,13 @@ export function productTypeLabel(tag: string): string {
 }
 
 /**
- * Whether a recall is for a children's product: it names a product type, or its title,
- * product names or description name a child audience. Takes only the fields the database
+ * Whether a recall is for a children's product: it names a product type, is novelty candy,
+ * cites a rule that covers only children's products, comes from a children's brand, or its
+ * title, product names or description name a child audience. Takes only fields the database
  * also stores, so scripts/prune-non-child.ts can re-run it over recalls already stored.
  */
 export function isChildProduct(
-  item: Pick<RecallItem, 'Title' | 'Description' | 'Products'>
+  item: Pick<RecallItem, 'Title' | 'Description' | 'Products' | 'Hazards'>
 ): boolean {
   const productNames = (item.Products ?? []).map(p => p.Name ?? null);
   const typed = productTypes({
@@ -365,5 +388,22 @@ export function isChildProduct(
   });
   if (typed.length) return true;
   const text = [item.Title, ...productNames, item.Description].filter(Boolean).join(' ');
-  return CHILD_KEYWORDS.test(text.replace(NOT_AUDIENCE, ' '));
+  const hazardText = (item.Hazards ?? []).map(h => h.Name).join(' ');
+  return (
+    NOVELTY_CANDY.test([item.Title, ...productNames].filter(Boolean).join(' ')) ||
+    CHILD_REGULATIONS.test(`${text} ${hazardText}`) ||
+    CHILDREN_BRANDS.test(text) ||
+    CHILD_KEYWORDS.test(text.replace(NOT_AUDIENCE, ' '))
+  );
+}
+
+/**
+ * Whether a recall's hazard text names children as the people at risk. The filter ignores
+ * this (adult products name children there too), but a rejected recall that matches it is
+ * where a missed children's product would hide, so the ingest lists them for review.
+ */
+export function hazardMentionsChildren(item: Pick<RecallItem, 'Hazards'>): boolean {
+  return /\b(?:child|children|infants?|toddlers?|bab(?:y|ies)|kids?)\b/i.test(
+    (item.Hazards ?? []).map(h => h.Name).join(' ')
+  );
 }

@@ -46,6 +46,21 @@ describe('findNonChildRecalls', () => {
     ]);
   });
 
+  it('keeps a recall whose stored hazard text cites a child-only rule', async () => {
+    await upsertRecall(
+      db,
+      item(1, {
+        Title: 'Party Favors Lite-Up Torches Recalled',
+        Hazards: [
+          { Name: 'Button cell batteries in violation of the mandatory standard for toys' },
+        ],
+      }),
+      'run-1'
+    );
+
+    expect(await findNonChildRecalls(db)).toEqual([]);
+  });
+
   it('never selects NHTSA car seat recalls', async () => {
     await upsertRecall(db, item(1_000_000_001, { Title: 'Campaign 24C001000' }), 'run-1');
     await db.update(recalls).set({ source: 'nhtsa' });

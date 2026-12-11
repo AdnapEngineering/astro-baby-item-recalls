@@ -4,6 +4,7 @@ import {
   CpscUnavailableError,
   HAZARD_TAGS,
   hazardLabel,
+  hazardMentionsChildren,
   hazardTag,
   isChildProduct,
   parseRecallResponse,
@@ -141,6 +142,11 @@ describe('productTypes', () => {
     ['SereneLife Recalls Above-Ground Pools', 'outdoor'],
     ['Acme Recalls Baby Bottles', 'feeding'],
     ['4our Kiddies Tip Restraint Kits Recalled Due to Tip-Over Hazard', 'home-safety'],
+    ['ChrisDowa Roller Window Shades Recalled Due to Strangulation Hazards', 'home-safety'],
+    ['Thy Trading Company Recalls Roll Up Window Blinds', 'home-safety'],
+    ['Persilux Brand Zebra Blinds Recalled', 'home-safety'],
+    ['Autoez Brand Bamboo Shades Recalled', 'home-safety'],
+    ['6-in-1 Pounding Games Recalled Due to Ingestion Hazard', 'toys'],
   ])('types %j as %s', (title, type) => {
     expect(typesOf(title)).toContain(type);
   });
@@ -258,6 +264,56 @@ describe('isChildProduct', () => {
     expect(isChildProduct(recall({ Title: title }))).toBe(false);
   });
 
+  it.each([
+    [
+      'the phthalates ban in the title',
+      { Title: 'Primark Recalls DTR Stitch Scented Highlighters; Violates Federal Phthalates Ban' },
+    ],
+    [
+      'the toy standard in the hazard text',
+      {
+        Title: 'Party Favors Lite-Up Torches Recalled Due to Battery Ingestion',
+        Hazards: [
+          {
+            Name: 'The torches contain button cell batteries in violation of the mandatory standard for toys',
+          },
+        ],
+      },
+    ],
+    ["a children's brand", { Title: 'MGA Entertainment Recalls Miniverse Make It Mini Sets' }],
+    [
+      "a children's brand in the description",
+      { Title: 'CreateOn Recalls Pip-Cubes', Description: 'CreateOn Crayola-branded pip-Cubes.' },
+    ],
+    ['novelty candy', { Title: 'Twenty Four Six Foods Recalls Happiness USA Roller Ball Candy' }],
+  ])('keeps a recall identified by %s', (_, fields) => {
+    expect(isChildProduct(recall(fields))).toBe(true);
+  });
+
+  it.each([
+    ['Wuensche USA Recalls Ambiano Cotton Candy Makers Due to Fire Hazard', null],
+    ['Clark Associates Recalls Plastic Side Chairs', 'Sold in candy apple red and black.'],
+  ])('does not read %j as novelty candy', (title, description) => {
+    expect(isChildProduct(recall({ Title: title, Description: description ?? undefined }))).toBe(
+      false
+    );
+  });
+
+  it("does not read the magnet rule's small parts cylinder as the small parts ban", () => {
+    expect(
+      isChildProduct(
+        recall({
+          Title: 'MiniWarGaming Disc Magnets Recalled; Violate Mandatory Standard for Magnets',
+          Hazards: [
+            {
+              Name: "The magnets fit within CPSC's small parts cylinder, posing an ingestion hazard to children",
+            },
+          ],
+        })
+      )
+    ).toBe(false);
+  });
+
   it('rejects a description that only warns adults about children', () => {
     expect(
       isChildProduct(
@@ -290,6 +346,21 @@ describe('isChildProduct', () => {
         recall({ Title: 'Acme Recalls Lawn Mowers', Description: 'The blade can detach.' })
       )
     ).toBe(false);
+  });
+});
+
+describe('hazardMentionsChildren', () => {
+  it('detects children named in the hazard text, and nothing else', () => {
+    expect(
+      hazardMentionsChildren(recall({ Hazards: [{ Name: 'A risk to young children' }] }))
+    ).toBe(true);
+    expect(hazardMentionsChildren(recall({ Hazards: [{ Name: 'Infants can suffocate' }] }))).toBe(
+      true
+    );
+    expect(hazardMentionsChildren(recall({ Hazards: [{ Name: 'The blade can detach' }] }))).toBe(
+      false
+    );
+    expect(hazardMentionsChildren(recall({}))).toBe(false);
   });
 });
 
