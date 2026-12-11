@@ -124,7 +124,7 @@ export async function removeWithdrawnNhtsa(
  * Children first, all in one transaction, so a failure cannot leave orphaned rows or a
  * recall stripped of its hazards.
  */
-async function deleteRecalls(db: LibSQLDatabase, recallIds: number[]) {
+export async function deleteRecalls(db: LibSQLDatabase, recallIds: number[]) {
   await db.batch([
     db.delete(hazards).where(inArray(hazards.recallId, recallIds)),
     db.delete(remedyOptions).where(inArray(remedyOptions.recallId, recallIds)),

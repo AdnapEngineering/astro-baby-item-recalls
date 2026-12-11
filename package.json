@@ -18,6 +18,7 @@
     "prepare": "git config core.hooksPath .githooks",
     "ingest": "tsx scripts/ingest.ts",
     "ingest:nhtsa": "tsx scripts/ingest-nhtsa.ts",
+    "prune": "tsx scripts/prune.ts",
     "thumbnails": "tsx scripts/build-thumbnails.ts"
   },
   "dependencies": {
