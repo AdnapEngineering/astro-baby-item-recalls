@@ -157,16 +157,26 @@ export function buildApiUrl({ start, end }: RecallWindow) {
 
 // The CPSC API has no usable product category — the `Products[].CategoryID` and
 // `.Type` fields come back empty on every record — so keyword matching is the only
-// way to narrow results to children's products. Terms are matched against the recall
-// title, description, product names, and hazard text; edit this list to tune what the
-// site shows. Hazard text is included so that recalls which only identify their victims
-// in the hazard (STURDY Act dresser tip-overs, magnet and button-battery ingestion)
-// are not dropped — at the cost of occasionally admitting an adult product whose hazard
-// mentions child-resistance, such as lighters.
+// way to narrow results to children's products. A recall is kept when it names a product
+// type (see PRODUCT_TYPES) or when its title, product names or description match this
+// list; edit both to tune what the site shows.
+// Hazard text is NOT matched. It used to be, so that STURDY Act dressers and nursing pillows
+// were not dropped, but nearly every hazard paragraph names children as the victims, which
+// let in lighters, LED tea lights, trade tools and fuel cans. Those recalls protect
+// children, but they are not children's gear, so the site leaves them out; the dressers
+// and pillows now come in through their product types.
 // The product-type terms (toy, doll, plush…) carry word boundaries: unbounded, "doll" would
-// match "Dollar Tree" and "toy" would match "Toyota".
+// match "Dollar Tree" and "toy" would match "Toyota". A bare "booster" is a hair dryer as
+// often as a seat.
 const CHILD_KEYWORDS =
-  /baby|infant|toddler|child|crib|stroller|teether|teething|nursery|bassinet|playpen|play yard|high ?chair|booster|car seat|pacifier|diaper|swaddle|bouncer|youth|sippy|bunk beds?\b|\bplush|\bdolls?\b|\btoys?\b|kids?\b/i;
+  /baby|infant|toddler|child|crib|stroller|teether|teething|nursery|bassinet|playpen|play yard|high ?chair|booster (?:seats?|cushions?)|car seat|pacifier|diaper|swaddle|bouncer|youth|sippy|bunk beds?\b|\bplush|\bdolls?\b|\btoys?\b|kids?\b/i;
+
+// Phrases that mention children without saying who the product is for: packaging and
+// warnings ("child-resistant", "keep children away") and harm ("child poisoning", "to young
+// children"). Removed before CHILD_KEYWORDS is tested, or every fuel can, coin battery and
+// hair-growth serum recalled for its packaging would read as a children's product.
+const NOT_AUDIENCE =
+  /child[- ]?(?:resistant|resistance|proof|safe packaging)|(?:child(?:ren)?'?s?) poisoning|poisoning (?:to|of|in) (?:young )?children|(?:to|by|of) (?:young )?children\b|reach of children|keep (?:young )?children away|children (?:can|could|may)\b/gi;
 
 // CPSC's own Hazards[].HazardType and .HazardTypeID come back empty on every record — same
 // as Products[].CategoryID above — so the category has to be derived from the hazard prose.
@@ -268,7 +278,7 @@ export const PRODUCT_TYPES = [
     tag: 'feeding',
     label: 'Feeding',
     pattern:
-      /\bhigh ?chairs?\b|\bhook-on (?:high )?chairs?\b|\bdining boosters?\b|\bbottles?\b|\bsippy\b|\bpacifiers?\b|\bteethers?\b|\bteething\b|\bbibs?\b|\bbreast ?pumps?\b|\bformula\b|\bspoons?\b|\bstraw cups?\b|\bsnack (?:cups?|catchers?)\b|\bfeeding\b|\bnursing pillows?\b/i,
+      /\bhigh ?chairs?\b|\bhook-on (?:high )?chairs?\b|\bdining boosters?\b|\b(?:baby|infant|feeding|nursing) bottles?\b|\bsippy\b|\bpacifiers?\b|\bteethers?\b|\bteething\b|\bbibs?\b|\bbreast ?pumps?\b|\bformula\b|\bspoons?\b|\bstraw cups?\b|\bsnack (?:cups?|catchers?)\b|\bfeeding\b|\bnursing pillows?\b/i,
   },
   {
     tag: 'bath',
@@ -280,7 +290,7 @@ export const PRODUCT_TYPES = [
     tag: 'furniture',
     label: 'Dressers & furniture',
     pattern:
-      /\bdressers?\b|\bchests? of drawers\b|\bdrawer chests?\b|\bwardrobes?\b|\barmoires?\b|\bbookcases?\b|\bbookshel(?:f|ves)\b|\b(?:bunk|loft|toddler|kids'?|children'?s) beds?\b|\bchanging (?:tables?|stations?)\b|\brocking chairs?\b|\b(?:glider|nursery) (?:rockers?|gliders?)\b|\bnightstands?\b|\b(?:kids'?|children'?s|toddler) (?:tables?|chairs?)\b|\btoy (?:chests?|boxes|storage)\b|\bstorage cabinets?\b|\b(?:tower|step) stools?\b|\b(?:learning|standing|toddler) towers?\b/i,
+      /\bdressers?\b|\bchests? of drawers\b|\bdrawer chests?\b|\bwardrobes?\b|\barmoires?\b|\bbookcases?\b|\bbookshel(?:f|ves)\b(?! decorations?)|\b(?:bunk|loft|toddler|kids'?|children'?s) beds?\b|\bchanging (?:tables?|stations?)\b|\brocking chairs?\b|\b(?:glider|nursery) (?:rockers?|gliders?)\b|\bnightstands?\b|\b(?:kids'?|children'?s|toddler) (?:tables?|chairs?)\b|\btoy (?:chests?|boxes|storage)\b|\bstorage cabinets?\b|\b(?:tower|step) stools?\b|\b(?:learning|standing|toddler) towers?\b/i,
   },
   {
     tag: 'gear',
@@ -292,13 +302,13 @@ export const PRODUCT_TYPES = [
     tag: 'home-safety',
     label: 'Home safety',
     pattern:
-      /\b(?:baby|safety|pet|stair|security|pressure.?mounted|hardware.?mounted) gates?\b|\b(?:baby|video|audio) monitors?\b|\boutlet (?:covers?|plugs?)\b|\b(?:cabinet|drawer) (?:locks?|latches?)\b|\b(?:corner|edge) (?:guards?|protectors?)\b|\bwindow (?:guards?|stops?)\b|\banti.?tip (?:kits?|straps?|devices?)\b|\bfurniture (?:anchors?|straps?)\b|\bdoor ?knob covers?\b/i,
+      /\b(?:baby|safety|pet|stair|security|pressure.?mounted|hardware.?mounted) gates?\b|\b(?:baby|video|audio) monitors?\b|\boutlet (?:covers?|plugs?)\b|\b(?:cabinet|drawer) (?:locks?|latches?)\b|\b(?:corner|edge) (?:guards?|protectors?)\b|\bwindow (?:guards?|stops?)\b|\banti.?tip (?:kits?|straps?|devices?)\b|\bfurniture (?:anchors?|straps?)\b|\btip restraints?\b|\bdoor ?knob covers?\b/i,
   },
   {
     tag: 'toys',
     label: 'Toys',
     pattern:
-      /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\bfigurines?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|handwriting practice) kits?\b|\bwater balloons?\b/i,
+      /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|handwriting practice) kits?\b|\bwater balloons?\b/i,
   },
   {
     tag: 'outdoor',
@@ -339,14 +349,21 @@ export function productTypeLabel(tag: string): string {
   return PRODUCT_TYPES.find(p => p.tag === tag)?.label ?? tag;
 }
 
-export function isChildProduct(item: RecallItem) {
-  const haystack = [
-    item.Title,
-    item.Description,
-    ...(item.Products ?? []).map(p => p.Name),
-    ...(item.Hazards ?? []).map(h => h.Name),
-  ]
-    .filter(Boolean)
-    .join(' ');
-  return CHILD_KEYWORDS.test(haystack);
+/**
+ * Whether a recall is for a children's product: it names a product type, or its title,
+ * product names or description name a child audience. Takes only the fields the database
+ * also stores, so scripts/prune-non-child.ts can re-run it over recalls already stored.
+ */
+export function isChildProduct(
+  item: Pick<RecallItem, 'Title' | 'Description' | 'Products'>
+): boolean {
+  const productNames = (item.Products ?? []).map(p => p.Name ?? null);
+  const typed = productTypes({
+    title: item.Title,
+    productNames,
+    description: item.Description ?? null,
+  });
+  if (typed.length) return true;
+  const text = [item.Title, ...productNames, item.Description].filter(Boolean).join(' ');
+  return CHILD_KEYWORDS.test(text.replace(NOT_AUDIENCE, ' '));
 }

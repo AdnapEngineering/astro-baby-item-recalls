@@ -139,6 +139,8 @@ describe('productTypes', () => {
     ['Gazelle Recalls Urban Arrow Cargo E-Bikes', 'outdoor'],
     ['Acme Recalls Balance Bikes', 'outdoor'],
     ['SereneLife Recalls Above-Ground Pools', 'outdoor'],
+    ['Acme Recalls Baby Bottles', 'feeding'],
+    ['4our Kiddies Tip Restraint Kits Recalled Due to Tip-Over Hazard', 'home-safety'],
   ])('types %j as %s', (title, type) => {
     expect(typesOf(title)).toContain(type);
   });
@@ -174,8 +176,20 @@ describe('productTypes', () => {
     'Acme Recalls Jogger Strings',
     'Golden Link Recalls Popcorn Helmet Containers',
     'Giant Bicycle Recalls LED-Light Keys Included with Bike Lock Sets',
+    // Bottles of hair serum, essential oil and paint thinner are recalled for child-resistant
+    // packaging all the time; only a baby or feeding bottle is a feeding product.
+    'RootStim Recalls Minoxidil Hair Regrowth Treatment Bottles',
+    'Liizousuda Paint Thinner Bottles Recalled',
   ])('ignores the near-miss %j', title => {
     expect(typesOf(title)).toEqual([]);
+  });
+
+  it.each([
+    ['Somgem Pig Lighters Recalled', 'The lighter has a bottle opener on the bottom.'],
+    ['Prismatic 3D Prints Recalls Book Nooks', 'The book nooks are bookshelf decorations.'],
+    ['Warren James Recalls the Copper Cup', 'The box contains a metal figurine and a cup.'],
+  ])('does not type %j from an incidental word in its description', (title, description) => {
+    expect(typesOf(title, [], description)).toEqual([]);
   });
 
   it('does not read a dining booster as a car seat, or a jumper dress as gear', () => {
@@ -210,15 +224,49 @@ describe('isChildProduct', () => {
     ).toBe(true);
   });
 
-  it('matches a keyword that only appears in the hazard text', () => {
+  it('matches a product type even when no child keyword appears', () => {
+    expect(isChildProduct(recall({ Title: 'Jiastfeng Recalls Eight-Drawer Dressers' }))).toBe(true);
+  });
+
+  it('ignores the hazard text, which names children as victims of adult products too', () => {
     expect(
       isChildProduct(
         recall({
-          Title: 'Acme Recalls Dressers',
-          Hazards: [{ Name: 'Tip-over hazard; children can be crushed' }],
+          Title: 'Topkay Lighters Recalled Due to Fire and Burn Hazards',
+          Hazards: [{ Name: 'The lighters lack child-resistant mechanisms, a risk to children' }],
+        })
+      )
+    ).toBe(false);
+  });
+
+  it('matches a child audience named in the description', () => {
+    expect(
+      isChildProduct(
+        recall({
+          Title: 'Justforjoyful Recalls Farm Animals Refrigerator Magnets',
+          Description: 'The magnets are sold as an educational set for kids.',
         })
       )
     ).toBe(true);
+  });
+
+  it.each([
+    'Hyperfuels Recalls Methanol Fuel Containers Due to Risk of Child Poisoning',
+    'Lithium Coin Batteries Recalled; Violates Federal Statute for Child-Resistant Packaging',
+    'McLee Creations Recalls MyOnlyStyler Root Booster Hair Dryers',
+  ])('rejects %j, which mentions children without being for them', title => {
+    expect(isChildProduct(recall({ Title: title }))).toBe(false);
+  });
+
+  it('rejects a description that only warns adults about children', () => {
+    expect(
+      isChildProduct(
+        recall({
+          Title: 'CCCEI Brand Power Strips Recalled',
+          Description: 'The label says: "Caution keep children away."',
+        })
+      )
+    ).toBe(false);
   });
 
   it.each([
