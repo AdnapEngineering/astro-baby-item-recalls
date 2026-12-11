@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const routes = [
   '',
@@ -19,14 +19,31 @@ const routes = [
 ];
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
+/**
+ * Runs axe once the page's CSS animations have finished. Headings, tiles and rows fade in on
+ * load, and a scan taken mid-fade measures half-transparent text against a half-transparent
+ * card, so slower CI machines reported contrast failures in colours the page never settles
+ * on. Infinite animations (a loading spinner) are skipped so the wait always ends.
+ */
+async function scan(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(a => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map(a => a.finished.catch(() => undefined))
+    )
+  );
+  return new AxeBuilder({ page }).withTags(tags).analyze();
+}
+
 for (const route of routes) {
   test(`accessible landmarks, contrast and reflow: /${route}`, async ({ page }) => {
     await page.goto(route);
     if (route === 'recalls/') await expect(page.getByRole('searchbox')).toBeVisible();
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    const scan = () => new AxeBuilder({ page }).withTags(tags).analyze();
-    expect((await scan()).violations).toEqual([]);
+    expect((await scan(page)).violations).toEqual([]);
 
     for (const target of await page
       .locator('nav a, .btn:not([href="#main"]), a.badge, input, select')
@@ -52,7 +69,7 @@ for (const route of routes) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
-    expect((await scan()).violations).toEqual([]);
+    expect((await scan(page)).violations).toEqual([]);
 
     await page.addStyleTag({
       content:
@@ -73,7 +90,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await search.fill('no-such-product');
   await expect(page.getByRole('status')).toHaveText('0 of 3 recalls match.');
   await expect(search).toBeFocused();
-  expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+  expect((await scan(page)).violations).toEqual([]);
   await search.fill('');
   const type = page.getByRole('combobox', { name: 'Product type' });
   const hazard = page.getByRole('combobox', { name: 'Hazard' });
@@ -101,7 +118,7 @@ test('search shows the first page and reveals more on request, moving focus to t
   await expect(rows).toHaveCount(3);
   await expect(more).toHaveCount(0);
   await expect(rows.nth(2).getByRole('link')).toBeFocused();
-  expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+  expect((await scan(page)).violations).toEqual([]);
 });
 
 test('product type filter reads from and writes to the URL', async ({ page }) => {
@@ -151,7 +168,7 @@ test('active filters show as chips that can be removed one at a time or all at o
   await expect(page.getByRole('status')).toHaveText('3 recalls, newest first.');
   await expect(chips).toHaveCount(0);
   await expect(page.getByRole('searchbox')).toBeFocused();
-  expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+  expect((await scan(page)).violations).toEqual([]);
 });
 
 for (const section of ['products/sleep', 'hazards/fall']) {
@@ -212,7 +229,7 @@ test('photo slider moves between photos by button and keeps focus at the ends', 
 
   await previous.click();
   await expect(counter).toHaveText('Photo 2 of 3');
-  expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
+  expect((await scan(page)).violations).toEqual([]);
 });
 
 test('without JavaScript every photo is still in the page and no dead buttons appear', async ({
