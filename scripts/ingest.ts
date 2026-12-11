@@ -3,6 +3,7 @@ import { db } from '../src/db/client';
 import { isChildProduct, recallWindow } from '../src/lib/recalls';
 import { fetchWindowWithRetry } from './fetch-recalls';
 import { removeStaleRecalls } from './remove-stale';
+import { reportRejects, rejectsForReview } from './review-rejects';
 import { upsertRecall } from './upsert-recall';
 
 // How far back to ask the CPSC API for. The default covers the daily schedule with a
@@ -35,6 +36,10 @@ async function main() {
     `Ingested ${items.length} child-product recalls from the last ${DAYS} days ` +
       `(${counts.inserted} new, ${counts.updated} updated).`
   );
+
+  // The filter's blind spot: rejected recalls whose hazard names children. Listed every run
+  // for a week so a missed children's product shows up on the run page, not never.
+  reportRejects(rejectsForReview(all));
 
   // After the upserts: a reassigned ID that is still a children's product has just been
   // overwritten, so only rows CPSC has truly moved on from are left to remove.

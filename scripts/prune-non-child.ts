@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
-import { recalls } from '../src/db/schema';
+import { hazards, recalls } from '../src/db/schema';
 import { isChildProduct } from '../src/lib/recalls';
 import { deleteRecalls } from './remove-stale';
 
@@ -13,7 +13,7 @@ export type NonChildRecall = { recallId: number; title: string };
  *
  * The daily ingest only filters what it fetches, and removeStaleRecalls deliberately ignores
  * the filter (so narrowing it never reads as withdrawals), so a tightened filter leaves the
- * rows it now rejects on the site. Every field isChildProduct reads is stored, so stored rows
+ * rows it now rejects on the site. Every field isChildProduct reads is stored, hazard paragraphs included, so stored rows
  * can be re-checked without calling CPSC. NHTSA rows are car seats by definition and skipped.
  */
 export async function findNonChildRecalls(db: LibSQLDatabase): Promise<NonChildRecall[]> {
@@ -26,6 +26,13 @@ export async function findNonChildRecalls(db: LibSQLDatabase): Promise<NonChildR
     })
     .from(recalls)
     .where(eq(recalls.source, 'cpsc'));
+  // The hazard paragraphs too: a citation of a child-only rule there keeps a recall.
+  const hazardNames = new Map<number, string[]>();
+  for (const h of await db
+    .select({ recallId: hazards.recallId, name: hazards.name })
+    .from(hazards)) {
+    hazardNames.set(h.recallId, [...(hazardNames.get(h.recallId) ?? []), h.name]);
+  }
   return rows
     .filter(
       row =>
@@ -33,6 +40,7 @@ export async function findNonChildRecalls(db: LibSQLDatabase): Promise<NonChildR
           Title: row.title,
           Description: row.description ?? undefined,
           Products: row.productIdentifiers.map(product => ({ Name: product.name ?? undefined })),
+          Hazards: (hazardNames.get(row.recallId) ?? []).map(Name => ({ Name })),
         })
     )
     .map(({ recallId, title }) => ({ recallId, title }));
