@@ -32,13 +32,12 @@ const lastUpdated = details.reduce<string | null>(
 ---
 
 <Layout title="Baby Safety Site — check children's products for recalls">
-  <main id="main" tabindex="-1" class="mx-auto max-w-3xl p-4">
+  <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <section class="mb-10 rounded-box bg-primary/10 p-6">
       <h1 class="mb-3 text-3xl font-bold">Has your child's gear been recalled?</h1>
       <p class="mb-4">
-        This site collects U.S. recalls of baby and children's products — cribs, strollers, car
-        seats, sleepers, toys, and more — from the Consumer Product Safety Commission and, for car
-        seats, the National Highway Traffic Safety Administration, in one searchable place.
+        U.S. recalls of cribs, strollers, car seats, toys, and other children's products from the
+        Consumer Product Safety Commission and NHTSA, in one searchable place.
       </p>
 
       <form action={withBase('/recalls/')} method="get" role="search" class="mb-4">
@@ -59,43 +58,36 @@ const lastUpdated = details.reduce<string | null>(
         </div>
       </form>
 
+      {/* Outlined chips, not the filled badges the recall rows use, so they read as links
+          rather than tags; one labelled row each for product types and hazards. */}
       {(topProducts.length > 0 || topHazards.length > 0) && (
-        <div class="mb-5">
-          <p class="mb-2 text-sm font-medium text-base-content/80">Quick browse</p>
-          <ul class="flex flex-wrap gap-2" aria-label="Popular recall categories">
-            {topProducts.map(group => (
-              <li>
-                <a
-                  href={withBase(`/products/${group.slug}/`)}
-                  class="badge badge-info hover:underline"
-                >
-                  {group.name}
-                </a>
-              </li>
+        <div class="mb-5 space-y-3">
+          {[
+            { id: 'browse-products', label: 'By product', base: '/products/', groups: topProducts },
+            { id: 'browse-hazards', label: 'By hazard', base: '/hazards/', groups: topHazards },
+          ]
+            .filter(row => row.groups.length > 0)
+            .map(row => (
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <p id={row.id} class="text-sm font-medium text-base-content/80 sm:w-24 sm:shrink-0">
+                  {row.label}
+                </p>
+                <ul class="flex flex-wrap gap-2" aria-labelledby={row.id}>
+                  {row.groups.map(group => (
+                    <li>
+                      <a
+                        href={withBase(`${row.base}${group.slug}/`)}
+                        class="badge border-base-content/40 bg-base-100 hover:border-primary hover:text-primary"
+                      >
+                        {group.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-            {topHazards.map(group => (
-              <li>
-                <a
-                  href={withBase(`/hazards/${group.slug}/`)}
-                  class="badge badge-warning hover:underline"
-                >
-                  {group.name}
-                </a>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
-
-      <h2 class="mb-2 text-lg font-semibold">How to check a product</h2>
-      <ol class="mb-4 list-inside list-decimal space-y-1">
-        <li>Search for the brand or product name, or browse recalls by product type or hazard.</li>
-        <li>Open a recall and compare the photo, model numbers, and dates with your item.</li>
-        <li>
-          If it matches, stop using it and follow the remedy — the company's contact details are on
-          every recall page.
-        </li>
-      </ol>
 
       {lastUpdated && (
         <p class="text-sm text-base-content/70">
@@ -118,19 +110,33 @@ const lastUpdated = details.reduce<string | null>(
               <RecallListItem recall={recall} headingLevel={3} />
             ))}
           </ul>
-          <p class="flex flex-wrap gap-4">
-            <a href={withBase('/recalls/')} class="link link-primary">
-              Search all {details.length} recalls →
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a href={withBase('/recalls/')} class="btn btn-primary">
+              Search all {details.length} recalls
             </a>
             <a href={withBase('/products/')} class="link link-primary">
-              Browse recalls by product →
+              Browse by product →
             </a>
             <a href={withBase('/hazards/')} class="link link-primary">
-              Browse recalls by hazard →
+              Browse by hazard →
             </a>
-          </p>
+          </div>
         </>
       )}
+    </section>
+
+    {/* Below the list rather than in the search box above it, so the latest recalls start
+        nearer the top of the screen. */}
+    <section class="surface card mt-10 p-6">
+      <h2 class="mb-2 text-lg font-semibold">How to check a product</h2>
+      <ol class="list-inside list-decimal space-y-1">
+        <li>Search for the brand or product name, or browse recalls by product type or hazard.</li>
+        <li>Open a recall and compare the photo, model numbers, and dates with your item.</li>
+        <li>
+          If it matches, stop using it and follow the remedy — the company's contact details are on
+          every recall page.
+        </li>
+      </ol>
     </section>
   </main>
 </Layout>
