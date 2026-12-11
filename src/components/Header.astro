@@ -38,7 +38,7 @@ const { pathname } = Astro.url;
 
     <nav aria-label="Main">
       {/* Wraps rather than overflowing the viewport on narrow phones. */}
-      <ul class="flex flex-wrap justify-center">
+      <ul class="flex flex-wrap justify-center gap-x-1 sm:gap-x-2">
         {navLinks.map(link => {
           // aria-current="page" on the page itself; "true" marks the section on pages beneath it.
           const current = isActive(pathname, link.href)

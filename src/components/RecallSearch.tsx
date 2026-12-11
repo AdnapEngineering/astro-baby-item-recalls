@@ -39,6 +39,9 @@ export default function RecallSearch({
   const [entries, setEntries] = useState<SearchEntry[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [visible, setVisible] = useState(pageSize);
+  // The first rows rise in like the home page's; once someone searches or shows more, rows
+  // just appear, so typing never replays the entrance on every keystroke.
+  const [settled, setSettled] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const focusRow = useRef<number | null>(null);
 
@@ -83,6 +86,7 @@ export default function RecallSearch({
   // Takes only the filters that changed; the rest keep their current value.
   function update(changes: Partial<Filters>) {
     const next = { query, hazard, type, remedy, ...changes };
+    setSettled(true);
     setVisible(pageSize);
     setQuery(next.query);
     setHazard(next.hazard);
@@ -118,6 +122,7 @@ export default function RecallSearch({
 
   function showMore() {
     focusRow.current = visible;
+    setSettled(true);
     setVisible(v => v + pageSize);
   }
 
@@ -146,6 +151,33 @@ export default function RecallSearch({
 
   return (
     <div>
+      {/* Holds the form's place until hydration shows it, so the results below don't jump
+          down when it appears: the same card, rows and field heights, in skeleton blocks.
+          Hidden without scripting (global.css), where no form will ever arrive. */}
+      {!ready && (
+        <div className="search-skeleton" aria-hidden="true">
+          <div className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 space-y-3 p-4">
+            <div>
+              <div className="mb-1 flex h-[1.6rem] items-center">
+                <div className="skeleton h-4 w-64 max-w-full" />
+              </div>
+              <div className="skeleton h-11 w-full rounded-field" />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[0, 1, 2].map(i => (
+                <div key={i}>
+                  <div className="mb-1 flex h-[1.6rem] items-center">
+                    <div className="skeleton h-4 w-24" />
+                  </div>
+                  <div className="skeleton h-11 w-full rounded-field" />
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* The one-line help text that appears with the form. */}
+          <div className="mb-3 h-5" />
+        </div>
+      )}
       <form
         role="search"
         hidden={!ready}
@@ -302,7 +334,7 @@ export default function RecallSearch({
           </div>
         ) : (
           <>
-            <ul className="space-y-3" ref={list}>
+            <ul className={settled ? 'space-y-3' : 'stagger space-y-3'} ref={list}>
               {shown.map(recall => (
                 <RecallListItem key={recall.recallId} recall={recall} />
               ))}

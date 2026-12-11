@@ -44,6 +44,13 @@
   --root-bg: var(--color-base-200);
 }
 
+/* Without scripting the search form never appears, so neither does its placeholder. */
+@media (scripting: none) {
+  .search-skeleton {
+    display: none;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
@@ -319,7 +326,8 @@ a.badge {
 }
 
 /* Header nav: the underline grows out from the centre on hover and stays for the current
-   page. A border rather than a background, so it survives forced-colors mode. */
+   page. A border rather than a background, so it survives forced-colors mode. It is inset by
+   the link's padding, so it sits under the text and never runs into its neighbour's. */
 .nav-link {
   position: relative;
   transition: color 0.2s ease;
@@ -328,11 +336,17 @@ a.badge {
 .nav-link::after {
   content: '';
   position: absolute;
-  inset-inline: 0;
+  inset-inline: 0.5rem;
   bottom: 0;
   border-bottom: 2px solid var(--color-primary);
   transform: scaleX(0);
   transition: transform 0.25s var(--ease-out);
+}
+
+@media (width >= 40rem) {
+  .nav-link::after {
+    inset-inline: 0.75rem;
+  }
 }
 
 .nav-link:hover::after,
