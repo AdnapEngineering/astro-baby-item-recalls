@@ -16,7 +16,7 @@ export default function RecallListItem({
   const heading = productHeading(recall.productIdentifiers);
   const models = summarizeModels(recall.productIdentifiers);
   return (
-    <li className="surface card card-side relative items-start gap-3 p-4 transition-colors hover:border-primary focus-within:border-primary sm:gap-4">
+    <li className="lift surface card card-side relative items-start gap-3 p-4 hover:border-primary focus-within:border-primary sm:gap-4">
       {recall.imageUrl ? (
         <img
           src={recall.imageUrl}

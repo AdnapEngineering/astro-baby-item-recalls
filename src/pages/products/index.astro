@@ -13,8 +13,8 @@ const groups = await getProductTypeGroups();
   description="Children's product recalls grouped by the kind of item — cribs, car seats, strollers, and more."
 >
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <h1 class="mb-2 text-2xl font-bold">Browse by product</h1>
-    <p class="mb-6 text-base-content/80">
+    <h1 class="rise mb-2 text-2xl font-bold">Browse by product</h1>
+    <p class="rise mb-6 text-base-content/80" style="--i: 1">
       Recalls grouped by the kind of item. A recall can cover more than one kind, so it may appear
       in several groups. If you can't find your item here, try{' '}
       <a href={withBase('/recalls/')} class="link link-primary">
@@ -28,18 +28,33 @@ const groups = await getProductTypeGroups();
         <span>No products to show yet — the recall database has not been populated.</span>
       </div>
     ) : (
-      <ul class="grid gap-3 sm:grid-cols-2">
+      <ul class="stagger grid gap-3 sm:grid-cols-2">
         {groups.map(group => (
           <li>
             <a
               href={withBase(`/products/${group.slug}/`)}
-              class="surface card flex-row items-center justify-between gap-3 p-4 transition-colors hover:border-primary"
+              class="tile surface card flex-row items-center justify-between gap-3 p-4"
             >
               <span class="flex min-w-0 items-center gap-3">
                 <CategoryIcon slug={group.slug} />
                 <span class="font-semibold">{group.name}</span>
               </span>
-              <span class="badge badge-neutral shrink-0">{group.recalls.length}</span>
+              <span class="flex shrink-0 items-center gap-2">
+                <span class="tile-count badge badge-neutral">{group.recalls.length}</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  class="tile-chevron h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06L8.26 14.8a.75.75 0 0 1-1.06 0Z"
+                    clip-rule="evenodd"
+                  ></path>
+                </svg>
+              </span>
             </a>
           </li>
         ))}
