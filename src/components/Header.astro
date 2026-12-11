@@ -6,16 +6,16 @@ import { isActive, isInSection, navLinks, withBase } from '../lib/nav';
 const { pathname } = Astro.url;
 ---
 
-<header class="border-b border-base-300 bg-base-100">
+<header class="site-header border-b border-base-300 bg-base-100">
   {/* Same width as every page's <main>, so the logo and nav line up with the content. */}
-  <div class="mx-auto flex max-w-4xl flex-col items-center gap-1 px-2 py-2 sm:flex-row sm:justify-between">
+  <div class="navbar mx-auto max-w-4xl flex-col gap-1 px-2 py-2 sm:flex-row sm:justify-between">
     <div>
-      <a href={withBase('/')} class="btn btn-ghost gap-2 text-lg font-bold text-primary">
+      <a href={withBase('/')} class="logo btn btn-ghost gap-2 text-lg font-bold text-primary">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
           fill="none"
-          class="h-6 w-6 shrink-0"
+          class="logo-mark h-6 w-6 shrink-0"
           aria-hidden="true"
         >
           <path
@@ -28,6 +28,8 @@ const { pathname } = Astro.url;
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
+            pathLength="1"
+            class="logo-check"
           ></path>
         </svg>
         Baby Safety Site
@@ -49,8 +51,8 @@ const { pathname } = Astro.url;
               <a
                 href={link.href}
                 class:list={[
-                  'flex min-h-11 items-center border-b-2 px-2 font-medium hover:text-primary sm:px-3',
-                  current ? 'border-primary text-primary' : 'border-transparent',
+                  'nav-link flex min-h-11 items-center px-2 font-medium hover:text-primary sm:px-3',
+                  current && 'text-primary',
                 ]}
                 aria-current={current}
               >

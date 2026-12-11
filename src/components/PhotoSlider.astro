@@ -24,7 +24,7 @@ const many = photos.length > 1;
           The first photo is usually the page's largest element, so it loads eagerly and first;
           the rest stay lazy. */}
     <div
-      class="photo-track flex snap-x snap-mandatory overflow-x-auto rounded-box bg-base-200"
+      class="photo-track flex snap-x snap-mandatory overflow-x-auto rounded-box bg-base-300"
       tabindex={many ? 0 : undefined}
       role={many ? 'group' : undefined}
       aria-label={many ? `${photos.length} photos; scroll sideways to see each` : undefined}
@@ -89,7 +89,7 @@ const many = photos.length > 1;
         {photos.map((photo, index) => (
           <button
             type="button"
-            class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-white p-1 transition-colors hover:border-primary"
+            class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-base-100 p-1 transition-colors hover:border-primary"
             aria-label={`Show photo ${index + 1} of ${photos.length}`}
             aria-current={index === 0 ? 'true' : undefined}
             data-thumb={index}
@@ -125,7 +125,7 @@ const many = photos.length > 1;
             </button>
           </form>
         </div>
-        <figure class="rounded-box bg-base-200 p-2">
+        <figure class="rounded-box bg-base-300 p-2">
           <img
             src=""
             alt=""

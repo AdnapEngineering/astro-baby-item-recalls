@@ -149,7 +149,7 @@ export default function RecallSearch({
       <form
         role="search"
         hidden={!ready}
-        className="surface mb-4 space-y-3 rounded-box p-4"
+        className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 space-y-3 p-4"
         aria-label="Filter recalls"
         aria-describedby="search-help"
         onSubmit={e => e.preventDefault()}

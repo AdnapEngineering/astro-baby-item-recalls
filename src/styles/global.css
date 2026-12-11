@@ -3,6 +3,21 @@
   themes: autumn --default;
 }
 
+/* Autumn, adjusted through daisyUI's own theme variables rather than overrides on each
+   component. Only the values listed change; the rest are inherited from autumn.
+   - base-100 is white (cards, header, fields, modals), base-200 the grey page, and base-300
+     the darker grey of the footer and borders: autumn's two greys, moved down one step.
+   - --size-field sets field and button height to 2.75rem (0.275rem x 10), so a search box
+     and its button sit flush and every button clears the 44px touch-target size. */
+@plugin "daisyui/theme" {
+  name: 'autumn';
+  default: true;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(95.814% 0 0);
+  --color-base-300: oklch(89.107% 0 0);
+  --size-field: 0.275rem;
+}
+
 @layer base {
   html {
     line-height: 1.6;
@@ -23,23 +38,42 @@
   outline-offset: 3px;
 }
 
+/* daisyUI paints the page with --root-bg (base-100 by default); the page is the grey one
+   step down, so white cards stand apart from it. Unlayered, so it outranks daisyUI's default. */
+:root {
+  --root-bg: var(--color-base-200);
+}
+
 [hidden] {
   display: none !important;
 }
 
-/* A raised card: white on the grey page, so rows and tiles stand apart from the background. */
-.surface {
-  background-color: #fff;
-  border: 1px solid var(--color-base-300);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
-}
-
-/* Override component defaults, including the low-contrast input border. The height matches
-   .btn below, so a search box and its button sit flush side by side. */
+/* daisyUI's field border is base-content at 20%, under the 3:1 a form control's edge needs;
+   --input-color is the variable daisyUI reads it from. */
 .input,
 .select {
-  border-color: var(--color-base-content);
-  height: 2.75rem;
+  --input-color: var(--color-base-content);
+}
+
+/* A plain button (no colour or style modifier) is filled with base-200, which is now the page
+   colour; base-300 keeps it the shade it had before the theme change. --btn-color is the
+   variable daisyUI reads it from. Every modifier sets its own, so they are left out. */
+.btn:not(
+  .btn-primary,
+  .btn-secondary,
+  .btn-accent,
+  .btn-neutral,
+  .btn-info,
+  .btn-success,
+  .btn-warning,
+  .btn-error,
+  .btn-ghost,
+  .btn-link,
+  .btn-outline,
+  .btn-soft,
+  .btn-dash
+) {
+  --btn-color: var(--color-base-300);
 }
 
 a.badge {
@@ -48,12 +82,317 @@ a.badge {
   white-space: normal;
 }
 
+/* Lets long labels wrap at narrow widths instead of overflowing; --size is daisyUI's own
+   height for the button's size (btn-sm, btn-lg…), kept as the minimum. */
 .btn {
   height: auto;
-  min-height: 2.75rem;
+  min-height: var(--size);
   padding-block: 0.5rem;
   white-space: normal;
   text-align: center;
+}
+
+/* ---------- Motion ----------
+   Everything below is switched off by the prefers-reduced-motion block at the end of the file.
+   Hover effects also apply on :focus-visible, so keyboard users get the same feedback. */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --lift-shadow:
+    0 12px 28px -12px color-mix(in oklab, var(--color-primary) 45%, transparent),
+    0 2px 6px rgb(0 0 0 / 0.06);
+}
+
+/* Cross-document view transitions: a short cross-fade between pages, no JavaScript. The
+   header keeps its own name so it holds still while the page under it changes. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root) {
+    animation: 160ms ease-in both fade-out;
+  }
+
+  ::view-transition-new(root) {
+    animation: 260ms var(--ease-out) both rise-in;
+  }
+}
+
+.site-header {
+  view-transition-name: site-header;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Staggered entrance: each child rises in a beat after the one before. Past the 14th the
+   delay stops growing, so a 50-row page never makes anyone wait. */
+.rise {
+  animation: rise-in 0.5s var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.stagger > * {
+  --i: 14;
+  animation: rise-in 0.5s var(--ease-out) backwards;
+  animation-delay: calc(var(--i) * 30ms + 80ms);
+}
+.stagger > :nth-child(1) {
+  --i: 0;
+}
+.stagger > :nth-child(2) {
+  --i: 1;
+}
+.stagger > :nth-child(3) {
+  --i: 2;
+}
+.stagger > :nth-child(4) {
+  --i: 3;
+}
+.stagger > :nth-child(5) {
+  --i: 4;
+}
+.stagger > :nth-child(6) {
+  --i: 5;
+}
+.stagger > :nth-child(7) {
+  --i: 6;
+}
+.stagger > :nth-child(8) {
+  --i: 7;
+}
+.stagger > :nth-child(9) {
+  --i: 8;
+}
+.stagger > :nth-child(10) {
+  --i: 9;
+}
+.stagger > :nth-child(11) {
+  --i: 10;
+}
+.stagger > :nth-child(12) {
+  --i: 11;
+}
+.stagger > :nth-child(13) {
+  --i: 12;
+}
+.stagger > :nth-child(14) {
+  --i: 13;
+}
+
+/* Browse tiles (product and hazard indexes). On hover the card lifts, an accent bar grows
+   up the left edge, the icon chip fills and its line art redraws, the count badge turns
+   primary and the chevron slides forward. */
+.tile {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out),
+    border-color 0.2s ease;
+}
+
+.tile::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  background: var(--color-primary);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.3s var(--ease-out);
+}
+
+.tile:hover,
+.tile:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--color-primary);
+  box-shadow: var(--lift-shadow);
+}
+
+.tile:hover::before,
+.tile:focus-visible::before {
+  transform: scaleY(1);
+}
+
+.tile:active {
+  transform: translateY(-1px) scale(0.99);
+  transition-duration: 0.08s;
+}
+
+.tile-icon {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.35s var(--ease-spring);
+}
+
+.tile-icon path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.tile:hover .tile-icon,
+.tile:focus-visible .tile-icon {
+  background-color: var(--color-primary);
+  color: var(--color-primary-content);
+  transform: rotate(-6deg) scale(1.1);
+}
+
+.tile:hover .tile-icon path,
+.tile:focus-visible .tile-icon path {
+  animation: draw 0.6s var(--ease-out) both;
+}
+
+.tile-count {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.tile:hover .tile-count,
+.tile:focus-visible .tile-count {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.tile-chevron {
+  opacity: 0.35;
+  transition:
+    transform 0.25s var(--ease-out),
+    opacity 0.2s ease,
+    color 0.2s ease;
+}
+
+.tile:hover .tile-chevron,
+.tile:focus-visible .tile-chevron {
+  opacity: 1;
+  color: var(--color-primary);
+  transform: translateX(3px);
+}
+
+/* Recall rows: the same lift as the tiles, without the accent bar, and the photo eases in
+   a touch. The whole row is the link (an ::after overlay), hence :focus-within. */
+.lift {
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out),
+    border-color 0.2s ease;
+}
+
+.lift:hover,
+.lift:focus-within {
+  transform: translateY(-2px);
+  box-shadow: var(--lift-shadow);
+}
+
+.lift img {
+  transition: transform 0.4s var(--ease-out);
+}
+
+.lift:hover img,
+.lift:focus-within img {
+  transform: scale(1.04);
+}
+
+/* Header nav: the underline grows out from the centre on hover and stays for the current
+   page. A border rather than a background, so it survives forced-colors mode. */
+.nav-link {
+  position: relative;
+  transition: color 0.2s ease;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  border-bottom: 2px solid var(--color-primary);
+  transform: scaleX(0);
+  transition: transform 0.25s var(--ease-out);
+}
+
+.nav-link:hover::after,
+.nav-link:focus-visible::after,
+.nav-link[aria-current]::after {
+  transform: scaleX(1);
+}
+
+/* Logo: the shield tips and its check mark redraws. */
+.logo-mark {
+  transition: transform 0.4s var(--ease-spring);
+}
+
+.logo-mark .logo-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.logo:hover .logo-mark,
+.logo:focus-visible .logo-mark {
+  transform: rotate(-8deg) scale(1.1);
+}
+
+.logo:hover .logo-check,
+.logo:focus-visible .logo-check {
+  animation: draw 0.5s 0.1s var(--ease-out) both;
+}
+
+/* Home hero: soft washes of the theme colours instead of one flat tint. */
+.hero-wash {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      60% 80% at 100% 0%,
+      color-mix(in oklab, var(--color-secondary) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 70% at 0% 100%,
+      color-mix(in oklab, var(--color-accent) 18%, transparent),
+      transparent 70%
+    ),
+    color-mix(in oklab, var(--color-primary) 9%, var(--color-base-200));
+}
+
+/* Link chips (home page): a small lift and a primary tint on hover. */
+.chip {
+  transition:
+    transform 0.2s var(--ease-out),
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  transform: translateY(-2px);
+  background-color: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
 }
 
 @media (prefers-reduced-motion: reduce) {

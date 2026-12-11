@@ -51,7 +51,7 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
     </p>
 
     {/* No client directive: the rows render to static HTML here, with no JS shipped. */}
-    <ul class="space-y-3">
+    <ul class="stagger space-y-3">
       {page.data.map(recall => (
         <RecallListItem recall={recall} />
       ))}
