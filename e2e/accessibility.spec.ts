@@ -255,6 +255,7 @@ test('without JavaScript the newest recalls remain readable and no nonfunctional
   try {
     await page.goto('http://127.0.0.1:4322/astro-baby-item-recalls/recalls/');
     await expect(page.getByRole('searchbox')).toBeHidden();
+    await expect(page.locator('.search-skeleton')).toBeHidden();
     await expect(page.locator('noscript p')).toBeVisible();
     await expect(page.locator('noscript p')).toContainText('Filtering requires JavaScript.');
     // The fixture build pages at one recall, so only the newest is in the page.

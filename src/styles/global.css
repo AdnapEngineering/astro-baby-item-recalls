@@ -44,6 +44,13 @@
   --root-bg: var(--color-base-200);
 }
 
+/* Without scripting the search form never appears, so neither does its placeholder. */
+@media (scripting: none) {
+  .search-skeleton {
+    display: none;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
