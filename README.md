@@ -40,6 +40,7 @@ Product types (cribs and sleep, car seats, strollers, feeding, bath, furniture, 
 - **_Hazard browsing:_** Recalls are tagged by hazard type with a page per hazard, each row showing a thumbnail and the remedy.
 - **_Paged lists:_** Product-type and hazard pages show 50 recalls each and continue at `/products/<type>/2/` or `/hazards/<hazard>/2/`, so the first page's address never changes. Each links into search already filtered to that type or hazard.
 - **_Latest recalls:_** The home page shows the newest stored recalls and when the data was last updated.
+- **_Not-found page and sitemap:_** a missing address gets a 404 page that leads with search (GitHub Pages serves `404.html` for any path under the site), and `@astrojs/sitemap` writes `sitemap-index.xml` for every page. The layout links the sitemap; there is no `robots.txt`, since crawlers only read one at the domain root and the site lives under `/astro-baby-item-recalls/`.
 - **_Responsive design:_** Built with modern web standards for a good experience across devices.
 - **_Fast & efficient:_** Statically built, with Astro's partial hydration for the interactive pieces.
 

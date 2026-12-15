@@ -1,0 +1,60 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/nav';
+
+// GitHub Pages serves this for any path under the site that has no page, keeping the address
+// the visitor asked for, so every link here is absolute (withBase) rather than relative.
+// Most misses are an old or mistyped recall link, so the page leads with search.
+---
+
+<Layout
+  title="Page not found — Baby Safety Site"
+  description="This page does not exist. Search children's product recalls instead."
+  noindex
+>
+  <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
+    <section class="hero-wash rounded-box p-6">
+      <h1 class="mb-3 text-3xl font-bold">Page not found</h1>
+      <p class="mb-4">
+        There is no page at this address. If you followed a link to a recall, search for the product
+        or brand instead.
+      </p>
+
+      <form action={withBase('/recalls/')} method="get" role="search" class="mb-5">
+        <label for="not-found-search" class="mb-1 block font-medium">
+          Search by product, brand, or store
+        </label>
+        <div class="flex w-full flex-col gap-2 sm:flex-row">
+          <input
+            id="not-found-search"
+            name="q"
+            type="search"
+            class="input min-w-0 w-full"
+            placeholder="e.g. crib, stroller, Walmart"
+          />
+          <button type="submit" class="btn btn-primary">
+            Search
+          </button>
+        </div>
+      </form>
+
+      <ul class="flex flex-wrap gap-x-6 gap-y-3">
+        <li>
+          <a href={withBase('/')} class="link link-primary">
+            Home page
+          </a>
+        </li>
+        <li>
+          <a href={withBase('/products/')} class="link link-primary">
+            Browse by product →
+          </a>
+        </li>
+        <li>
+          <a href={withBase('/hazards/')} class="link link-primary">
+            Browse by hazard →
+          </a>
+        </li>
+      </ul>
+    </section>
+  </main>
+</Layout>
