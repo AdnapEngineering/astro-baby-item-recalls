@@ -2,6 +2,7 @@ import { db } from '../db/client';
 import { hazards, recalls, remedyOptions } from '../db/schema';
 import { withBase } from './nav';
 import { assembleRecallDetails, assertRecallsLoaded, type RecallDetail } from './recall-details';
+import { searchIndexName, toSearchEntry } from './search-index';
 import { thumbnailPath } from './thumbnails';
 
 function withThumbnail(detail: RecallDetail): RecallDetail {
@@ -28,4 +29,18 @@ export function getRecallDetails(): Promise<RecallDetail[]> {
     )
   );
   return cached;
+}
+
+let searchIndex: Promise<{ name: string; json: string }> | undefined;
+
+/**
+ * The search index as the JSON file the search island fetches, and that file's name, hashed
+ * from its entries' shape (see searchIndexName). Memoised so the search page and the file's route agree on the name.
+ */
+export function getSearchIndex(): Promise<{ name: string; json: string }> {
+  searchIndex ??= getRecallDetails().then(details => {
+    const entries = details.map(toSearchEntry);
+    return { name: searchIndexName(entries), json: JSON.stringify(entries) };
+  });
+  return searchIndex;
 }

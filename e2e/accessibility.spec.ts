@@ -190,6 +190,75 @@ for (const section of ['products/sleep', 'hazards/fall']) {
   });
 }
 
+test('the search page preloads its index and downloads it once', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (/\/recalls\/search-index\.[0-9a-f]{12}\.json$/.test(request.url())) {
+      requests.push(request.url());
+    }
+  });
+  await page.goto('recalls/?q=AC-123');
+  await expect(page.locator('link[rel="preload"][as="fetch"]')).toHaveAttribute(
+    'href',
+    /^\/astro-baby-item-recalls\/recalls\/search-index\.[0-9a-f]{12}\.json$/
+  );
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
+  // A preload whose credentials mode differs from the fetch() is discarded, and the index
+  // is downloaded a second time.
+  expect(requests).toHaveLength(1);
+});
+
+test('the search island script carries no zod or keyword tables', async ({ page, request }) => {
+  // Walks the island's chunk and every chunk it imports. Any value import that reaches
+  // recalls.ts, from any module the island uses, brings zod with it.
+  await page.goto('recalls/');
+  const entry = await page.locator('astro-island').getAttribute('component-url');
+  const seen = new Set<string>();
+  const queue = [new URL(entry!, page.url()).href];
+  let code = '';
+  while (queue.length) {
+    const url = queue.pop()!;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const text = await (await request.get(url)).text();
+    code += text;
+    // Static (from "./x"), side-effect (import "./x") and dynamic (import("./x")) imports.
+    for (const [, spec] of text.matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) {
+      queue.push(new URL(spec, url).href);
+    }
+  }
+  expect(seen.size).toBeGreaterThan(1);
+  // Minified names change, so match zod internals and a keyword from the tables.
+  expect(code).not.toMatch(/_zod|ZodError|bassinet/);
+});
+
+test('hovering a recall prefetches its page, on static lists and in search results', async ({
+  page,
+}) => {
+  await page.goto('');
+  let prefetched = page.waitForRequest(request => request.url().endsWith('/recalls/2/'));
+  await page.getByRole('link', { name: /Bobo recalls stroller/ }).hover();
+  await prefetched;
+
+  // Rows rendered after a search are links added after load, which Astro's prefetch picks up
+  // by watching the page. The first page holds only recall 1 (the fixture's page size is 1),
+  // so recall 2's row is new.
+  await page.goto('recalls/');
+  await page.getByRole('searchbox').fill('Bobo');
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
+  prefetched = page.waitForRequest(request => request.url().endsWith('/recalls/2/'));
+  await page.locator('#recall-results a[href$="/recalls/2/"]').hover();
+  await prefetched;
+});
+
+test('a recall with a blank description gets the fallback meta description', async ({ page }) => {
+  await page.goto('recalls/2/');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'Recall details for Bobo recalls stroller and bassinet sets due to fall hazard.'
+  );
+});
+
 test('a missing page answers 404 and hands its search off to the search page', async ({ page }) => {
   const response = await page.goto('recalls/99999/');
   expect(response?.status()).toBe(404);
@@ -202,16 +271,17 @@ test('a missing page answers 404 and hands its search off to the search page', a
   await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
 });
 
-test('the sitemap lists every page but the 404 page', async ({ request }) => {
+test('the sitemap lists the pages, without the 404 page or the search index', async ({
+  request,
+}) => {
   const index = await request.get('sitemap-index.xml');
   expect(index.ok()).toBe(true);
   const sitemap = await (await request.get('sitemap-0.xml')).text();
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
   for (const route of ['', 'recalls/1/', 'recalls/nhtsa-24c001000/', 'products/sleep/2/']) {
-    expect(sitemap).toContain(
-      `<loc>https://adnapengineering.github.io/astro-baby-item-recalls/${route}</loc>`
-    );
+    expect(urls).toContain(`https://adnapengineering.github.io/astro-baby-item-recalls/${route}`);
   }
-  expect(sitemap).not.toContain('404');
+  expect(urls.filter(url => /\/404\/?$|\.json$/.test(url))).toEqual([]);
 });
 
 test('hazard pages link into search filtered to that hazard', async ({ page }) => {

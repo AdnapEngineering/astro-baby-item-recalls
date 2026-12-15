@@ -3,12 +3,12 @@ import RecallSearch from '../../components/RecallSearch.tsx';
 import Layout from '../../layouts/Layout.astro';
 import { withBase } from '../../lib/nav';
 import { LIST_PAGE_SIZE } from '../../lib/pagination';
-import { getRecallDetails } from '../../lib/recall-data';
+import { getRecallDetails, getSearchIndex } from '../../lib/recall-data';
 import { toRecallSummary } from '../../lib/recall-details';
 import { HAZARD_TAGS, PRODUCT_TYPES } from '../../lib/recalls';
 
 // Build-time query, so the deployed page has no database behind it. The island gets only
-// the first page of rows as props; the full index is the static search-index.json beside it.
+// the first page of rows as props; the full index is the static search-index.<hash>.json beside it.
 const details = await getRecallDetails();
 const initial = details.slice(0, LIST_PAGE_SIZE).map(toRecallSummary);
 // Only offer hazards that at least one stored recall carries, in the canonical order.
@@ -19,12 +19,20 @@ const hazards = HAZARD_TAGS.filter(h =>
 const types = PRODUCT_TYPES.filter(p =>
   details.some(e => e.productTypes.some(t => t.slug === p.tag))
 ).map(({ tag, label }) => ({ slug: tag, label }));
+// Named by a hash of the entries' shape; see searchIndexName.
+const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
 ---
 
 <Layout
   title="Search recalls — Baby Safety Site"
   description="Search every children's product recall on this site by product, brand, store, product type, hazard, or remedy."
 >
+  {/* Starts the index download alongside the island's script rather than after it hydrates,
+      so a search handed off from another page (?q=) shows results sooner. crossorigin matches
+      the credentials mode of the island's fetch(); without it the browser downloads twice. */}
+  {details.length > 0 && (
+    <link slot="head" rel="preload" href={indexUrl} as="fetch" crossorigin="anonymous" />
+  )}
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <h1 class="mb-2 text-2xl font-bold">Search recalls</h1>
     <p class="mb-6 text-base-content/80">
@@ -39,7 +47,7 @@ const types = PRODUCT_TYPES.filter(p =>
         initial={initial}
         total={details.length}
         pageSize={LIST_PAGE_SIZE}
-        indexUrl={withBase('/recalls/search-index.json')}
+        indexUrl={indexUrl}
         hazards={hazards}
         types={types}
         client:load
