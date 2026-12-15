@@ -154,7 +154,7 @@ export type RecallSummary = {
   productTypes: { slug: string; label: string }[];
   /**
    * The row's heading and model line, worked out at build time. The search island receives
-   * these as props and in search-index.json, so sending the results rather than every
+   * these as props and in the search index file, so sending the results rather than every
    * product identifier keeps recalls that list hundreds of models from bloating both. The
    * full identifiers stay in the search text, so every model can still be found.
    */

@@ -47,6 +47,8 @@ try {
       RecallID: 2,
       // Also a bassinet, so with LIST_PAGE_SIZE=1 below the sleep type spans two pages.
       Title: 'Bobo recalls stroller and bassinet sets due to fall hazard',
+      // Blank, as CPSC sometimes sends it, so the page must fall back to a default description.
+      Description: '',
       RecallDate: '2026-09-01T00:00:00',
       Hazards: [{ Name: 'The frame can collapse, posing a fall hazard.' }],
     },

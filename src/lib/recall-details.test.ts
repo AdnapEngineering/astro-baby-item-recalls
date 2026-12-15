@@ -10,7 +10,7 @@ import {
   toRecallSummary,
 } from './recall-details';
 import { filterRecalls } from './search';
-import { toSearchEntry } from './search-index';
+import { entryShape, searchIndexName, toSearchEntry } from './search-index';
 
 function recallRow(recallId: number, overrides: Partial<RecallRow> = {}): RecallRow {
   return {
@@ -367,5 +367,38 @@ describe('assertRecallsLoaded', () => {
   it('passes recalls through unchanged', () => {
     const details = [{ recallId: 1 } as RecallDetail];
     expect(assertRecallsLoaded(details, true)).toBe(details);
+  });
+});
+
+describe('entryShape', () => {
+  it('lists every key path, including those inside array elements', () => {
+    expect(
+      entryShape([
+        { a: 1, b: { c: null }, d: [] },
+        { a: 2, b: { c: 'x' }, d: [{ e: true }] },
+      ])
+    ).toEqual(['a', 'b', 'b.c', 'd', 'd[].e']);
+  });
+});
+
+describe('searchIndexName', () => {
+  const entry = { recallId: 1, heading: { text: 'Crib', more: 0 }, hazardTags: [] as unknown[] };
+
+  it('keeps the name when only the values change', () => {
+    const name = searchIndexName([entry]);
+    expect(name).toMatch(/^search-index\.[0-9a-f]{12}$/);
+    expect(searchIndexName([{ ...entry, recallId: 2, heading: { text: 'Cot', more: 3 } }])).toBe(
+      name
+    );
+  });
+
+  it('changes the name when a field is added, removed or renamed', () => {
+    const name = searchIndexName([entry]);
+    const { heading: _, ...withoutHeading } = entry;
+    expect(searchIndexName([withoutHeading])).not.toBe(name);
+    expect(searchIndexName([{ ...entry, models: { text: '', more: 0 } }])).not.toBe(name);
+    expect(searchIndexName([{ ...entry, hazardTags: [{ slug: 'fall', label: 'Fall' }] }])).not.toBe(
+      name
+    );
   });
 });

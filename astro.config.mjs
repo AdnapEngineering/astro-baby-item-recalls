@@ -9,8 +9,13 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
   },
-  // Writes sitemap-index.xml for every built page. A robots.txt pointing at it would be
-  // ignored: crawlers only read one at the domain root, and this site lives under a path.
-  // The layout links it instead, and it can be submitted to search consoles directly.
+  // Writes sitemap-index.xml for every built page. Crawlers find it only when it is submitted
+  // (Google Search Console, Bing Webmaster Tools): a robots.txt pointing at it would be ignored,
+  // since they read one only at the domain root, and this site lives under a path.
   integrations: [react(), sitemap()],
+  // Fetches a same-site page when its link is hovered or focused, so the click that follows
+  // loads from cache and the cross-document view transition runs without a wait. On Save-Data
+  // and slow connections Astro waits for the tap or mouse-down instead. Astro also watches the
+  // page for links added later, so the rows the search island renders are covered too.
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
 });
