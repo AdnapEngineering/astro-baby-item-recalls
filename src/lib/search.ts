@@ -1,32 +1,13 @@
-import { toRecallSummary, type RecallDetail, type RecallSummary } from './recall-details';
+import type { RecallSummary } from './recall-details';
+
+// The search island imports this module, so it must not import anything at runtime: a value
+// import of recall-details.ts would pull recalls.ts, with zod and the keyword tables, into the
+// browser bundle (search.test.ts checks). Entries are built by search-index.ts at build time.
 
 /** A list row plus the lowercased text it can be found by. */
 export type SearchEntry = RecallSummary & { haystack: string };
 
 export const REMEDIES = ['Refund', 'Repair', 'Replace'] as const;
-
-export function toSearchEntry(detail: RecallDetail): SearchEntry {
-  // Every entry ships to the browser inside the page, so the long prose fields are
-  // left out: hazard paragraphs are represented by their labels, and contact text's
-  // boilerplate ("call", "email", "online") would match almost any short query anyway.
-  // Company names are in: a brand is often named only as the importer, not in the title.
-  const haystack = [
-    detail.title,
-    detail.description,
-    ...detail.productIdentifiers.flatMap(product => [product.name, product.model]),
-    detail.soldAt,
-    ...detail.companyNames,
-    detail.recallNumber,
-    ...detail.hazardTags.map(tag => tag.label),
-    ...detail.productTypes.map(type => type.label),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-  // The remedy paragraph is the single largest field; the list shows the remedy options
-  // and the detail page carries the full text.
-  return { ...toRecallSummary(detail), remedy: null, haystack };
-}
 
 const searchCache = new WeakMap<SearchEntry, { text: string; compact: string; words: string[] }>();
 

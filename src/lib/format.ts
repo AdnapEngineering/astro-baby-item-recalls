@@ -39,3 +39,25 @@ export function summarizeModels(
   const models = [...new Set(products.map(product => product.model?.trim()).filter(Boolean))];
   return { text: models.slice(0, limit).join(', '), more: Math.max(0, models.length - limit) };
 }
+
+/** The longest meta description search engines show before cutting it off themselves. */
+export const META_DESCRIPTION_LIMIT = 160;
+
+/**
+ * A page's meta description: the text with its whitespace collapsed, shortened at a word
+ * boundary with an ellipsis when it runs past `limit`. Falls back when the text is missing or
+ * blank — CPSC can send an empty Description, which would otherwise publish an empty tag.
+ */
+export function metaDescription(
+  text: string | null | undefined,
+  fallback: string,
+  limit = META_DESCRIPTION_LIMIT
+): string {
+  const clean = text?.replace(/\s+/g, ' ').trim();
+  if (!clean) return fallback;
+  if (clean.length <= limit) return clean;
+  const cut = clean.slice(0, limit - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  // A single word longer than the limit has no space to break at; cut it instead.
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).replace(/[\s,;:.-]+$/, '')}…`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRecallDate, productHeading, summarizeModels } from './format';
+import { formatRecallDate, metaDescription, productHeading, summarizeModels } from './format';
 
 describe('formatRecallDate', () => {
   it('formats a CPSC timestamp in en-US medium style', () => {
@@ -34,5 +34,29 @@ describe('summarizeModels', () => {
     expect(summarizeModels(['A1', 'A1', null, 'B2', 'C3', 'D4'].map(model => ({ model })))).toEqual(
       { text: 'A1, B2, C3', more: 1 }
     );
+  });
+});
+
+describe('metaDescription', () => {
+  it('falls back when the text is missing or blank', () => {
+    expect(metaDescription(null, 'Fallback')).toBe('Fallback');
+    expect(metaDescription(undefined, 'Fallback')).toBe('Fallback');
+    expect(metaDescription('', 'Fallback')).toBe('Fallback');
+    expect(metaDescription(' \n ', 'Fallback')).toBe('Fallback');
+  });
+
+  it('collapses whitespace and keeps text within the limit unchanged', () => {
+    expect(metaDescription('  Acme   cribs\nrecalled ', 'x')).toBe('Acme cribs recalled');
+    expect(metaDescription('a'.repeat(160), 'x')).toBe('a'.repeat(160));
+  });
+
+  it('shortens long text at a word boundary, without trailing punctuation', () => {
+    const result = metaDescription('The crib, sold at stores, can break apart.', 'x', 24);
+    expect(result).toBe('The crib, sold at…');
+    expect(result.length).toBeLessThanOrEqual(24);
+  });
+
+  it('cuts a single word longer than the limit', () => {
+    expect(metaDescription('a'.repeat(30), 'x', 10)).toBe(`${'a'.repeat(9)}…`);
   });
 });

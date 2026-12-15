@@ -9,7 +9,8 @@ import {
   recallSlug,
   toRecallSummary,
 } from './recall-details';
-import { filterRecalls, toSearchEntry } from './search';
+import { filterRecalls } from './search';
+import { toSearchEntry } from './search-index';
 
 function recallRow(recallId: number, overrides: Partial<RecallRow> = {}): RecallRow {
   return {
@@ -130,6 +131,23 @@ describe('toRecallSummary', () => {
     expect(toRecallSummary(withCaption).imageAlt).toBe('Front view of the stroller');
     expect(toRecallSummary(withoutCaption).imageAlt).toBe('Acme Stroller Recall');
   });
+
+  it('sends the row heading and model line, not the remedy text or every identifier', () => {
+    const productIdentifiers = ['A1', 'B2', 'C3', 'D4', 'E5'].map((model, i) => ({
+      name: `Crib ${i + 1}`,
+      model,
+    }));
+    const [detail] = assembleRecallDetails(
+      [recallRow(1, { productIdentifiers, remedy: 'Stop using the crib and contact Acme.' })],
+      [],
+      []
+    );
+    const summary = toRecallSummary(detail);
+    expect(summary.heading).toEqual({ text: 'Crib 1; Crib 2', more: 3 });
+    expect(summary.models).toEqual({ text: 'A1, B2, C3', more: 2 });
+    expect(summary).not.toHaveProperty('remedy');
+    expect(summary).not.toHaveProperty('productIdentifiers');
+  });
 });
 
 describe('filterRecalls', () => {
@@ -153,6 +171,20 @@ describe('filterRecalls', () => {
   it('requires every term, case-insensitively and in any order', () => {
     expect(filterRecalls(entries, 'TARGET crib').map(e => e.recallId)).toEqual([1]);
     expect(filterRecalls(entries, 'crib stroller')).toEqual([]);
+  });
+
+  it('finds model numbers a list row leaves out', () => {
+    const [entry] = assembleRecallDetails(
+      [
+        recallRow(3, {
+          productIdentifiers: ['A1', 'B2', 'C3', 'D4'].map(model => ({ name: null, model })),
+        }),
+      ],
+      [],
+      []
+    ).map(toSearchEntry);
+    expect(entry.models.more).toBe(1);
+    expect(filterRecalls([entry], 'D4').map(e => e.recallId)).toEqual([3]);
   });
 
   it('searches product names and model numbers', () => {

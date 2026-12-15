@@ -86,9 +86,14 @@ try {
   });
   if (build.status !== 0) throw new Error('Accessibility fixture build failed');
 
-  server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4322'], {
-    stdio: 'inherit',
-  });
+  // --ignore-lock keeps the server in the foreground. Astro backgrounds `astro preview` when it
+  // detects an AI coding agent, which made Playwright report the server as exited and left
+  // it running on the port after the tests.
+  server = spawn(
+    'npm',
+    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4322', '--ignore-lock'],
+    { stdio: 'inherit' }
+  );
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => server?.kill(signal));
   }
