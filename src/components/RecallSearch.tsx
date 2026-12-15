@@ -117,6 +117,9 @@ export default function RecallSearch({
   // Until the index arrives, an unfiltered view shows the server-rendered rows; a filtered
   // one has nothing to show yet.
   const waiting = results === null && filtered && !loadFailed;
+  // True until the list reflects the address: before hydration has read it, and while the
+  // deferred query catches up just after. global.css hides the newest recalls meanwhile.
+  const awaitingFilter = !ready || (!settled && query !== deferredQuery);
   const shown = results ? results.slice(0, visible) : filtered && !loadFailed ? [] : initial;
   const remaining = results ? results.length - shown.length : 0;
 
@@ -174,6 +177,8 @@ export default function RecallSearch({
               ))}
             </div>
           </div>
+          {/* One row of filter chips, for an address that has filters (global.css). */}
+          <div className="filter-chips-space mb-3 h-[calc(var(--size-field)*8)]" />
           {/* The one-line help text that appears with the form. */}
           <div className="mb-3 h-5" />
         </div>
@@ -297,11 +302,20 @@ export default function RecallSearch({
         </div>
       )}
 
+      {/* Never hidden with the rows: a live region that reappears already filled in may not be
+          announced, and this is how a screen reader hears the result count. */}
       <p className="mb-4 text-sm text-base-content/70" role="status" aria-atomic="true">
         {status}
       </p>
 
-      <div id="recall-results" aria-busy={query !== deferredQuery || waiting}>
+      {/* At least a screen tall (less what is above it), so the footer does not jump up while
+          the matches load and back down when they arrive. */}
+      <div
+        id="recall-results"
+        className="min-h-[calc(100vh-20rem)]"
+        aria-busy={query !== deferredQuery || waiting}
+        data-awaiting-filter={awaitingFilter ? '' : undefined}
+      >
         {waiting ? null : shown.length === 0 ? (
           <div className="alert">
             <span>

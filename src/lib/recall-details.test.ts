@@ -5,10 +5,10 @@ import {
   assembleRecallDetails,
   assertRecallsLoaded,
   dropDuplicateRecalls,
-  recallImages,
   recallSlug,
   toRecallSummary,
 } from './recall-details';
+import { recallImages } from './recall-images';
 import { filterRecalls } from './search';
 import { entryShape, searchIndexName, toSearchEntry } from './search-index';
 
@@ -334,6 +334,22 @@ describe('recallImages', () => {
     expect(
       recallImages(recallRow(1, { imageUrl: 'https://example.com/a.jpg', imageCaption: 'A' }))
     ).toEqual([{ url: 'https://example.com/a.jpg', caption: 'A' }]);
+  });
+
+  it('links cpsc.gov photos to www.cpsc.gov, which the bare host only redirects to', () => {
+    const row = recallRow(1, {
+      imageUrl: 'https://cpsc.gov/s3fs-public/a.jpg?VersionId=x',
+      images: [
+        { url: 'https://cpsc.gov/s3fs-public/a.jpg?VersionId=x', caption: null },
+        { url: 'https://www.cpsc.gov/s3fs-public/b.jpg', caption: null },
+      ],
+    });
+    expect(recallImages(row).map(image => image.url)).toEqual([
+      'https://www.cpsc.gov/s3fs-public/a.jpg?VersionId=x',
+      'https://www.cpsc.gov/s3fs-public/b.jpg',
+    ]);
+    // The list row's thumbnail is looked up by this URL, so it has to match the one above.
+    expect(assembleRecallDetails([row], [], [])[0]!.imageUrl).toBe(recallImages(row)[0]!.url);
   });
 
   it('returns nothing for a recall with no image at all', () => {

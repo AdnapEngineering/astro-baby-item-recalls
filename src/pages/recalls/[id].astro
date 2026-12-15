@@ -4,8 +4,8 @@ import Layout from '../../layouts/Layout.astro';
 import { hasReportedInjuries, parseContactSegments } from '../../lib/contact';
 import { formatRecallDate, metaDescription } from '../../lib/format';
 import { withBase } from '../../lib/nav';
-import { getRecallDetails } from '../../lib/recall-data';
-import { recallImages, type RecallDetail } from '../../lib/recall-details';
+import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
+import type { RecallDetail } from '../../lib/recall-details';
 
 // One static page per stored recall, so a parent can read everything the CPSC or NHTSA
 // published about it without leaving the site — and without the deployed page touching the DB.
@@ -19,7 +19,7 @@ const isNhtsa = recall.source === 'nhtsa';
 const agency = isNhtsa ? 'NHTSA' : 'CPSC';
 const officialUrl =
   recall.url ?? (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
-const photos = recallImages(recall);
+const photos = recallPhotos(recall);
 
 // Only the facts the agency actually supplied; an empty row reads like "unknown" when it
 // usually means "not applicable".

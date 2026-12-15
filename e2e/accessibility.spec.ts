@@ -208,6 +208,90 @@ test('the search page preloads its index and downloads it once', async ({ page }
   expect(requests).toHaveLength(1);
 });
 
+test('the search page preloads every script its island uses', async ({ page }) => {
+  await page.goto('recalls/');
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  const { preloaded, loaded } = await page.evaluate(() => ({
+    preloaded: [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
+      link => link.href
+    ),
+    loaded: performance
+      .getEntriesByType('resource')
+      .map(entry => entry.name)
+      .filter(name => name.endsWith('.js')),
+  }));
+  const pageScripts = await page
+    .locator('script[src]')
+    .evaluateAll(scripts => scripts.map(script => (script as HTMLScriptElement).src));
+  expect(preloaded.length).toBeGreaterThan(2);
+  // Everything that loaded was either in the page as a script tag or preloaded.
+  expect(loaded.filter(url => !preloaded.includes(url) && !pageScripts.includes(url))).toEqual([]);
+});
+
+test('a search opened from a link shows no unfiltered rows and does not shift', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const seen = { shift: 0, newestShown: false };
+    Object.assign(window, { seen });
+    // Checked after every change to the page, so even rows shown for a single frame are caught.
+    new MutationObserver(() => {
+      const row = document.querySelector('#recall-results a[href$="/recalls/1/"]');
+      if (row && getComputedStyle(row).visibility === 'visible') seen.newestShown = true;
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries())
+        seen.shift += (entry as unknown as { value: number }).value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  // Hold the index back, so the page is seen both before and after hydration without results.
+  let release = () => {};
+  const held = new Promise<void>(resolve => (release = resolve));
+  await page.route('**/search-index.*.json', async route => {
+    await held;
+    await route.continue();
+  });
+  // Hold the island's script back too: what the server rendered must already be hidden.
+  let hydrate = () => {};
+  const unhydrated = new Promise<void>(resolve => (hydrate = resolve));
+  await page.route('**/RecallSearch.*.js', async route => {
+    await unhydrated;
+    await route.continue();
+  });
+
+  await page.goto('recalls/?q=Bobo', { waitUntil: 'commit' });
+  const newest = page.getByText('Acme Convertible Crib');
+  await expect(newest).toBeAttached();
+  await expect(newest).toBeHidden();
+  // The status is a live region, so it has to be there before the result count is.
+  await expect(page.getByRole('status')).toBeVisible();
+  hydrate();
+  await expect(page.getByRole('status')).toHaveText('Loading recalls…');
+  release();
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
+  await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as unknown as { seen: Record<string, unknown> }).seen)
+  ).toEqual({ shift: 0, newestShown: false });
+
+  // Without a filter the newest recalls show straight away.
+  await page.goto('recalls/');
+  await expect(newest).toBeVisible();
+});
+
+test('a filtered page shows its rows after a while if the search script never loads', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.route('**/RecallSearch.*.js', route => route.abort());
+  await page.goto('recalls/?q=Bobo', { waitUntil: 'domcontentloaded' });
+  const newest = page.getByText('Acme Convertible Crib');
+  await expect(newest).toBeHidden();
+  await page.clock.fastForward(8000);
+  await expect(newest).toBeVisible();
+});
+
 test('the search island script carries no zod or keyword tables', async ({ page, request }) => {
   // Walks the island's chunk and every chunk it imports. Any value import that reaches
   // recalls.ts, from any module the island uses, brings zod with it.
@@ -328,6 +412,58 @@ test('photo slider moves between photos by button and keeps focus at the ends', 
   expect((await scan(page)).violations).toEqual([]);
 });
 
+const ORIGINAL = (n: number) => `https://www.cpsc.gov/fixture-${n}.jpg`;
+
+test('recall pages draw the smaller copies, and full size opens the original', async ({ page }) => {
+  const requested: string[] = [];
+  let releaseFirst = () => {};
+  const firstHeld = new Promise<void>(resolve => (releaseFirst = resolve));
+  await page.route('https://www.cpsc.gov/**', async route => {
+    requested.push(route.request().url());
+    if (route.request().url() === ORIGINAL(1)) await firstHeld;
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>',
+    });
+  });
+  await page.goto('recalls/2/');
+  const slides = page.locator('[data-slide-img]');
+  await expect(slides).toHaveCount(2);
+  for (const slide of await slides.all()) {
+    await expect(slide).toHaveAttribute('src', /^\/astro-baby-item-recalls\/photos\/\w+\.webp$/);
+  }
+  for (const thumb of await page.locator('[data-thumb] img').all()) {
+    await expect(thumb).toHaveAttribute('src', /^\/astro-baby-item-recalls\/thumbs\/\w+\.webp$/);
+  }
+  expect(requested).toEqual([]);
+
+  // The first original is slow: its copy shows meanwhile, and once the second photo has been
+  // opened the first must not replace it.
+  const enlarged = page.locator('[data-lightbox-img]');
+  const close = page.getByRole('dialog').getByRole('button', { name: 'Close' }).first();
+  await page.getByRole('button', { name: 'View full size' }).click();
+  await expect(enlarged).toHaveAttribute('src', /\/photos\/\w+\.webp$/);
+  await close.click();
+  await page.getByRole('button', { name: 'Next photo' }).click();
+  await expect(page.locator('[data-counter]')).toHaveText('Photo 2 of 2');
+  await page.getByRole('button', { name: 'View full size' }).click();
+  await expect(enlarged).toHaveAttribute('src', ORIGINAL(2));
+  const firstLoaded = page.waitForResponse(ORIGINAL(1));
+  releaseFirst();
+  await (await firstLoaded).finished();
+  await page.waitForTimeout(200);
+  await expect(enlarged).toHaveAttribute('src', ORIGINAL(2));
+});
+
+test('full size keeps the copy when the original cannot be loaded', async ({ page }) => {
+  await page.route('https://www.cpsc.gov/**', route => route.abort());
+  await page.goto('recalls/2/');
+  const failed = page.waitForEvent('requestfailed');
+  await page.getByRole('button', { name: 'View full size' }).click();
+  await failed;
+  await expect(page.locator('[data-lightbox-img]')).toHaveAttribute('src', /\/photos\/\w+\.webp$/);
+});
+
 test('without JavaScript every photo is still in the page and no dead buttons appear', async ({
   browser,
 }) => {
@@ -338,6 +474,14 @@ test('without JavaScript every photo is still in the page and no dead buttons ap
     const slider = page.getByRole('region', { name: 'Product photos' });
     await expect(slider.getByRole('img')).toHaveCount(3);
     await expect(slider.getByRole('button')).toHaveCount(0);
+    // The page draws smaller copies, so the originals need links of their own.
+    await page.goto('http://127.0.0.1:4322/astro-baby-item-recalls/recalls/2/');
+    for (const n of [1, 2]) {
+      await expect(page.getByRole('link', { name: `photo ${n}` })).toHaveAttribute(
+        'href',
+        ORIGINAL(n)
+      );
+    }
   } finally {
     await context.close();
   }

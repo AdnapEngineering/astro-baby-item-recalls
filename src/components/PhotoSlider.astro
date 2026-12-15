@@ -1,8 +1,8 @@
 ---
-import type { RecallImage } from '../db/schema';
+import type { PagePhoto } from '../lib/recall-data';
 
 interface Props {
-  photos: RecallImage[];
+  photos: PagePhoto[];
   /** Used as the alt text of a photo CPSC published without a caption. */
   title: string;
 }
@@ -33,13 +33,14 @@ const many = photos.length > 1;
       {photos.map((photo, index) => (
         <figure class="w-full shrink-0 snap-center p-4" data-slide>
           <img
-            src={photo.url}
+            src={photo.src}
             alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
             class="mx-auto h-72 max-w-full object-contain sm:h-96"
             loading={index === 0 ? 'eager' : 'lazy'}
             fetchpriority={index === 0 ? 'high' : undefined}
             decoding="async"
             data-slide-img
+            data-original={photo.url}
             data-caption={photo.caption ?? ''}
           />
           {photo.caption && (
@@ -95,7 +96,7 @@ const many = photos.length > 1;
             data-thumb={index}
           >
             <img
-              src={photo.url}
+              src={photo.thumb}
               alt=""
               aria-hidden="true"
               class="h-full w-full object-contain"
@@ -107,13 +108,20 @@ const many = photos.length > 1;
       </div>
     )}
 
-    {many && (
-      <noscript>
-        <p class="mt-2 text-center text-sm">
-          {photos.length} photos — scroll sideways to see each.
-        </p>
-      </noscript>
-    )}
+    {/* "View full size" needs the script, so without it the originals get plain links. */}
+    <noscript>
+      <p class="mt-2 text-center text-sm">
+        {many && `${photos.length} photos — scroll sideways to see each. `}
+        Full size:{' '}
+        {photos.map((photo, index) => (
+          <>
+            <a href={photo.url} class="link link-primary inline-block min-h-6 min-w-6">
+              photo {index + 1}
+            </a>{' '}
+          </>
+        ))}
+      </p>
+    </noscript>
 
     <dialog class="modal" aria-label="Full size product photo" data-lightbox>
       <div class="modal-box max-w-4xl bg-base-100 p-4">
@@ -210,11 +218,29 @@ const many = photos.length > 1;
       track.scrollTo({ left: clamped * track.clientWidth });
     };
 
+    // The page draws a smaller copy; "full size" means CPSC's original, where the print on a
+    // label can be read. The copy is already loaded, so it shows until the original arrives,
+    // and stays if the original cannot be loaded.
+    const showOriginal = (img: HTMLImageElement) => {
+      if (!lightboxImg) return;
+      lightboxImg.src = img.currentSrc || img.src;
+      const url = img.dataset.original ?? '';
+      // Set even when there is nothing to load, so a slow earlier photo cannot replace this one.
+      lightboxImg.dataset.wanted = url;
+      if (!url || url === lightboxImg.src) return;
+      const original = new Image();
+      original.onload = () => {
+        // Another photo may have been opened while this one was loading.
+        if (lightboxImg.dataset.wanted === url) lightboxImg.src = url;
+      };
+      original.src = url;
+    };
+
     const openLightbox = (index: number) => {
       if (!lightbox || !lightboxImg) return;
       const img = slideImages[index];
       if (!img) return;
-      lightboxImg.src = img.currentSrc || img.src;
+      showOriginal(img);
       lightboxImg.alt = img.alt;
       if (lightboxTitle) {
         lightboxTitle.textContent = count > 1 ? `Photo ${index + 1} of ${count}` : 'Product photo';
