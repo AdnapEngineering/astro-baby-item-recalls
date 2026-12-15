@@ -1,4 +1,3 @@
-import { productHeading, summarizeModels } from '../lib/format';
 import { withBase } from '../lib/nav';
 import type { RecallSummary } from '../lib/recall-details';
 
@@ -13,8 +12,7 @@ export default function RecallListItem({
   headingLevel?: 2 | 3;
 }) {
   const Heading = `h${headingLevel}` as const;
-  const heading = productHeading(recall.productIdentifiers);
-  const models = summarizeModels(recall.productIdentifiers);
+  const { heading, models } = recall;
   return (
     <li className="lift card card-border border-base-300 bg-base-100 shadow-xs card-side relative items-start gap-3 p-4 hover:border-primary focus-within:border-primary sm:gap-4">
       {recall.imageUrl ? (

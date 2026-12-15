@@ -61,7 +61,8 @@ Product types (cribs and sleep, car seats, strollers, feeding, bath, furniture, 
 | `src/db/client.ts`            | libSQL client; reads `DATABASE_URL` / `DATABASE_AUTH_TOKEN`                                  |
 | `src/lib/recalls.ts`          | CPSC API parsing, child-product matching, hazard tag and product-type tables                 |
 | `src/lib/recall-data.ts`      | The build-time DB load every page shares (memoised per build)                                |
-| `src/lib/recall-details.ts`   | Pure reshaping of DB rows into page data; `hazard-groups.ts` and `search.ts` too             |
+| `src/lib/recall-details.ts`   | Pure reshaping of DB rows into page data; also `hazard-groups.ts`, `search-index.ts`         |
+| `src/lib/search.ts`           | The keyword filter the search island runs in the browser; imports types only                 |
 | `src/lib/product-types.ts`    | Build-time grouping of recalls by product type, with the coverage log line                   |
 | `src/db/migrations/`          | Hand-written SQL migrations, applied manually to an existing database                        |
 | `scripts/ingest.ts`           | The ingest job — fetches CPSC recalls and upserts into Turso                                 |

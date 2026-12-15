@@ -2,7 +2,7 @@
 import PhotoSlider from '../../components/PhotoSlider.astro';
 import Layout from '../../layouts/Layout.astro';
 import { hasReportedInjuries, parseContactSegments } from '../../lib/contact';
-import { formatRecallDate } from '../../lib/format';
+import { formatRecallDate, metaDescription } from '../../lib/format';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails } from '../../lib/recall-data';
 import { recallImages, type RecallDetail } from '../../lib/recall-details';
@@ -46,7 +46,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
 
 <Layout
   title={`${recall.title} — Baby Safety Site`}
-  description={recall.description?.slice(0, 160) ?? `Recall details for ${recall.title}.`}
+  description={metaDescription(recall.description, `Recall details for ${recall.title}.`)}
   image={photos[0]?.url}
 >
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">

@@ -5,7 +5,7 @@ import type {
   RecallRow,
   RemedyOptionRow,
 } from '../db/schema';
-import { formatRecallDate } from './format';
+import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
 import { hazardLabel, productTypeLabel, productTypes } from './recalls';
 
@@ -132,7 +132,11 @@ export function recallImages(
   return recall.imageUrl ? [{ url: recall.imageUrl, caption: recall.imageCaption }] : [];
 }
 
-/** What a list row needs: enough to recognise a product and see the remedy at a glance. */
+/**
+ * What a list row needs: enough to recognise a product and see the remedy options at a glance.
+ * Nothing more, since the search page sends these to the browser. The remedy paragraph is left
+ * out: rows show only the options, and the recall page carries the full text.
+ */
 export type RecallSummary = {
   recallId: number;
   slug: string;
@@ -145,11 +149,17 @@ export type RecallSummary = {
   dateLabel: string;
   imageUrl: string | null;
   imageAlt: string;
-  remedy: string | null;
   remedyOptions: string[];
   hazardTags: { slug: string; label: string }[];
   productTypes: { slug: string; label: string }[];
-  productIdentifiers: ProductIdentifier[];
+  /**
+   * The row's heading and model line, worked out at build time. The search island receives
+   * these as props and in search-index.json, so sending the results rather than every
+   * product identifier keeps recalls that list hundreds of models from bloating both. The
+   * full identifiers stay in the search text, so every model can still be found.
+   */
+  heading: { text: string; more: number };
+  models: { text: string; more: number };
 };
 
 /**
@@ -170,11 +180,11 @@ export function toRecallSummary(detail: RecallDetail): RecallSummary {
     imageUrl: illustrated ? withBase(CAR_SEAT_ILLUSTRATION) : photo,
     // Empty for the illustration: it is decoration, not a picture of the recalled seat.
     imageAlt: illustrated ? '' : detail.imageCaption || detail.title,
-    remedy: detail.remedy,
     remedyOptions: detail.remedyOptions,
     hazardTags: detail.hazardTags,
     productTypes: detail.productTypes,
-    productIdentifiers: detail.productIdentifiers,
+    heading: productHeading(detail.productIdentifiers),
+    models: summarizeModels(detail.productIdentifiers),
   };
 }
 

@@ -5,14 +5,22 @@ import { PRODUCT_TYPES, productTypeLabel } from './recalls';
 
 export type ProductTypeRecallGroup = TagGroup<RecallSummary>;
 
+let cached: Promise<ProductTypeRecallGroup[]> | undefined;
+
 /**
  * Groups every stored recall by product type, in PRODUCT_TYPES order — the order parents
  * scan in (sleep, car seats, strollers…), rather than the largest-first order hazards use.
  *
  * Build time only, on the same memoised load as every other page, so it costs no queries.
  * Recalls that match no type are absent here but still appear in search and on hazard pages.
+ * Memoised per build like getRecallDetails: three pages ask, and the log should print once.
  */
-export async function getProductTypeGroups(): Promise<ProductTypeRecallGroup[]> {
+export function getProductTypeGroups(): Promise<ProductTypeRecallGroup[]> {
+  cached ??= buildProductTypeGroups();
+  return cached;
+}
+
+async function buildProductTypeGroups(): Promise<ProductTypeRecallGroup[]> {
   const details = await getRecallDetails();
   const order: string[] = PRODUCT_TYPES.map(p => p.tag);
   const groups = groupByTag(
