@@ -16,6 +16,8 @@ const routes = [
   'products/sleep/2/',
   'products/stroller/',
   'products/car-seat/',
+  // No page here, so the preview server answers with the 404 page.
+  'no-such-page/',
 ];
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
@@ -187,6 +189,30 @@ for (const section of ['products/sleep', 'hazards/fall']) {
     await expect(page).toHaveURL(new RegExp(`${section}/$`));
   });
 }
+
+test('a missing page answers 404 and hands its search off to the search page', async ({ page }) => {
+  const response = await page.goto('recalls/99999/');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  await page.getByRole('searchbox').fill('AC-123');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/\/recalls\/\?q=AC-123$/);
+  await expect(page.getByRole('status')).toHaveText('1 of 3 recalls match.');
+});
+
+test('the sitemap lists every page but the 404 page', async ({ request }) => {
+  const index = await request.get('sitemap-index.xml');
+  expect(index.ok()).toBe(true);
+  const sitemap = await (await request.get('sitemap-0.xml')).text();
+  for (const route of ['', 'recalls/1/', 'recalls/nhtsa-24c001000/', 'products/sleep/2/']) {
+    expect(sitemap).toContain(
+      `<loc>https://adnapengineering.github.io/astro-baby-item-recalls/${route}</loc>`
+    );
+  }
+  expect(sitemap).not.toContain('404');
+});
 
 test('hazard pages link into search filtered to that hazard', async ({ page }) => {
   await page.goto('hazards/entrapment/');

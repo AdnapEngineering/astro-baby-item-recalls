@@ -9,12 +9,15 @@ interface Props {
   description?: string;
   /** Absolute URL of a preview image for link unfurls; recall pages pass the product photo. */
   image?: string | null;
+  /** Keeps the page out of search results; it then has no canonical URL either (the 404 page). */
+  noindex?: boolean;
 }
 
 const {
   title,
   description = 'Stay informed about baby and child product recalls from the U.S. Consumer Product Safety Commission.',
   image,
+  noindex = false,
 } = Astro.props;
 
 // Astro.url.pathname already carries the base path, so resolving it against the
@@ -30,12 +33,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Baby Safety Site" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {!noindex && <meta property="og:url" content={canonical} />}
     {image && <meta property="og:image" content={image} />}
     <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
     <meta name="generator" content={Astro.generator} />
