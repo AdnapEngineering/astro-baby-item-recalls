@@ -1,9 +1,17 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import { groupNhtsaCampaigns } from '../src/lib/nhtsa';
+import { buildPhotos } from './photos';
 import { createTestDb } from './test-db';
 import { upsertRecall } from './upsert-recall';
 
+const ORIGINALS = ['https://www.cpsc.gov/fixture-1.jpg', 'https://www.cpsc.gov/fixture-2.jpg'];
+
 const { db, cleanup } = await createTestDb();
+const copiesDir = mkdtempSync(join(tmpdir(), 'photo-copies-'));
 let server: ReturnType<typeof spawn> | undefined;
 
 try {
@@ -50,6 +58,8 @@ try {
       // Blank, as CPSC sometimes sends it, so the page must fall back to a default description.
       Description: '',
       RecallDate: '2026-09-01T00:00:00',
+      // Served with the smaller copies made below; the tests answer for the originals.
+      Images: ORIGINALS.map(URL => ({ URL })),
       Hazards: [{ Name: 'The frame can collapse, posing a fall hazard.' }],
     },
     '2026-10-02T12:00:00.000Z'
@@ -74,6 +84,16 @@ try {
   ]);
   await upsertRecall(db, carSeat!, '2026-10-02T12:00:00.000Z', 'nhtsa');
 
+  const picture = await sharp({
+    create: { width: 1800, height: 1200, channels: 3, background: 'gray' },
+  })
+    .jpeg()
+    .toBuffer();
+  await buildPhotos(ORIGINALS, {
+    publicDir: copiesDir,
+    fetchFn: async () => new Response(new Uint8Array(picture)),
+  });
+
   const database = await db.run('PRAGMA database_list');
   const file = database.rows[0]?.file;
   if (typeof file !== 'string' || !file) throw new Error('Test database file not found');
@@ -84,9 +104,12 @@ try {
       DATABASE_URL: `file:${file}`,
       DATABASE_AUTH_TOKEN: '',
       LIST_PAGE_SIZE: '1',
+      PHOTOS_PUBLIC_DIR: copiesDir,
     },
   });
   if (build.status !== 0) throw new Error('Accessibility fixture build failed');
+  // The build only looks the copies up; a real one serves them from public/.
+  cpSync(copiesDir, 'dist', { recursive: true });
 
   // --ignore-lock keeps the server in the foreground. Astro backgrounds `astro preview` when it
   // detects an AI coding agent, which made Playwright report the server as exited and left
@@ -107,4 +130,5 @@ try {
 } finally {
   server?.kill();
   cleanup();
+  rmSync(copiesDir, { recursive: true, force: true });
 }

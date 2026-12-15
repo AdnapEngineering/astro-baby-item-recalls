@@ -33,6 +33,15 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
   {details.length > 0 && (
     <link slot="head" rel="preload" href={indexUrl} as="fetch" crossorigin="anonymous" />
   )}
+  {/* A link that arrives with a filter (?q=crib) is about to replace the newest recalls with its
+      matches. Marked before the first paint so global.css can hide those rows and hold the
+      page's layout until then. The timer shows them again if the island never loads. */}
+  <script slot="head" is:inline>
+    if (/[?&](q|type|hazard|remedy)=[^&]/.test(location.search)) {
+      document.documentElement.dataset.filtered = '';
+      setTimeout(() => delete document.documentElement.dataset.filtered, 8000);
+    }
+  </script>
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <h1 class="mb-2 text-2xl font-bold">Search recalls</h1>
     <p class="mb-6 text-base-content/80">

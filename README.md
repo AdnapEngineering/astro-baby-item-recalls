@@ -54,28 +54,29 @@ Product types (cribs and sleep, car seats, strollers, feeding, bath, furniture, 
 
 ## Project layout
 
-| Path                          | What lives there                                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `src/pages/`                  | Routes — home, about, recall search/detail, product and hazard index/detail pages            |
-| `src/components/`             | Header/footer, the shared recall list row, and the search island                             |
-| `src/db/schema.ts`            | Drizzle schema: `recalls`, `hazards`, `remedy_options`                                       |
-| `src/db/client.ts`            | libSQL client; reads `DATABASE_URL` / `DATABASE_AUTH_TOKEN`                                  |
-| `src/lib/recalls.ts`          | CPSC API parsing, child-product matching, hazard tag and product-type tables                 |
-| `src/lib/recall-data.ts`      | The build-time DB load every page shares (memoised per build)                                |
-| `src/lib/recall-details.ts`   | Pure reshaping of DB rows into page data; also `hazard-groups.ts`, `search-index.ts`         |
-| `src/lib/search.ts`           | The keyword filter the search island runs in the browser; imports types only                 |
-| `src/lib/product-types.ts`    | Build-time grouping of recalls by product type, with the coverage log line                   |
-| `src/db/migrations/`          | Hand-written SQL migrations, applied manually to an existing database                        |
-| `scripts/ingest.ts`           | The ingest job — fetches CPSC recalls and upserts into Turso                                 |
-| `scripts/ingest-nhtsa.ts`     | The NHTSA ingest — downloads the recalls flat file and upserts its car seat campaigns        |
-| `scripts/fetch-nhtsa.ts`      | Downloads the flat file with retries and streams its child-seat rows through `unzip -p`      |
-| `src/lib/nhtsa.ts`            | NHTSA row parsing, campaign grouping, and conversion to the CPSC record shape                |
-| `scripts/fetch-recalls.ts`    | Fetches the window in 7-day chunks, retrying CPSC outages with backoff                       |
-| `scripts/upsert-recall.ts`    | One recall's writes, as a single atomic `db.batch`                                           |
-| `scripts/remove-stale.ts`     | Removes recalls CPSC has withdrawn or whose RecallID it reused for another recall            |
-| `scripts/build-thumbnails.ts` | Pre-build step: resizes each list photo to a small WebP in `public/thumbs/` (skips failures) |
-| `e2e/`                        | Playwright + axe accessibility checks, run against a fixture database                        |
-| `drizzle.config.ts`           | Drizzle Kit config for generating/applying migrations                                        |
+| Path                              | What lives there                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/pages/`                      | Routes — home, about, recall search/detail, product and hazard index/detail pages                                            |
+| `src/components/`                 | Header/footer, the shared recall list row, and the search island                                                             |
+| `src/db/schema.ts`                | Drizzle schema: `recalls`, `hazards`, `remedy_options`                                                                       |
+| `src/db/client.ts`                | libSQL client; reads `DATABASE_URL` / `DATABASE_AUTH_TOKEN`                                                                  |
+| `src/lib/recalls.ts`              | CPSC API parsing, child-product matching, hazard tag and product-type tables                                                 |
+| `src/lib/recall-data.ts`          | The build-time DB load every page shares (memoised per build)                                                                |
+| `src/lib/recall-details.ts`       | Pure reshaping of DB rows into page data; also `hazard-groups.ts`, `search-index.ts`                                         |
+| `src/lib/search.ts`               | The keyword filter the search island runs in the browser; imports types only                                                 |
+| `src/lib/product-types.ts`        | Build-time grouping of recalls by product type, with the coverage log line                                                   |
+| `src/db/migrations/`              | Hand-written SQL migrations, applied manually to an existing database                                                        |
+| `scripts/ingest.ts`               | The ingest job — fetches CPSC recalls and upserts into Turso                                                                 |
+| `scripts/ingest-nhtsa.ts`         | The NHTSA ingest — downloads the recalls flat file and upserts its car seat campaigns                                        |
+| `scripts/fetch-nhtsa.ts`          | Downloads the flat file with retries and streams its child-seat rows through `unzip -p`                                      |
+| `src/lib/nhtsa.ts`                | NHTSA row parsing, campaign grouping, and conversion to the CPSC record shape                                                |
+| `scripts/fetch-recalls.ts`        | Fetches the window in 7-day chunks, retrying CPSC outages with backoff                                                       |
+| `scripts/upsert-recall.ts`        | One recall's writes, as a single atomic `db.batch`                                                                           |
+| `scripts/remove-stale.ts`         | Removes recalls CPSC has withdrawn or whose RecallID it reused for another recall                                            |
+| `scripts/build-photos.ts`         | Pre-build step: saves two smaller WebP copies of each recall photo in `public/thumbs/` and `public/photos/` (skips failures) |
+| `integrations/preload-islands.ts` | Post-build step: preloads the scripts (and the chunks they import) of pages with a `client:load` island                      |
+| `e2e/`                            | Playwright + axe accessibility checks, run against a fixture database                                                        |
+| `drizzle.config.ts`               | Drizzle Kit config for generating/applying migrations                                                                        |
 
 ## Local development
 
@@ -96,7 +97,7 @@ Both are optional locally — without `DATABASE_URL` the client falls back to a 
 
 For an existing database, apply the files in [`src/db/migrations/`](src/db/migrations/) in order, once each, **before** deploying the code that needs them — the ingest and the build both fail against a database missing a column the schema declares. Then run a wider ingest, such as `INGEST_DAYS=200 npm run ingest`, to fill the new columns (product identifiers, the full photo list, company names) for existing recalls in that date window. Recalls outside the window keep working: they show their single stored photo. `0003_recall_source.sql` adds `source`, defaulting existing rows to `cpsc`; it needs no re-ingest.
 
-List rows use small WebP thumbnails when `public/thumbs/` has them. The deploy workflow runs `npm run thumbnails` before building and caches the folder between runs; without it (local and fixture builds) rows show the original CPSC photos.
+Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows and the slider's strip) and `public/photos/` (the slider) have them; "View full size" opens CPSC's original. The deploy workflow runs `npm run photos` before building and caches both folders between runs; without it (local and fixture builds) pages show the originals.
 
 ```bash
 npm run dev      # dev server

@@ -1,13 +1,30 @@
 import { db } from '../db/client';
-import { hazards, recalls, remedyOptions } from '../db/schema';
+import { hazards, recalls, remedyOptions, type RecallImage } from '../db/schema';
 import { withBase } from './nav';
+import { photoCopyPath, type PhotoCopy } from './photos';
 import { assembleRecallDetails, assertRecallsLoaded, type RecallDetail } from './recall-details';
+import { recallImages } from './recall-images';
 import { searchIndexName, toSearchEntry } from './search-index';
-import { thumbnailPath } from './thumbnails';
+
+/** The address of a photo's smaller copy, or null if the build has none. */
+function photoCopyUrl(copy: PhotoCopy, url: string | null): string | null {
+  const path = photoCopyPath(copy, url);
+  return path && withBase(path);
+}
 
 function withThumbnail(detail: RecallDetail): RecallDetail {
-  const path = thumbnailPath(detail.imageUrl);
-  return path ? { ...detail, thumbnailUrl: withBase(path) } : detail;
+  return { ...detail, thumbnailUrl: photoCopyUrl('thumbs', detail.imageUrl) };
+}
+
+/** A photo for the recall page: `url` is CPSC's original, the others what the page draws. */
+export type PagePhoto = RecallImage & { src: string; thumb: string };
+
+/** A recall's photos with their smaller copies, or the original where the build has none. */
+export function recallPhotos(recall: RecallDetail): PagePhoto[] {
+  return recallImages(recall).map(photo => {
+    const src = photoCopyUrl('photos', photo.url) ?? photo.url;
+    return { ...photo, src, thumb: photoCopyUrl('thumbs', photo.url) ?? src };
+  });
 }
 
 let cached: Promise<RecallDetail[]> | undefined;
@@ -35,7 +52,8 @@ let searchIndex: Promise<{ name: string; json: string }> | undefined;
 
 /**
  * The search index as the JSON file the search island fetches, and that file's name, hashed
- * from its entries' shape (see searchIndexName). Memoised so the search page and the file's route agree on the name.
+ * from its entries' shape (see searchIndexName). Memoised so the search page and the file's
+ * route agree on the name.
  */
 export function getSearchIndex(): Promise<{ name: string; json: string }> {
   searchIndex ??= getRecallDetails().then(details => {

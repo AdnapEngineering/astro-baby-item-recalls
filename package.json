@@ -10,7 +10,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "vitest run src scripts",
+    "test": "vitest run src scripts integrations",
     "test:a11y": "playwright test",
     "astro": "astro",
     "format": "prettier . --write",
@@ -19,7 +19,7 @@
     "ingest": "tsx scripts/ingest.ts",
     "ingest:nhtsa": "tsx scripts/ingest-nhtsa.ts",
     "prune": "tsx scripts/prune.ts",
-    "thumbnails": "tsx scripts/build-thumbnails.ts"
+    "photos": "tsx scripts/build-photos.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",

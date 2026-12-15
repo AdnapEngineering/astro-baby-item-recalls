@@ -1,7 +1,8 @@
 # build output
 dist/
-# list thumbnails, generated before the deploy build (npm run thumbnails)
+# smaller copies of recall photos, generated before the deploy build (npm run photos)
 public/thumbs/
+public/photos/
 test-results/
 playwright-report/
 

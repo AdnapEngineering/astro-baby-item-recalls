@@ -51,6 +51,21 @@
   }
 }
 
+/* A search page opened with a filter in its address (data-filtered, set in recalls/index.astro)
+   hides the newest recalls until the island has read the address, so they never flash up and
+   then jump, and holds the space of the filter chips that will appear above the results. */
+.filter-chips-space {
+  display: none;
+}
+
+:root[data-filtered] .filter-chips-space {
+  display: block;
+}
+
+:root[data-filtered] [data-awaiting-filter] {
+  visibility: hidden;
+}
+
 [hidden] {
   display: none !important;
 }
