@@ -12,6 +12,15 @@ describe('mentionsFood', () => {
     'ByHeart',
     'Beech-Nut',
     'Earth’s Best',
+    'babyfood',
+    'applesauce',
+    'infant milk',
+    'baby snacks',
+    'teething crackers',
+    'yogurt melts',
+    'WanaBana',
+    'EleCare',
+    'Little Spoon',
   ])('recognises %j', query => {
     expect(mentionsFood(query)).toBe(true);
   });

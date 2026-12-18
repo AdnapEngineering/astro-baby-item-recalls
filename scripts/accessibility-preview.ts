@@ -65,6 +65,19 @@ try {
     '2026-10-02T12:00:00.000Z'
   );
 
+  // A feeding recall, for the notice on that page. The oldest, and its hazard is its own, so the
+  // other lists keep their order and length.
+  await upsertRecall(
+    db,
+    {
+      RecallID: 3,
+      Title: 'Cozy recalls high chairs due to laceration hazard',
+      RecallDate: '2024-01-01T00:00:00',
+      Hazards: [{ Name: 'The tray edge is sharp, posing a laceration hazard.' }],
+    },
+    '2026-10-02T12:00:00.000Z'
+  );
+
   // An NHTSA car seat recall: no photos, its page at /recalls/nhtsa-24c001000/.
   const [carSeat] = groupNhtsaCampaigns([
     {
