@@ -189,6 +189,13 @@ const NOT_AUDIENCE =
 const CHILD_REGULATIONS =
   /\bstandards? for toys\b|\btoy (?:safety )?standard\b|\bASTM F963\b|\bphthalates? ban\b|\bsmall parts (?:ban|regulation|rule)\b|\blead content (?:ban|limit|standard)\b/i;
 
+// Adult portable bed rails are mobility aids with their own mandatory standard, but they match
+// the "bed rails" product type, which is there for toddler rails. Some titles say only
+// "Portable Bed Rails", so the description and hazard text are read too. A recall that also
+// names children's bed rails is kept.
+const ADULT_BED_RAILS = /\badult (?:portable )?bed ?rails?\b/i;
+const CHILDRENS_BED_RAILS = /\b(?:children['’]?s|toddler) (?:portable )?bed ?rails?\b/i;
+
 // The CPSC only recalls novelty candy (roller balls, sour spray bottles), which is sold to
 // children. Title and product names only: descriptions use it for colours ("candy apple
 // red" chairs, "candy cane" lights). Not candy makers, which are kitchen appliances.
@@ -336,7 +343,7 @@ export const PRODUCT_TYPES = [
     tag: 'outdoor',
     label: 'Bikes, helmets & outdoor play',
     pattern:
-      /\b(?:bicycle|bike|youth|multi-purpose|children'?s|kids'?|toddler|ski|skate(?:board)?) helmets?\b|\btricycles?\b|\bscooters?\b|\b(?:balance|kids'?|children'?s|youth) bikes?\b|\bcargo (?:e-?)?bikes?\b|\bbicycle child (?:seats?|carriers?)\b|\bbike (?:seats?|trailers?)\b|\bride-?ons?\b|\ball-terrain vehicles?\b|\bATVs?\b|\btrampolines?\b|\bswing sets?\b|\bziplines?\b|\b(?:above-ground|kiddie|inflatable) pools?\b/i,
+      /\b(?:bicycle|bike|youth|multi-purpose|children'?s|kids'?|toddler|ski|skate(?:board)?) helmets?\b|\btricycles?\b|\bscooters?\b|\b(?:balance|kids'?|children'?s|youth) bikes?\b|\bcargo (?:e-?)?bikes?\b|\bbicycle child (?:seats?|carriers?)\b|\bbike (?:seats?|trailers?)\b|\b(?:bike|bicycle|handlebar|lighted) (?:tassels?|streamers?)\b|\bride-?ons?\b|\ball-terrain vehicles?\b|\bATVs?\b|\btrampolines?\b|\bswing sets?\b|\bziplines?\b|\b(?:above-ground|kiddie|inflatable) pools?\b/i,
   },
   {
     tag: 'clothing',
@@ -374,24 +381,27 @@ export function productTypeLabel(tag: string): string {
 /**
  * Whether a recall is for a children's product: it names a product type, is novelty candy,
  * cites a rule that covers only children's products, comes from a children's brand, or its
- * title, product names or description name a child audience. Takes only fields the database
+ * title, product names or description name a child audience. Adult bed rails are rejected
+ * first, as they would otherwise match a product type. Takes only fields the database
  * also stores, so scripts/prune-non-child.ts can re-run it over recalls already stored.
  */
 export function isChildProduct(
   item: Pick<RecallItem, 'Title' | 'Description' | 'Products' | 'Hazards'>
 ): boolean {
   const productNames = (item.Products ?? []).map(p => p.Name ?? null);
+  const text = [item.Title, ...productNames, item.Description].filter(Boolean).join(' ');
+  const hazardText = (item.Hazards ?? []).map(h => h.Name).join(' ');
+  const allText = `${text} ${hazardText}`;
+  if (ADULT_BED_RAILS.test(allText) && !CHILDRENS_BED_RAILS.test(allText)) return false;
   const typed = productTypes({
     title: item.Title,
     productNames,
     description: item.Description ?? null,
   });
   if (typed.length) return true;
-  const text = [item.Title, ...productNames, item.Description].filter(Boolean).join(' ');
-  const hazardText = (item.Hazards ?? []).map(h => h.Name).join(' ');
   return (
     NOVELTY_CANDY.test([item.Title, ...productNames].filter(Boolean).join(' ')) ||
-    CHILD_REGULATIONS.test(`${text} ${hazardText}`) ||
+    CHILD_REGULATIONS.test(allText) ||
     CHILDREN_BRANDS.test(text) ||
     CHILD_KEYWORDS.test(text.replace(NOT_AUDIENCE, ' '))
   );
