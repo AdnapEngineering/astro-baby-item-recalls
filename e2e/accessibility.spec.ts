@@ -17,6 +17,7 @@ const routes = [
   'products/stroller/',
   'products/car-seat/',
   'products/feeding/',
+  'my-gear/',
   // No page here, so the preview server answers with the 404 page.
   'no-such-page/',
 ];
@@ -564,4 +565,87 @@ test('RSS feeds are linked from their pages and hold the matching recalls', asyn
     counts.push((await response.text()).match(/<item>/g)?.length);
   }
   expect(counts).toEqual([1, 4]);
+});
+
+test.describe('my gear', () => {
+  const CRIB = '#gear=Acme%7Ccrib%7CAC-123';
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime('2026-10-05T12:00:00');
+  });
+
+  test('adding an item checks it, and a colour or year does not hide the match', async ({
+    page,
+  }) => {
+    await page.goto('my-gear/');
+    await page.getByLabel('Brand').fill('Acme');
+    await page.getByLabel('Product').fill('white crib');
+    await page.getByLabel('Model').fill('AC123 2024');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText('1 of 1 item may match a recall.');
+    await expect(page.getByText('Brand and model match')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Acme Convertible Crib' })).toBeVisible();
+    await expect(page.getByText('New', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Brand')).toBeFocused();
+    expect((await scan(page)).violations).toEqual([]);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    ).toBe(true);
+    expect((await scan(page)).violations).toEqual([]);
+
+    await page.getByRole('button', { name: 'Remove Acme' }).click();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
+    await expect(page).toHaveURL(/my-gear\/$/);
+    await expect(page.getByLabel('Brand')).toBeFocused();
+  });
+
+  test('a list opens from its link alone, and the skip link does not lose it', async ({ page }) => {
+    await page.goto('my-gear/');
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`my-gear/${CRIB}`);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Acme AC-123 crib' })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(page).toHaveURL(/#gear=Acme/);
+  });
+
+  test('marks new only what is dated since the last visit', async ({ page }) => {
+    await page.goto(`my-gear/${CRIB}&gear=Bobo`);
+    await expect(page.getByText('New', { exact: true })).toHaveCount(2);
+    await page.evaluate(() =>
+      localStorage.setItem('my-gear:visits', '{"current":"2026-09-20","previous":null}')
+    );
+    // The crib is dated 1 October and the stroller 1 September. Twice, as a reload is no new visit.
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      await expect(page.getByRole('status')).toContainText('1 recall marked new.');
+      await expect(page.getByText('New', { exact: true })).toHaveCount(1);
+    }
+  });
+
+  test("someone else's link does not overwrite the saved list", async ({ page }) => {
+    await page.goto(`my-gear/${CRIB}`);
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Acme AC-123 crib');
+    await page.goto('about/');
+    await page.goto('my-gear/#gear=Bobo');
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Bobo');
+    await expect(page.getByRole('region', { name: 'Shared list' })).toBeVisible();
+    expect((await scan(page)).violations).toEqual([]);
+    await page.getByRole('button', { name: 'Open my saved list' }).click();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Acme AC-123 crib');
+    await page.goto('about/');
+    await page.goto('my-gear/');
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Acme AC-123 crib');
+  });
+
+  test('finding nothing is never worded as safe', async ({ page }) => {
+    await page.goto('my-gear/#gear=Acme%7Cstroller%7C&gear=Nobody');
+    await expect(page.getByRole('status')).toContainText('No matches found for these searches.');
+    await expect(page.getByRole('link', { name: '2 other recalls mentioning Acme' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'what this site covers' })).toHaveCount(2);
+  });
 });
