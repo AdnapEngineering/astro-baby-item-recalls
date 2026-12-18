@@ -1,9 +1,10 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecallSummary } from '../lib/recall-details';
 import { mentionsFood } from '../lib/food';
-import { filterRecalls, REMEDIES, type SearchEntry } from '../lib/search';
+import { filterRecalls, REMEDIES } from '../lib/search';
 import FoodNotice from './FoodNotice';
 import RecallListItem from './RecallListItem';
+import { useSearchIndex } from './useSearchIndex';
 
 interface Props {
   /** The newest recalls, rendered on the server so the page has content before any fetch. */
@@ -38,28 +39,13 @@ export default function RecallSearch({
   const [remedy, setRemedy] = useState('');
   const [ready, setReady] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
-  const [entries, setEntries] = useState<SearchEntry[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const { entries, loadFailed } = useSearchIndex(indexUrl);
   const [visible, setVisible] = useState(pageSize);
   // The first rows rise in like the home page's; once someone searches or shows more, rows
   // just appear, so typing never replays the entrance on every keystroke.
   const [settled, setSettled] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const focusRow = useRef<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(indexUrl)
-      .then(response => {
-        if (!response.ok) throw new Error(`Search index returned ${response.status}`);
-        return response.json() as Promise<SearchEntry[]>;
-      })
-      .then(data => !cancelled && setEntries(data))
-      .catch(() => !cancelled && setLoadFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [indexUrl]);
 
   // "Show more" can disappear once everything is shown, so focus moves to the first new row.
   useEffect(() => {

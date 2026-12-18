@@ -33,5 +33,6 @@ export const navLinks: NavLink[] = [
   { href: withBase('/recalls/'), label: 'Search' },
   { href: withBase('/products/'), label: 'Products' },
   { href: withBase('/hazards/'), label: 'Hazards' },
+  { href: withBase('/my-gear/'), label: 'My gear' },
   { href: withBase('/about/'), label: 'About' },
 ];

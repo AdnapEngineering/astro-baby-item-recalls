@@ -6,10 +6,13 @@ import type { RecallSummary } from '../lib/recall-details';
 export default function RecallListItem({
   recall,
   headingLevel = 2,
+  isNew = false,
 }: {
   recall: RecallSummary;
   /** One below the heading the list sits under, so the outline never skips a level. */
-  headingLevel?: 2 | 3;
+  headingLevel?: 2 | 3 | 4;
+  /** Marks a recall the visitor has not had the chance to see before. */
+  isNew?: boolean;
 }) {
   const Heading = `h${headingLevel}` as const;
   const { heading, models } = recall;
@@ -65,6 +68,7 @@ export default function RecallListItem({
           <time dateTime={recall.recallDate} className="mr-1">
             {recall.dateLabel}
           </time>
+          {isNew && <span className="badge badge-sm badge-primary">New</span>}
           {/* The hazard is the badge that should stand out, so it comes first and is the only
               filled one; product types are outlined, since the heading usually names the type. */}
           {recall.hazardTags.map(tag => (
