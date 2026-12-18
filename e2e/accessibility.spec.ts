@@ -525,3 +525,30 @@ test('focus remains visible with forced colors and reduced motion', async ({ pag
   });
   expect(focus).toEqual({ width: '3px', style: 'solid', transition: '0s' });
 });
+
+test('a search for food or formula says the FDA handles those recalls', async ({ page }) => {
+  await page.goto('recalls/?q=formula');
+  const notice = page.getByText('Baby food and formula recalls are not on this site.');
+  await expect(notice).toBeVisible();
+  expect((await scan(page)).violations).toEqual([]);
+  await page.getByRole('searchbox').fill('crib');
+  await expect(notice).toHaveCount(0);
+});
+
+test('RSS feeds are linked from their pages and hold the matching recalls', async ({
+  page,
+  request,
+}) => {
+  await page.goto('products/stroller/');
+  const hrefs = await page
+    .locator('link[rel="alternate"][type="application/rss+xml"]')
+    .evaluateAll(links => links.map(link => (link as HTMLLinkElement).href));
+  expect(hrefs).toHaveLength(2);
+  const counts = [];
+  for (const href of hrefs) {
+    const response = await request.get(href);
+    expect(response.ok()).toBe(true);
+    counts.push((await response.text()).match(/<item>/g)?.length);
+  }
+  expect(counts).toEqual([3, 1]);
+});

@@ -1,8 +1,10 @@
 ---
 import type { GetStaticPaths, Page } from 'astro';
+import FoodNotice from '../../../components/FoodNotice.tsx';
 import PageLinks from '../../../components/PageLinks.astro';
 import RecallListItem from '../../../components/RecallListItem.tsx';
 import Layout from '../../../layouts/Layout.astro';
+import { feedPath } from '../../../lib/feed';
 import { withBase } from '../../../lib/nav';
 import { LIST_PAGE_SIZE } from '../../../lib/pagination';
 import { getProductTypeGroups, type ProductTypeRecallGroup } from '../../../lib/product-types';
@@ -35,6 +37,13 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
   title={`${group.name} recalls${pageLabel} — Baby Safety Site`}
   description={`Children's product recalls for ${group.name.toLowerCase()}.`}
 >
+  <link
+    slot="head"
+    rel="alternate"
+    type="application/rss+xml"
+    title={`${group.name} recalls`}
+    href={feedPath(group.slug)}
+  />
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <a href={withBase('/products/')} class="link link-primary mb-4 inline-block text-sm">
       ← All product types
@@ -46,8 +55,14 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
       <a href={withBase(`/recalls/?type=${group.slug}`)} class="link link-primary">
         search within these recalls
       </a>
+      . To hear about new ones,{' '}
+      <a href={feedPath(group.slug)} class="link link-primary" data-astro-prefetch="false">
+        follow this list by RSS
+      </a>
       .
     </p>
+
+    {group.slug === 'feeding' && <FoodNotice />}
 
     {/* No client directive: the rows render to static HTML here, with no JS shipped. */}
     <ul class="stagger space-y-3">

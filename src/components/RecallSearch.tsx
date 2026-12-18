@@ -1,6 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecallSummary } from '../lib/recall-details';
+import { mentionsFood } from '../lib/food';
 import { filterRecalls, REMEDIES, type SearchEntry } from '../lib/search';
+import FoodNotice from './FoodNotice';
 import RecallListItem from './RecallListItem';
 
 interface Props {
@@ -307,6 +309,9 @@ export default function RecallSearch({
       <p className="mb-4 text-sm text-base-content/70" role="status" aria-atomic="true">
         {status}
       </p>
+
+      {/* Always present, so its content is announced when a food search adds the notice. */}
+      <div aria-live="polite">{mentionsFood(deferredQuery) && <FoodNotice />}</div>
 
       {/* At least a screen tall (less what is above it), so the footer does not jump up while
           the matches load and back down when they arrive. */}

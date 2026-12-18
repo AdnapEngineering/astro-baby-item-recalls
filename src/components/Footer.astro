@@ -1,4 +1,6 @@
 ---
+import { feedPath } from '../lib/feed';
+
 const year = new Date().getFullYear();
 ---
 
@@ -26,6 +28,11 @@ const year = new Date().getFullYear();
         <span class="sr-only">(opens in a new tab)</span>
       </a>{' '}
       recall data. This site is not affiliated with or endorsed by the CPSC or NHTSA.
+    </p>
+    <p class="text-sm">
+      <a href={feedPath()} class="link link-primary" data-astro-prefetch="false">
+        New recalls by RSS
+      </a>
     </p>
     <p class="text-sm">&copy; {year} Baby Safety Site</p>
   </div>

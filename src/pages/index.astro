@@ -1,6 +1,7 @@
 ---
 import RecallListItem from '../components/RecallListItem.tsx';
 import Layout from '../layouts/Layout.astro';
+import { feedPath } from '../lib/feed';
 import { formatRecallDate } from '../lib/format';
 import { getHazardGroups } from '../lib/hazards';
 import { withBase } from '../lib/nav';
@@ -92,7 +93,10 @@ const lastUpdated = details.reduce<string | null>(
       {lastUpdated && (
         <p class="text-sm text-base-content/70">
           Recall data last updated{' '}
-          <time datetime={lastUpdated}>{formatRecallDate(lastUpdated)}</time>.
+          <time datetime={lastUpdated}>{formatRecallDate(lastUpdated)}</time>.{' '}
+          <a href={feedPath()} class="link link-primary" data-astro-prefetch="false">
+            Follow new recalls by RSS
+          </a>
         </p>
       )}
     </section>
