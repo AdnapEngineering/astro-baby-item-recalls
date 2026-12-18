@@ -314,6 +314,57 @@ describe('isChildProduct', () => {
     ).toBe(false);
   });
 
+  it.each([
+    ['in the title', { Title: 'Agrish Adult Portable Bed Rails Recalled' }],
+    [
+      'only in the description',
+      {
+        Title: 'HOMEAL US Recalls Portable Bed Rails',
+        Description: 'This recall involves HOMEAL-branded adult portable bed rails.',
+      },
+    ],
+    [
+      'only in the hazard text',
+      {
+        Title: 'Acme Bed Rails Recalled',
+        Hazards: [{ Name: 'They violate the mandatory standard for adult portable bed rails' }],
+      },
+    ],
+  ])('rejects adult bed rails named %s', (_, fields) => {
+    expect(isChildProduct(recall(fields))).toBe(false);
+  });
+
+  it.each([
+    [
+      "children's bed rails",
+      {
+        Title:
+          'WYBITNY Bed Rails Recalled; Violates Mandatory Standard for Children’s Portable Bed Rails',
+      },
+    ],
+    ['bed rails with no stated user', { Title: 'Acme Bed Rails Recalled' }],
+    [
+      "bed rails sold for both adults and children's beds",
+      {
+        Title: 'Acme Adult Portable Bed Rails Recalled',
+        Description: "The recall also covers children's portable bed rails.",
+      },
+    ],
+  ])('keeps %s', (_, fields) => {
+    expect(isChildProduct(recall(fields))).toBe(true);
+  });
+
+  it('keeps bicycle streamers, whose recall never mentions children or toys', () => {
+    const fields = {
+      Title: 'BRIGHTZ Recalls StreamerBrightz Lighted Tassels Due to Battery Ingestion',
+      Description: 'The lighted tassels have a white plastic end that attaches to a bicycle.',
+    };
+    expect(isChildProduct(recall(fields))).toBe(true);
+    expect(productTypes({ title: fields.Title, productNames: [], description: null })).toEqual([
+      'outdoor',
+    ]);
+  });
+
   it('rejects a description that only warns adults about children', () => {
     expect(
       isChildProduct(
