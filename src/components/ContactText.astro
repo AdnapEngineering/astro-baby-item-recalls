@@ -1,0 +1,27 @@
+---
+import { parseContactSegments } from '../lib/contact';
+
+/** Agency text with its phone numbers, email addresses and websites made into links. */
+interface Props {
+  text: string;
+}
+
+const segments = parseContactSegments(Astro.props.text);
+---
+
+{segments.map(segment => {
+  if (segment.type === 'text') return segment.value;
+  if (segment.type === 'url') {
+    return (
+      <a href={segment.href} target="_blank" rel="noopener noreferrer" class="link link-primary">
+        {segment.label}
+        <span class="sr-only"> (opens in a new tab)</span>
+      </a>
+    );
+  }
+  return (
+    <a href={segment.href} class="link link-primary">
+      {segment.label}
+    </a>
+  );
+})}

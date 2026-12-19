@@ -1,8 +1,15 @@
-import type { HazardRow, ProductIdentifier, RecallRow, RemedyOptionRow } from '../db/schema';
+import type {
+  HazardRow,
+  ProductIdentifier,
+  RecallRow,
+  RecallSource,
+  RemedyOptionRow,
+} from '../db/schema';
 import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
-import { directPhotoUrl } from './recall-images';
+import { recallImages } from './recall-images';
 import { hazardLabel, productTypeLabel, productTypes } from './recalls';
+import { safeHttpUrl } from './urls';
 
 // Kept free of the DB client so the assembly can be unit-tested and so client islands can
 // import the types without dragging libSQL into the browser bundle.
@@ -75,24 +82,30 @@ export function assembleRecallDetails(
   optionRows: RemedyOptionRow[]
 ): RecallDetail[] {
   const details = new Map<number, RecallDetail>(
-    dropDuplicateRecalls(recallRows).map(row => [
-      row.recallId,
-      {
-        ...row,
-        imageUrl: row.imageUrl && directPhotoUrl(row.imageUrl),
-        slug: recallSlug(row),
-        hazardTexts: [],
-        hazardTags: [],
-        // Derived here rather than stored at ingest: recomputed on every build, so a change
-        // to PRODUCT_TYPES reaches every recall without a migration or a wide re-ingest.
-        productTypes: productTypes({
-          title: row.title,
-          productNames: row.productIdentifiers.map(product => product.name),
-          description: row.description,
-        }).map(slug => ({ slug, label: productTypeLabel(slug) })),
-        remedyOptions: [],
-      },
-    ])
+    dropDuplicateRecalls(recallRows).map(row => {
+      // The first photo the recall page shows, so the list row's thumbnail is the same one.
+      const hero = recallImages(row)[0];
+      return [
+        row.recallId,
+        {
+          ...row,
+          url: safeHttpUrl(row.url),
+          imageUrl: hero?.url ?? null,
+          imageCaption: hero ? hero.caption : row.imageCaption,
+          slug: recallSlug(row),
+          hazardTexts: [],
+          hazardTags: [],
+          // Derived here rather than stored at ingest: recomputed on every build, so a change
+          // to PRODUCT_TYPES reaches every recall without a migration or a wide re-ingest.
+          productTypes: productTypes({
+            title: row.title,
+            productNames: row.productIdentifiers.map(product => product.name),
+            description: row.description,
+          }).map(slug => ({ slug, label: productTypeLabel(slug) })),
+          remedyOptions: [],
+        },
+      ];
+    })
   );
 
   for (const { recallId, name, tag } of hazardRows) {
@@ -171,6 +184,22 @@ export function toRecallSummary(detail: RecallDetail): RecallSummary {
     heading: productHeading(detail.productIdentifiers),
     models: summarizeModels(detail.productIdentifiers),
   };
+}
+
+/**
+ * When each agency's data was last refreshed: every ingest run stamps lastSeen on the recalls it
+ * sees, so the newest stamp is the last run that worked. Null for an agency with no recalls.
+ */
+export function lastUpdatedBySource(
+  details: Pick<RecallDetail, 'source' | 'lastSeen'>[]
+): Record<RecallSource, string | null> {
+  const latest: Record<RecallSource, string | null> = { cpsc: null, nhtsa: null };
+  for (const { source, lastSeen } of details) {
+    // ISO strings, so the string max is the latest time.
+    const newest = latest[source];
+    if (newest === null || lastSeen > newest) latest[source] = lastSeen;
+  }
+  return latest;
 }
 
 /**

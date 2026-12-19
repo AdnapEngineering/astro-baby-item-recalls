@@ -48,8 +48,14 @@ jobs:
       # and each campaign is written in one transaction, so a failure never leaves one
       # half-written. The run page still shows the failed step.
       - name: Ingest NHTSA car seat recalls into Turso
+        id: nhtsa
         continue-on-error: true
         run: npm run ingest:nhtsa
         env:
           DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           DATABASE_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+
+      # outcome is the result before continue-on-error, which turns the conclusion into a success.
+      - name: Warn that car seat recalls are stale
+        if: steps.nhtsa.outcome == 'failure'
+        run: echo "::warning title=NHTSA ingest failed::Car seat recalls were not refreshed. The site keeps the last good data and its home page shows the older date."

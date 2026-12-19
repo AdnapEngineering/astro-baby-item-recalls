@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { recalls, hazards, remedyOptions, type RecallSource } from '../src/db/schema';
 import { hazardTag, type RecallItem } from '../src/lib/recalls';
+import { safeHttpUrl } from '../src/lib/urls';
 
 // Takes the db as a parameter, rather than importing the shared client, so tests can
 // point it at a throwaway local database instead of Turso.
@@ -30,6 +31,12 @@ export async function upsertRecall(
     ...(item.Distributors ?? []),
   ].flatMap(({ Name }) => (Name?.trim() ? [Name.trim()] : []));
 
+  // A photo without a usable URL is dropped rather than failing the whole ingest over it.
+  const images = (item.Images ?? []).flatMap(image => {
+    const url = safeHttpUrl(image.URL);
+    return url ? [{ url, caption: image.Caption?.trim() || null }] : [];
+  });
+
   // Everything except the identity and firstSeen — shared between the insert and the
   // update branch so the two can't drift apart. Each of these is 1-per-recall in the
   // API, so the [0] reads drop extras rather than crash if that ever changes.
@@ -46,13 +53,10 @@ export async function upsertRecall(
       })),
     recallDate: item.RecallDate,
     lastPublishDate: item.LastPublishDate ?? null,
-    url: item.URL ?? null,
-    imageUrl: item.Images?.[0]?.URL ?? null,
-    imageCaption: item.Images?.[0]?.Caption ?? null,
-    images: (item.Images ?? []).map(image => ({
-      url: image.URL,
-      caption: image.Caption?.trim() || null,
-    })),
+    url: safeHttpUrl(item.URL),
+    imageUrl: images[0]?.url ?? null,
+    imageCaption: images[0]?.caption ?? null,
+    images,
     // One company is often both importer and distributor.
     companyNames: [...new Set(companyNames)],
     consumerContact: item.ConsumerContact ?? null,

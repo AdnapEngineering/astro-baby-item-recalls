@@ -9,6 +9,7 @@ import { createTestDb } from './test-db';
 import { upsertRecall } from './upsert-recall';
 
 const ORIGINALS = ['https://www.cpsc.gov/fixture-1.jpg', 'https://www.cpsc.gov/fixture-2.jpg'];
+const CRIB_PHOTOS = [1, 2, 3].map(n => `https://www.cpsc.gov/fixture-crib-${n}.jpg`);
 
 const { db, cleanup } = await createTestDb();
 const copiesDir = mkdtempSync(join(tmpdir(), 'photo-copies-'));
@@ -35,15 +36,15 @@ try {
       ConsumerContact: `Contact Acme at https://example.com/${'contact'.repeat(30)}`,
       Images: [
         {
-          URL: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="800" height="600"%3E%3Crect width="800" height="600" fill="gray"/%3E%3C/svg%3E',
+          URL: CRIB_PHOTOS[0],
           Caption: 'Front view of the recalled crib',
         },
         {
-          URL: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="600" height="800"%3E%3Crect width="600" height="800" fill="silver"/%3E%3C/svg%3E',
+          URL: CRIB_PHOTOS[1],
           Caption: 'Label on the crib headboard showing the model number',
         },
         {
-          URL: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="800" height="400"%3E%3Crect width="800" height="400" fill="gray"/%3E%3C/svg%3E',
+          URL: CRIB_PHOTOS[2],
         },
       ],
     },
@@ -92,19 +93,23 @@ try {
       reportReceived: '20240815',
       defect: 'The labels incorrectly state the maximum rear-facing weight.',
       consequence: 'An incorrectly installed seat increases the risk of injury in a crash.',
-      correctiveAction: 'Acme will mail owners new labels, free of charge.',
+      correctiveAction:
+        'Acme will mail owners new labels, free of charge. Owners may call Acme at 1-800-555-0142.',
     },
   ]);
-  await upsertRecall(db, carSeat!, '2026-10-02T12:00:00.000Z', 'nhtsa');
+  // Last seen two days before the CPSC recalls, as after an NHTSA outage.
+  await upsertRecall(db, carSeat!, '2026-09-30T12:00:00.000Z', 'nhtsa');
 
-  const picture = await sharp({
-    create: { width: 1800, height: 1200, channels: 3, background: 'gray' },
-  })
-    .jpeg()
-    .toBuffer();
-  await buildPhotos(ORIGINALS, {
+  // The crib's second photo is upright, so the slider is checked with mixed shapes.
+  const picture = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: 'gray' } })
+      .jpeg()
+      .toBuffer();
+  const wide = await picture(1800, 1200);
+  const tall = await picture(1200, 1600);
+  await buildPhotos([...ORIGINALS, ...CRIB_PHOTOS], {
     publicDir: copiesDir,
-    fetchFn: async () => new Response(new Uint8Array(picture)),
+    fetchFn: async url => new Response(new Uint8Array(url === CRIB_PHOTOS[1] ? tall : wide)),
   });
 
   const database = await db.run('PRAGMA database_list');

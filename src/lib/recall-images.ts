@@ -1,4 +1,5 @@
 import type { RecallImage, RecallRow } from '../db/schema';
+import { safeHttpUrl } from './urls';
 
 // Apart from recall-details.ts because scripts/build-photos.ts runs outside Astro, where nav.ts,
 // which that module imports, has no import.meta.env to read.
@@ -14,6 +15,7 @@ export function directPhotoUrl(url: string): string {
 /**
  * Every photo to show for a recall, hero first. Rows last ingested before the `images`
  * column existed have an empty list, so those fall back to the single stored hero image.
+ * Photos whose URL is not http(s) are dropped, whatever the database holds.
  */
 export function recallImages(
   recall: Pick<RecallRow, 'images' | 'imageUrl' | 'imageCaption'>
@@ -23,5 +25,8 @@ export function recallImages(
     : recall.imageUrl
       ? [{ url: recall.imageUrl, caption: recall.imageCaption }]
       : [];
-  return images.map(image => ({ ...image, url: directPhotoUrl(image.url) }));
+  return images.flatMap(image => {
+    const url = safeHttpUrl(image.url);
+    return url ? [{ ...image, url: directPhotoUrl(url) }] : [];
+  });
 }
