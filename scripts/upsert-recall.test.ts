@@ -68,6 +68,27 @@ describe('upsertRecall', () => {
     expect(await db.select().from(remedyOptions)).toEqual([{ recallId: 1, option: 'Refund' }]);
   });
 
+  it('drops URLs that are not http(s), taking the hero from the first photo left', async () => {
+    const Images = [
+      { URL: 'javascript:alert(1)', Caption: 'Bad' },
+      { URL: 'data:image/png;base64,AA' },
+      { URL: 'file:///etc/passwd' },
+      { URL: '/relative.jpg' },
+      { URL: 'http://example.com/ok.jpg', Caption: 'Good' },
+    ];
+    await upsertRecall(db, { ...item, URL: 'javascript:alert(1)', Images }, 'run-1');
+    await upsertRecall(db, { ...item, RecallID: 2, URL: 'https://www.cpsc.gov/a' }, 'run-1');
+
+    const rows = await db.select().from(recalls).orderBy(recalls.recallId);
+    expect(rows[0]).toMatchObject({
+      url: null,
+      imageUrl: 'http://example.com/ok.jpg',
+      imageCaption: 'Good',
+      images: [{ url: 'http://example.com/ok.jpg', caption: 'Good' }],
+    });
+    expect(rows[1].url).toBe('https://www.cpsc.gov/a');
+  });
+
   it('updates an existing recall, keeping firstSeen and replacing child rows', async () => {
     await upsertRecall(db, item, 'run-1');
     const changed = {

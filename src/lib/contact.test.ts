@@ -27,6 +27,20 @@ describe('parseContactSegments', () => {
     ]);
   });
 
+  it.each([
+    ['1-800-555-0142', 'tel:18005550142'],
+    ['1-888-327-4236', 'tel:18883274236'],
+    ['(800) 555-0142', 'tel:8005550142'],
+  ])('links %s in an NHTSA corrective action', (label, href) => {
+    const before = 'Acme will mail owners new labels, free of charge. Owners may call Acme at ';
+    const after = ". Acme's number for this recall is 24C-001.";
+    expect(parseContactSegments(before + label + after)).toEqual([
+      { type: 'text', value: before },
+      { type: 'phone', label, href },
+      { type: 'text', value: after },
+    ]);
+  });
+
   it('returns a single text segment when no contact links are present', () => {
     expect(parseContactSegments('Contact the retailer for a refund.')).toEqual([
       { type: 'text', value: 'Contact the retailer for a refund.' },

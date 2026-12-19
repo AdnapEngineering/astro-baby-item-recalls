@@ -158,6 +158,77 @@ test('remedy filter is shareable, combinable, and removable', async ({ page }) =
   await expect(page).not.toHaveURL(/remedy=/);
 });
 
+test('a remedy in the address matches whatever its case', async ({ page }) => {
+  await page.goto('recalls/?remedy=Refund');
+  await expect(page.getByRole('combobox', { name: 'Remedy' })).toHaveValue('Refund');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+});
+
+/** Fails the search index until the returned function is called. */
+async function blockIndex(page: Page) {
+  let blocked = true;
+  await page.route('**/search-index.*.json', route => (blocked ? route.abort() : route.continue()));
+  return () => (blocked = false);
+}
+
+test('a filtered search that cannot load says so, shows no rows, and can be retried', async ({
+  page,
+}) => {
+  const unblock = await blockIndex(page);
+  await page.goto('recalls/?q=Bobo&remedy=refund');
+  const alert = page.getByRole('alert');
+  const status = page.getByRole('status');
+  await expect(alert).toContainText('Search is unavailable');
+  await expect(status).toHaveText('Search is unavailable.');
+  await expect(alert.getByRole('link', { name: 'by product' })).toHaveAttribute(
+    'href',
+    '/astro-baby-item-recalls/products/'
+  );
+  await expect(alert.getByRole('link', { name: 'by hazard' })).toHaveAttribute(
+    'href',
+    '/astro-baby-item-recalls/hazards/'
+  );
+  await expect(page.getByRole('searchbox')).toBeDisabled();
+  for (const select of await page.getByRole('combobox').all()) await expect(select).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0);
+  await expect(page.locator('#recall-results li')).toHaveCount(0);
+  await expect(page.getByText('No stored recalls match')).toHaveCount(0);
+  expect((await scan(page)).violations).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
+  expect((await scan(page)).violations).toEqual([]);
+
+  // Failing again keeps the button and its focus.
+  const retry = alert.getByRole('button', { name: 'Try again' });
+  await retry.focus();
+  const failedAgain = page.waitForEvent('requestfailed');
+  await page.keyboard.press('Enter');
+  await failedAgain;
+  await expect(retry).toBeFocused();
+
+  unblock();
+  await page.keyboard.press('Enter');
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(status).toHaveText('0 of 4 recalls match.');
+  await page.getByRole('button', { name: 'Remove filter Remedy: Refund' }).click();
+  await expect(status).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
+});
+
+test('an unfiltered list that cannot load the rest says how much it shows', async ({ page }) => {
+  await blockIndex(page);
+  await page.goto('recalls/');
+  await expect(page.getByRole('status')).toHaveText(
+    'Showing the newest 1 of 4 recalls; search is unavailable.'
+  );
+  await expect(page.getByRole('searchbox')).toBeDisabled();
+  await expect(page.locator('#recall-results li')).toHaveCount(1);
+  await expect(page.locator('#recall-results li')).toBeVisible();
+});
+
 test('active filters show as chips that can be removed one at a time or all at once', async ({
   page,
 }) => {
@@ -389,6 +460,25 @@ test('recall pages lead with what to do and jump to the company contact', async 
   await page.getByRole('link', { name: 'Company contact details' }).click();
   await expect(page).toHaveURL(/#contact$/);
   await expect(page.locator('#contact')).toBeInViewport();
+});
+
+test('car seat recalls link the phone number in what to do', async ({ page }) => {
+  await page.goto('recalls/nhtsa-24c001000/');
+  const whatToDo = page.getByRole('region', { name: 'What to do' });
+  await expect(whatToDo.getByRole('link', { name: '1-800-555-0142' })).toHaveAttribute(
+    'href',
+    'tel:18005550142'
+  );
+  // No stray spaces around the link.
+  await expect(whatToDo.locator('p')).toHaveText(/Owners may call Acme at 1-800-555-0142\.$/);
+  expect((await scan(page)).violations).toEqual([]);
+});
+
+test('the home page dates each source when one is behind', async ({ page }) => {
+  await page.goto('');
+  await expect(
+    page.getByText('CPSC recalls updated Oct 2, 2026; NHTSA car seats updated Sep 30, 2026.')
+  ).toBeVisible();
 });
 
 test('photo slider moves between photos by button and keeps focus at the ends', async ({

@@ -7,7 +7,7 @@ import { getHazardGroups } from '../lib/hazards';
 import { withBase } from '../lib/nav';
 import { getProductTypeGroups } from '../lib/product-types';
 import { getRecallDetails } from '../lib/recall-data';
-import { toRecallSummary } from '../lib/recall-details';
+import { lastUpdatedBySource, toRecallSummary } from '../lib/recall-details';
 
 /** How many of the newest recalls the home page shows before pointing to search. */
 const LATEST_COUNT = 10;
@@ -24,12 +24,14 @@ const topHazards = (await getHazardGroups())
   .slice()
   .sort((a, b) => b.recalls.length - a.recalls.length)
   .slice(0, 3);
-// lastSeen is stamped by every ingest run that sees a recall, so the newest one is when
-// the data was last refreshed. ISO strings, so the string max is the latest time.
-const lastUpdated = details.reduce<string | null>(
-  (max, d) => (max === null || d.lastSeen > max ? d.lastSeen : max),
-  null
-);
+const updated = lastUpdatedBySource(details);
+const refreshes = [
+  { label: 'CPSC recalls', at: updated.cpsc },
+  { label: 'NHTSA car seats', at: updated.nhtsa },
+].flatMap(({ label, at }) => (at ? [{ label, at, date: formatRecallDate(at) }] : []));
+// One date while the agencies agree. The NHTSA ingest may fail without stopping the deploy, so
+// once they differ each is named, rather than the fresher date covering for the stale one.
+const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date;
 ---
 
 <Layout title="Baby Safety Site — check children's products for recalls">
@@ -90,10 +92,21 @@ const lastUpdated = details.reduce<string | null>(
         </div>
       )}
 
-      {lastUpdated && (
+      {refreshes.length > 0 && (
         <p class="text-sm text-base-content/70">
-          Recall data last updated{' '}
-          <time datetime={lastUpdated}>{formatRecallDate(lastUpdated)}</time>.{' '}
+          {inStep ? (
+            <>
+              Recall data last updated <time datetime={refreshes[0].at}>{refreshes[0].date}</time>
+            </>
+          ) : (
+            refreshes.map(({ label, at, date }, i) => (
+              <>
+                {i > 0 && '; '}
+                {label} updated <time datetime={at}>{date}</time>
+              </>
+            ))
+          )}
+          .{' '}
           <a href={feedPath()} class="link link-primary" data-astro-prefetch="false">
             Follow new recalls by RSS
           </a>

@@ -5,6 +5,7 @@ import {
   assembleRecallDetails,
   assertRecallsLoaded,
   dropDuplicateRecalls,
+  lastUpdatedBySource,
   recallSlug,
   toRecallSummary,
 } from './recall-details';
@@ -80,6 +81,61 @@ describe('assembleRecallDetails', () => {
     );
     expect(details).toHaveLength(1);
     expect(details[0].hazardTexts).toEqual([]);
+  });
+});
+
+describe('stored URLs that are not http(s)', () => {
+  const bad = ['javascript:alert(1)', 'data:image/png;base64,AA', 'file:///a.jpg', '/a.jpg'];
+
+  it.each(bad)('drops %s from the notice link and the photos', url => {
+    const row = recallRow(1, { url, imageUrl: url, images: [{ url, caption: null }] });
+    expect(recallImages(row)).toEqual([]);
+    expect(recallImages({ ...row, images: [] })).toEqual([]);
+    expect(assembleRecallDetails([row], [], [])[0]).toMatchObject({ url: null, imageUrl: null });
+  });
+
+  it.each(['http://example.com/a', 'https://example.com/a'])('keeps %s', url => {
+    const row = recallRow(1, { url, imageUrl: url });
+    expect(assembleRecallDetails([row], [], [])[0]).toMatchObject({ url, imageUrl: url });
+  });
+
+  it('uses the first usable photo, with its own caption, as the hero', () => {
+    const row = recallRow(1, {
+      imageUrl: bad[0],
+      imageCaption: 'Bad',
+      images: [
+        { url: bad[0], caption: 'Bad' },
+        { url: 'https://example.com/b.jpg', caption: 'Label' },
+      ],
+    });
+    expect(assembleRecallDetails([row], [], [])[0]).toMatchObject({
+      imageUrl: 'https://example.com/b.jpg',
+      imageCaption: 'Label',
+    });
+  });
+});
+
+describe('lastUpdatedBySource', () => {
+  const seen = (source: 'cpsc' | 'nhtsa', day: string) => ({
+    source,
+    lastSeen: `2026-10-${day}T12:00:00.000Z`,
+  });
+
+  it('takes the newest stamp of each source, whether or not they agree', () => {
+    expect(
+      lastUpdatedBySource([seen('cpsc', '01'), seen('nhtsa', '02'), seen('cpsc', '02')])
+    ).toEqual({ cpsc: '2026-10-02T12:00:00.000Z', nhtsa: '2026-10-02T12:00:00.000Z' });
+    expect(
+      lastUpdatedBySource([seen('cpsc', '05'), seen('nhtsa', '02'), seen('nhtsa', '01')])
+    ).toEqual({ cpsc: '2026-10-05T12:00:00.000Z', nhtsa: '2026-10-02T12:00:00.000Z' });
+  });
+
+  it('is null for a source with no recalls', () => {
+    expect(lastUpdatedBySource([seen('cpsc', '05')])).toEqual({
+      cpsc: '2026-10-05T12:00:00.000Z',
+      nhtsa: null,
+    });
+    expect(lastUpdatedBySource([])).toEqual({ cpsc: null, nhtsa: null });
   });
 });
 

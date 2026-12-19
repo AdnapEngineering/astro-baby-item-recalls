@@ -1,11 +1,13 @@
 ---
+import ContactText from '../../components/ContactText.astro';
 import PhotoSlider from '../../components/PhotoSlider.astro';
 import Layout from '../../layouts/Layout.astro';
-import { hasReportedInjuries, parseContactSegments } from '../../lib/contact';
+import { hasReportedInjuries } from '../../lib/contact';
 import { formatRecallDate, metaDescription } from '../../lib/format';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
 import type { RecallDetail } from '../../lib/recall-details';
+import { safeHttpUrl } from '../../lib/urls';
 
 // One static page per stored recall, so a parent can read everything the CPSC or NHTSA
 // published about it without leaving the site — and without the deployed page touching the DB.
@@ -18,7 +20,8 @@ const { recall } = Astro.props as { recall: RecallDetail };
 const isNhtsa = recall.source === 'nhtsa';
 const agency = isNhtsa ? 'NHTSA' : 'CPSC';
 const officialUrl =
-  recall.url ?? (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
+  safeHttpUrl(recall.url) ??
+  (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallPhotos(recall);
 
 // Only the facts the agency actually supplied; an empty row reads like "unknown" when it
@@ -40,8 +43,6 @@ const facts = [
     isMono: true,
   },
 ].filter(fact => fact.value);
-
-const contactSegments = recall.consumerContact ? parseContactSegments(recall.consumerContact) : [];
 ---
 
 <Layout
@@ -116,7 +117,11 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
               ))}
             </ul>
           )}
-          {recall.remedy && <p class="mb-2">{recall.remedy}</p>}
+          {recall.remedy && (
+            <p class="mb-2">
+              <ContactText text={recall.remedy} />
+            </p>
+          )}
           {recall.consumerContact && (
             <a href="#contact" class="link link-primary inline-flex min-h-6 items-center">
               Company contact details <span aria-hidden="true">↓</span>
@@ -185,7 +190,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
         </section>
       )}
 
-      {contactSegments.length > 0 && (
+      {recall.consumerContact && (
         <section
           class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4"
           id="contact"
@@ -193,27 +198,7 @@ const contactSegments = recall.consumerContact ? parseContactSegments(recall.con
         >
           <h2 class="mb-2 text-xl font-semibold">Contact the company</h2>
           <p class="whitespace-pre-line">
-            {contactSegments.map(segment => {
-              if (segment.type === 'text') return segment.value;
-              if (segment.type === 'url') {
-                return (
-                  <a
-                    href={segment.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="link link-primary"
-                  >
-                    {segment.label}
-                    <span class="sr-only"> (opens in a new tab)</span>
-                  </a>
-                );
-              }
-              return (
-                <a href={segment.href} class="link link-primary">
-                  {segment.label}
-                </a>
-              );
-            })}
+            <ContactText text={recall.consumerContact} />
           </p>
         </section>
       )}

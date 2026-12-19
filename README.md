@@ -66,6 +66,7 @@ Product types (cribs and sleep, car seats, strollers, feeding, bath, furniture, 
 | `src/lib/recalls.ts`              | CPSC API parsing, child-product matching, hazard tag and product-type tables                                                 |
 | `src/lib/recall-data.ts`          | The build-time DB load every page shares (memoised per build)                                                                |
 | `src/lib/recall-details.ts`       | Pure reshaping of DB rows into page data; also `hazard-groups.ts`, `search-index.ts`                                         |
+| `src/lib/urls.ts`                 | `safeHttpUrl`, which keeps agency URLs that are not http(s) out of links and images                                          |
 | `src/lib/search.ts`               | The keyword filter the search island runs in the browser; imports types only                                                 |
 | `src/lib/product-types.ts`        | Build-time grouping of recalls by product type, with the coverage log line                                                   |
 | `src/db/migrations/`              | Hand-written SQL migrations, applied manually to an existing database                                                        |
@@ -151,7 +152,7 @@ The site deploys to GitHub Pages at the `site`/`base` configured in [`astro.conf
 
 ### `Ingest recalls` — [`.github/workflows/ingest.yml`](.github/workflows/ingest.yml)
 
-Runs `npm run ingest`, then `npm run ingest:nhtsa`, against Turso. The NHTSA step has `continue-on-error`, so an NHTSA outage shows as a failed step but still lets the run succeed and the rebuild publish the CPSC update.
+Runs `npm run ingest`, then `npm run ingest:nhtsa`, against Turso. The NHTSA step has `continue-on-error`, so an NHTSA outage shows as a failed step and a warning on the run, but still lets the run succeed and the rebuild publish the CPSC update. The home page then dates the two sources separately.
 
 - **Daily** at 12:00 UTC (`0 12 * * *`)
 - **Manually**, via Actions → _Ingest recalls_ → _Run workflow_, or `gh workflow run "Ingest recalls" -f days=200`
@@ -176,9 +177,10 @@ Formatting, type check, unit tests, and the accessibility checks. Runs on every 
 
 The ingest and deploy workflows need these as **repository** secrets (Settings → Secrets and variables → Actions):
 
-| Secret               | Value                                    |
-| -------------------- | ---------------------------------------- |
-| `TURSO_DATABASE_URL` | The `libsql://...` URL for your database |
-| `TURSO_AUTH_TOKEN`   | A Turso auth token with write access     |
+| Secret                  | Value                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TURSO_DATABASE_URL`    | The `libsql://...` URL for your database                                                                                                                 |
+| `TURSO_AUTH_TOKEN`      | A Turso auth token with write access, used by the ingest                                                                                                 |
+| `TURSO_READ_ONLY_TOKEN` | A read-only token (`turso db tokens create <db> --read-only`) for the deploy build, which only reads. Until it is set, the build uses `TURSO_AUTH_TOKEN` |
 
 They must be repository secrets, not environment secrets. Only the `deploy` job is scoped to the `github-pages` environment; the `build` and `ingest` jobs run unscoped, so environment-scoped secrets would be invisible to exactly the two jobs that need database access.

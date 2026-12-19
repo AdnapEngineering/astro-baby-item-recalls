@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecallSummary } from '../lib/recall-details';
 import { mentionsFood } from '../lib/food';
+import { withBase } from '../lib/nav';
 import { filterRecalls, REMEDIES } from '../lib/search';
 import FoodNotice from './FoodNotice';
 import RecallListItem from './RecallListItem';
@@ -39,7 +40,8 @@ export default function RecallSearch({
   const [remedy, setRemedy] = useState('');
   const [ready, setReady] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
-  const { entries, loadFailed } = useSearchIndex(indexUrl);
+  const { entries, loadFailed, retrying, retry } = useSearchIndex(indexUrl);
+  const retried = useRef(false);
   const [visible, setVisible] = useState(pageSize);
   // The first rows rise in like the home page's; once someone searches or shows more, rows
   // just appear, so typing never replays the entrance on every keystroke.
@@ -54,6 +56,14 @@ export default function RecallSearch({
     focusRow.current = null;
   }, [visible]);
 
+  // A retry that works removes the button that was pressed; focus moves to the search box, which
+  // is enabled again, unless the visitor has moved on meanwhile.
+  useEffect(() => {
+    if (entries && retried.current && document.activeElement === document.body) {
+      searchInput.current?.focus();
+    }
+  }, [entries]);
+
   // URL parameters let a search be bookmarked or shared, and let the home page's search
   // box hand off to this page. Read after hydration rather than in useState's initializer:
   // the server render had no URL, and differing initial state would break hydration.
@@ -64,7 +74,7 @@ export default function RecallSearch({
     if (fromUrl && hazards.some(h => h.slug === fromUrl)) setHazard(fromUrl);
     const typeFromUrl = params.get('type');
     if (typeFromUrl && types.some(t => t.slug === typeFromUrl)) setType(typeFromUrl);
-    const remedyFromUrl = params.get('remedy');
+    const remedyFromUrl = params.get('remedy')?.toLowerCase();
     const matchingRemedy = REMEDIES.find(r => r.toLowerCase() === remedyFromUrl);
     if (matchingRemedy) setRemedy(matchingRemedy);
     setReady(true);
@@ -103,12 +113,13 @@ export default function RecallSearch({
   );
   const filtered = deferredQuery.trim() !== '' || hazard !== '' || type !== '' || remedy !== '';
   // Until the index arrives, an unfiltered view shows the server-rendered rows; a filtered
-  // one has nothing to show yet.
+  // one has nothing to show yet, or at all if the index failed: the newest recalls would look
+  // like matches.
   const waiting = results === null && filtered && !loadFailed;
   // True until the list reflects the address: before hydration has read it, and while the
   // deferred query catches up just after. global.css hides the newest recalls meanwhile.
   const awaitingFilter = !ready || (!settled && query !== deferredQuery);
-  const shown = results ? results.slice(0, visible) : filtered && !loadFailed ? [] : initial;
+  const shown = results ? results.slice(0, visible) : filtered ? [] : initial;
   const remaining = results ? results.length - shown.length : 0;
 
   function showMore() {
@@ -120,7 +131,13 @@ export default function RecallSearch({
   let status: string;
   if (results && filtered) status = `${results.length} of ${total} recalls match.`;
   else if (waiting) status = 'Loading recalls…';
-  else status = `${total} recalls, newest first.`;
+  else if (loadFailed && filtered) status = 'Search is unavailable.';
+  else if (loadFailed) {
+    status =
+      initial.length < total
+        ? `Showing the newest ${initial.length} of ${total} recalls; search is unavailable.`
+        : `Showing all ${total} recalls; search is unavailable.`;
+  } else status = `${total} recalls, newest first.`;
 
   // One chip per active filter, so a filter that arrived in a shared link is visible
   // and removable without hunting through the form.
@@ -174,76 +191,78 @@ export default function RecallSearch({
       <form
         role="search"
         hidden={!ready}
-        className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 space-y-3 p-4"
+        className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 p-4"
         aria-label="Filter recalls"
         aria-describedby="search-help"
         onSubmit={e => e.preventDefault()}
       >
-        <label className="block">
-          <span className="mb-1 block font-medium">Search by product, brand, or store</span>
-          <input
-            ref={searchInput}
-            type="search"
-            aria-controls="recall-results"
-            className="input w-full"
-            placeholder="e.g. crib, stroller, Walmart"
-            value={query}
-            onChange={e => update({ query: e.target.value })}
-          />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <fieldset className="min-w-0 space-y-3" disabled={loadFailed}>
           <label className="block">
-            <span className="mb-1 block font-medium">Product type</span>
-            <select
+            <span className="mb-1 block font-medium">Search by product, brand, or store</span>
+            <input
+              ref={searchInput}
+              type="search"
               aria-controls="recall-results"
-              className="select w-full"
-              value={type}
-              onChange={e => update({ type: e.target.value })}
-            >
-              <option value="">All products</option>
-              {types.map(t => (
-                <option key={t.slug} value={t.slug}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
+              className="input w-full"
+              placeholder="e.g. crib, stroller, Walmart"
+              value={query}
+              onChange={e => update({ query: e.target.value })}
+            />
           </label>
-          <label className="block">
-            <span className="mb-1 block font-medium">Hazard</span>
-            <select
-              aria-controls="recall-results"
-              className="select w-full"
-              value={hazard}
-              onChange={e => update({ hazard: e.target.value })}
-            >
-              <option value="">All hazards</option>
-              {hazards.map(h => (
-                <option key={h.slug} value={h.slug}>
-                  {h.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block font-medium">Remedy</span>
-            <select
-              aria-controls="recall-results"
-              className="select w-full"
-              value={remedy}
-              onChange={e => update({ remedy: e.target.value })}
-            >
-              <option value="">All remedies</option>
-              {REMEDIES.map(option => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="mb-1 block font-medium">Product type</span>
+              <select
+                aria-controls="recall-results"
+                className="select w-full"
+                value={type}
+                onChange={e => update({ type: e.target.value })}
+              >
+                <option value="">All products</option>
+                {types.map(t => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-medium">Hazard</span>
+              <select
+                aria-controls="recall-results"
+                className="select w-full"
+                value={hazard}
+                onChange={e => update({ hazard: e.target.value })}
+              >
+                <option value="">All hazards</option>
+                {hazards.map(h => (
+                  <option key={h.slug} value={h.slug}>
+                    {h.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-medium">Remedy</span>
+              <select
+                aria-controls="recall-results"
+                className="select w-full"
+                value={remedy}
+                onChange={e => update({ remedy: e.target.value })}
+              >
+                <option value="">All remedies</option>
+                {REMEDIES.map(option => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </fieldset>
       </form>
 
-      {ready && chips.length > 0 && (
+      {ready && !loadFailed && chips.length > 0 && (
         <div
           className="mb-3 flex flex-wrap items-center gap-2"
           aria-label="Active filters"
@@ -269,7 +288,7 @@ export default function RecallSearch({
         </div>
       )}
 
-      <p id="search-help" hidden={!ready} className="mb-3 text-sm">
+      <p id="search-help" hidden={!ready || loadFailed} className="mb-3 text-sm">
         Results update as you type or choose a filter.
       </p>
       <noscript>
@@ -284,9 +303,29 @@ export default function RecallSearch({
       {loadFailed && (
         <div className="alert alert-warning mb-4" role="alert">
           <span>
-            Search is unavailable because the recall list could not be loaded. Reload the page to
-            try again, or browse recalls by product or hazard.
+            Search is unavailable because the recall list could not be loaded. Try again, or browse
+            recalls{' '}
+            <a href={withBase('/products/')} className="link">
+              by product
+            </a>{' '}
+            or{' '}
+            <a href={withBase('/hazards/')} className="link">
+              by hazard
+            </a>
+            .
           </span>
+          {/* aria-disabled rather than disabled, which would drop keyboard focus. */}
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-disabled={retrying}
+            onClick={() => {
+              retried.current = true;
+              retry();
+            }}
+          >
+            {retrying ? 'Trying again…' : 'Try again'}
+          </button>
         </div>
       )}
 
@@ -307,7 +346,7 @@ export default function RecallSearch({
         aria-busy={query !== deferredQuery || waiting}
         data-awaiting-filter={awaitingFilter ? '' : undefined}
       >
-        {waiting ? null : shown.length === 0 ? (
+        {waiting || (loadFailed && filtered) ? null : shown.length === 0 ? (
           <div className="alert">
             <span>
               No stored recalls match. Try fewer or different words — and remember this list only
