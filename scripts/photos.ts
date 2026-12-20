@@ -26,17 +26,24 @@ async function download(
 ): Promise<Buffer> {
   let target = url;
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-    const { hostname } = new URL(target);
-    if (!PHOTO_HOSTS.has(hostname)) throw new Error(`${hostname} is not a known photo host`);
+    const address = new URL(target);
+    // Photos from before 2012 have http links, which CPSC redirects to https anyway.
+    if (address.protocol === 'http:') address.protocol = 'https:';
+    if (address.protocol !== 'https:' || address.port || !PHOTO_HOSTS.has(address.hostname)) {
+      throw new Error(`${address.origin} is not a known photo host`);
+    }
     // Redirects are followed here rather than by fetch, so each host is checked before it is asked.
-    const response = await fetchFn(target, { signal, redirect: 'manual' });
+    const response = await fetchFn(address.href, { signal, redirect: 'manual' });
     const location = response.headers.get('location');
     if (response.status >= 300 && response.status < 400 && location) {
       await response.body?.cancel();
-      target = new URL(location, target).href;
+      target = new URL(location, address).href;
       continue;
     }
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      await response.body?.cancel(); // or the connection stays open until the timeout
+      throw new Error(`HTTP ${response.status}`);
+    }
     // Counted as it arrives: Content-Length can be missing or wrong. Leaving the loop early, as the
     // throw does, also cancels the download.
     const chunks: Uint8Array[] = [];

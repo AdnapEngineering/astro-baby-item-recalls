@@ -106,6 +106,7 @@ describe('buildPhotos', () => {
       'http://169.254.169.254/latest/meta-data',
       'https://www.cpsc.gov.example.com/a.jpg',
       'https://www.cpsc.gov@example.com/a.jpg',
+      'https://www.cpsc.gov:8443/a.jpg',
     ];
     expect((await buildPhotos(urls, { publicDir, fetchFn })).failed).toBe(urls.length);
     expect(fetchFn).not.toHaveBeenCalled();
@@ -139,10 +140,53 @@ describe('buildPhotos', () => {
     );
   });
 
+  it('asks for http photos over https', async () => {
+    const body = await picture().png().toBuffer();
+    const fetchFn = vi.fn(async () => new Response(body));
+    const counts = await buildPhotos(['http://www.cpsc.gov/old.jpg'], {
+      publicDir,
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    expect(counts.created).toBe(1);
+    expect(fetchFn).toHaveBeenCalledWith('https://www.cpsc.gov/old.jpg', expect.anything());
+  });
+
+  it('follows three redirects and no more', async () => {
+    const body = await picture().png().toBuffer();
+    // /3.jpg redirects to /2.jpg and so on down to /0.jpg, the photo.
+    const fetchFn = (async (url: string) => {
+      const left = Number(/(\d+)\.jpg$/.exec(url)![1]);
+      return left
+        ? new Response(null, { status: 302, headers: { location: `/${left - 1}.jpg` } })
+        : new Response(body);
+    }) as unknown as typeof fetch;
+    const build = (url: string) => buildPhotos([url], { publicDir, fetchFn });
+
+    expect((await build('https://www.cpsc.gov/3.jpg')).created).toBe(1);
+    expect((await build('https://www.cpsc.gov/4.jpg')).failed).toBe(1);
+  });
+
+  it('closes the connection of a failed or redirected download', async () => {
+    const cancel = vi.fn();
+    const fetchFn = (async (url: string) =>
+      new Response(new ReadableStream({ cancel }), {
+        status: url.endsWith('moved.jpg') ? 302 : 404,
+        headers: { location: '/gone.jpg' },
+      })) as unknown as typeof fetch;
+
+    await buildPhotos(['https://www.cpsc.gov/moved.jpg'], { publicDir, fetchFn });
+    expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
   it('stops a download that is too big, whatever length it claims', async () => {
     const cancel = vi.fn();
+    let sent = 0;
     const endless = new ReadableStream({
-      pull: controller => controller.enqueue(new Uint8Array(1000)),
+      pull(controller) {
+        controller.enqueue(new Uint8Array(1000));
+        // Ends at some point, so that without a limit this test fails instead of running forever.
+        if (++sent === 1000) controller.close();
+      },
       cancel,
     });
     const fetchFn = (async () =>
