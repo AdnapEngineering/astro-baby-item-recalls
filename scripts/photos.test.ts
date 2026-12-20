@@ -99,6 +99,64 @@ describe('buildPhotos', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it('downloads only from known photo hosts', async () => {
+    const fetchFn = vi.fn() as unknown as typeof fetch;
+    const urls = [
+      'https://example.com/a.jpg',
+      'http://169.254.169.254/latest/meta-data',
+      'https://www.cpsc.gov.example.com/a.jpg',
+      'https://www.cpsc.gov@example.com/a.jpg',
+    ];
+    expect((await buildPhotos(urls, { publicDir, fetchFn })).failed).toBe(urls.length);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('follows a redirect to a known photo host, and no other', async () => {
+    const body = await picture().png().toBuffer();
+    const redirects: Record<string, string> = {
+      'https://cpsc.gov/good.jpg': 'https://www.cpsc.gov/good.jpg',
+      'https://www.cpsc.gov/relative.jpg': '/good.jpg',
+      'https://www.cpsc.gov/away.jpg': 'http://localhost/secret',
+      'https://www.cpsc.gov/loop.jpg': 'https://www.cpsc.gov/loop.jpg',
+    };
+    const fetchFn = vi.fn(async (url: string) =>
+      redirects[url]
+        ? new Response(null, { status: 302, headers: { location: redirects[url] } })
+        : new Response(body)
+    );
+
+    const counts = await buildPhotos(Object.keys(redirects), {
+      publicDir,
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+
+    expect(counts).toMatchObject({ created: 2, failed: 2 });
+    expect(fetchFn).not.toHaveBeenCalledWith('http://localhost/secret', expect.anything());
+    // fetch must not follow redirects by itself, or the host it lands on is never checked.
+    expect(fetchFn).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ redirect: 'manual' })
+    );
+  });
+
+  it('stops a download that is too big, whatever length it claims', async () => {
+    const cancel = vi.fn();
+    const endless = new ReadableStream({
+      pull: controller => controller.enqueue(new Uint8Array(1000)),
+      cancel,
+    });
+    const fetchFn = (async () =>
+      new Response(endless, { headers: { 'content-length': '10' } })) as unknown as typeof fetch;
+
+    const counts = await buildPhotos(['https://www.cpsc.gov/huge.jpg'], {
+      publicDir,
+      fetchFn,
+      maxBytes: 5000,
+    });
+    expect(counts.failed).toBe(1);
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('skips photos that fail to download or decode instead of throwing', async () => {
     const fetchFn = vi.fn(async (url: string) =>
       url.endsWith('404.jpg') ? new Response('', { status: 404 }) : new Response('not an image')
