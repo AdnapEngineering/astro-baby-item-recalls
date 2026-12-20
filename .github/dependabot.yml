@@ -1,0 +1,14 @@
+# The workflows pin GitHub Actions to exact commits, which never change by themselves. This opens
+# one pull request a month that moves the commits, and the versions in the comments, forward.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Skips releases from the last week, so a hijacked one has time to be noticed.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
