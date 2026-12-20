@@ -177,10 +177,10 @@ Formatting, type check, unit tests, and the accessibility checks. Runs on every 
 
 The ingest and deploy workflows need these as **repository** secrets (Settings → Secrets and variables → Actions):
 
-| Secret                  | Value                                                                                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TURSO_DATABASE_URL`    | The `libsql://...` URL for your database                                                                                                                 |
-| `TURSO_AUTH_TOKEN`      | A Turso auth token with write access, used by the ingest                                                                                                 |
-| `TURSO_READ_ONLY_TOKEN` | A read-only token (`turso db tokens create <db> --read-only`) for the deploy build, which only reads. Until it is set, the build uses `TURSO_AUTH_TOKEN` |
+| Secret                  | Value                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `TURSO_DATABASE_URL`    | The `libsql://...` URL for your database                                                             |
+| `TURSO_AUTH_TOKEN`      | A Turso auth token with write access, used by the ingest                                             |
+| `TURSO_READ_ONLY_TOKEN` | A read-only token (`turso db tokens create <db> --read-only`) for the deploy build, which only reads |
 
 They must be repository secrets, not environment secrets. Only the `deploy` job is scoped to the `github-pages` environment; the `build` and `ingest` jobs run unscoped, so environment-scoped secrets would be invisible to exactly the two jobs that need database access.

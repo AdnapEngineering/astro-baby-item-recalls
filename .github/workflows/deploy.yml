@@ -66,10 +66,10 @@ jobs:
       # its page shows the original photo instead.
       - name: Build resized photos
         run: npm run photos
-        # Deploys only read. Falls back to the ingest's token until the read-only one is added.
+        # Deploys only read, so they never get the ingest's token, which can write.
         env:
           DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-          DATABASE_AUTH_TOKEN: ${{ secrets.TURSO_READ_ONLY_TOKEN || secrets.TURSO_AUTH_TOKEN }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.TURSO_READ_ONLY_TOKEN }}
 
       # Saved here rather than at the end of the job, so a build that fails later does not throw
       # the downloads away.
@@ -87,7 +87,7 @@ jobs:
         # to a local SQLite file that does not exist on the runner and the build fails.
         env:
           DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-          DATABASE_AUTH_TOKEN: ${{ secrets.TURSO_READ_ONLY_TOKEN || secrets.TURSO_AUTH_TOKEN }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.TURSO_READ_ONLY_TOKEN }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5

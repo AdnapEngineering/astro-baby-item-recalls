@@ -10,8 +10,8 @@ const authToken = meta?.DATABASE_AUTH_TOKEN || process.env.DATABASE_AUTH_TOKEN;
 // the build connected to an empty file and failed later with a confusing "no such table".
 if (!configuredUrl && process.env.CI) {
   throw new Error(
-    'DATABASE_URL is not set. In GitHub Actions, check the TURSO_DATABASE_URL and ' +
-      'TURSO_AUTH_TOKEN repository secrets.'
+    'DATABASE_URL is not set. In GitHub Actions, check the TURSO_DATABASE_URL ' +
+      'repository secret.'
   );
 }
 
