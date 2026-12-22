@@ -54,10 +54,12 @@ for (const route of routes) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     expect((await scan(page)).violations).toEqual([]);
 
-    for (const target of await page
+    // By class, not role: links within a sentence are exempt from the target size rule.
+    const targets = page
       .locator('nav a, .btn:not([href="#main"]), a.badge, input, select')
-      .all()) {
-      if (!(await target.isVisible())) continue;
+      .filter({ visible: true });
+    await expect(targets).not.toHaveCount(0);
+    for (const target of await targets.all()) {
       const box = await target.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(24);
       expect(box?.height).toBeGreaterThanOrEqual(24);
@@ -98,6 +100,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await search.focus();
   await search.fill('no-such-product');
   await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match.');
+  await expect(page.getByText('No stored recalls match')).toBeVisible();
   await expect(search).toBeFocused();
   expect((await scan(page)).violations).toEqual([]);
   await search.fill('');
@@ -141,7 +144,7 @@ test('search shows the first page and reveals more on request, moving focus to t
   page,
 }) => {
   await page.goto('recalls/');
-  const rows = page.locator('#recall-results li');
+  const rows = page.getByRole('main').getByRole('listitem');
   await expect(rows).toHaveCount(1);
   const more = page.getByRole('button', { name: 'Show 1 more' });
   await more.click();
@@ -201,7 +204,7 @@ test('a recall links back to the search or list it was opened from', async ({ pa
   await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
 
   await page.goto('products/sleep/2/');
-  await page.getByRole('main').getByRole('listitem').getByRole('link').first().click();
+  await page.getByRole('link', { name: /^Bobo recalls/ }).click();
   await back.click();
   await expect(page).toHaveURL(/\/products\/sleep\/2\/$/);
 
@@ -279,9 +282,11 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
     '/astro-baby-item-recalls/hazards/'
   );
   await expect(page.getByRole('searchbox')).toBeDisabled();
-  for (const select of await page.getByRole('combobox').all()) await expect(select).toBeDisabled();
+  const filters = page.getByRole('combobox');
+  await expect(filters).toHaveCount(3);
+  for (const filter of await filters.all()) await expect(filter).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0);
-  await expect(page.locator('#recall-results li')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(0);
   await expect(page.getByText('No stored recalls match')).toHaveCount(0);
   expect((await scan(page)).violations).toEqual([]);
   await page.setViewportSize({ width: 320, height: 800 });
@@ -315,8 +320,8 @@ test('an unfiltered list that cannot load the rest says how much it shows', asyn
     'Showing the newest 1 of 4 recalls; search is unavailable.'
   );
   await expect(page.getByRole('searchbox')).toBeDisabled();
-  await expect(page.locator('#recall-results li')).toHaveCount(1);
-  await expect(page.locator('#recall-results li')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('main').getByRole('listitem')).toBeVisible();
 });
 
 test('active filters show as chips that can be removed one at a time or all at once', async ({
@@ -496,7 +501,7 @@ test('hovering a recall prefetches its page, on static lists and in search resul
   await page.getByRole('searchbox').fill('Bobo');
   await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
   prefetched = page.waitForRequest(request => request.url().endsWith('/recalls/2/'));
-  await page.locator('#recall-results a[href$="/recalls/2/"]').hover();
+  await page.getByRole('link', { name: /^Bobo recalls/ }).hover();
   await prefetched;
 });
 
@@ -549,7 +554,7 @@ test('recall pages lead with what to do and jump to the company contact', async 
   expect(headings.slice(0, 2)).toEqual(['What to do', 'Products and model numbers']);
   await page.getByRole('link', { name: 'Company contact details' }).click();
   await expect(page).toHaveURL(/#contact$/);
-  await expect(page.locator('#contact')).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeInViewport();
 });
 
 test('a link that cannot be copied says so on the button', async ({ page }) => {
@@ -597,7 +602,9 @@ test('car seat recalls link the phone number in what to do', async ({ page }) =>
     'tel:18005550142'
   );
   // No stray spaces around the link.
-  await expect(whatToDo.locator('p')).toHaveText(/Owners may call Acme at 1-800-555-0142\.$/);
+  await expect(whatToDo.getByRole('paragraph')).toHaveText(
+    /Owners may call Acme at 1-800-555-0142\.$/
+  );
   expect((await scan(page)).violations).toEqual([]);
 });
 
@@ -613,7 +620,7 @@ test('photo slider moves between photos by button and keeps focus at the ends', 
 }) => {
   await page.goto('recalls/1/');
   const slider = page.getByRole('region', { name: 'Product photos' });
-  const counter = slider.locator('[data-counter]');
+  const counter = slider.getByText(/^Photo \d of 3$/);
   const next = slider.getByRole('button', { name: 'Next photo' });
   const previous = slider.getByRole('button', { name: 'Previous photo' });
   await expect(counter).toHaveText('Photo 1 of 3');
@@ -648,27 +655,31 @@ test('recall pages draw the smaller copies, and full size opens the original', a
     });
   });
   await page.goto('recalls/2/');
-  const slides = page.locator('[data-slide-img]');
+  const slides = page.getByRole('region', { name: 'Product photos' }).getByRole('img');
   await expect(slides).toHaveCount(2);
   for (const slide of await slides.all()) {
     await expect(slide).toHaveAttribute('src', /^\/astro-baby-item-recalls\/photos\/\w+\.webp$/);
   }
-  for (const thumb of await page.locator('[data-thumb] img').all()) {
+  // The strip's pictures are decoration inside named buttons, so they have no role of their own.
+  const thumbs = page.getByRole('group', { name: 'Choose a photo' }).locator('img');
+  await expect(thumbs).toHaveCount(2);
+  for (const thumb of await thumbs.all()) {
     await expect(thumb).toHaveAttribute('src', /^\/astro-baby-item-recalls\/thumbs\/\w+\.webp$/);
   }
   expect(requested).toEqual([]);
 
   // The first original is slow: its copy shows meanwhile, and once the second photo has been
   // opened the first must not replace it.
-  const enlarged = page.locator('[data-lightbox-img]');
-  const close = page.getByRole('dialog').getByRole('button', { name: 'Close' }).first();
+  const dialog = page.getByRole('dialog');
+  const enlarged = dialog.getByRole('img');
+  const close = dialog.getByRole('button', { name: 'Close' }).first();
   await page.getByRole('button', { name: 'View full size' }).click();
   await expect(enlarged).toHaveAttribute('src', /\/photos\/\w+\.webp$/);
   await close.click();
   // The viewer has a Next button of its own, there until it has finished closing.
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Next photo' }).click();
-  await expect(page.locator('[data-counter]')).toHaveText('Photo 2 of 2');
+  await expect(page.getByText('Photo 2 of 2')).toBeVisible();
   await page.getByRole('button', { name: 'View full size' }).click();
   await expect(enlarged).toHaveAttribute('src', ORIGINAL(2));
   const firstLoaded = page.waitForResponse(ORIGINAL(1));
@@ -816,7 +827,10 @@ test('full size keeps the copy when the original cannot be loaded', async ({ pag
   const failed = page.waitForEvent('requestfailed');
   await page.getByRole('button', { name: 'View full size' }).click();
   await failed;
-  await expect(page.locator('[data-lightbox-img]')).toHaveAttribute('src', /\/photos\/\w+\.webp$/);
+  await expect(page.getByRole('dialog').getByRole('img')).toHaveAttribute(
+    'src',
+    /\/photos\/\w+\.webp$/
+  );
 });
 
 test('without JavaScript every photo is still in the page and no dead buttons appear', async ({
@@ -850,11 +864,18 @@ test('without JavaScript the newest recalls remain readable and no nonfunctional
   try {
     await page.goto('http://127.0.0.1:4322/astro-baby-item-recalls/recalls/');
     await expect(page.getByRole('searchbox')).toBeHidden();
-    await expect(page.locator('.search-skeleton')).toBeHidden();
-    await expect(page.locator('noscript p')).toBeVisible();
-    await expect(page.locator('noscript p')).toContainText('Filtering requires JavaScript.');
+    // Hidden from assistive technology, so it has no role; counted because "hidden" is also true
+    // of something that is not there.
+    const skeleton = page.locator('.search-skeleton');
+    await expect(skeleton).toHaveCount(1);
+    await expect(skeleton).toBeHidden();
+    // By role, as getByText does not look inside <noscript>.
+    const notice = page
+      .getByRole('paragraph')
+      .filter({ hasText: 'Filtering requires JavaScript.' });
+    await expect(notice).toBeVisible();
     // The fixture build pages at one recall, so only the newest is in the page.
-    await expect(page.locator('noscript p')).toContainText('The newest 1 of 4 recalls');
+    await expect(notice).toContainText('The newest 1 of 4 recalls');
     await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(1);
   } finally {
     await context.close();
