@@ -76,6 +76,20 @@ describe('assembleRecallDetails', () => {
     expect(detail.remedyOptions).toEqual(['Refund', 'Replace']);
   });
 
+  it("puts right a title CPSC's API garbles, going by the recall number", () => {
+    const garbled = 'F&F Fine Wines Recalls Kirkland Signature Valdobbiadene Prosecco Entrapment';
+    const [fixed, other] = assembleRecallDetails(
+      [
+        recallRow(2, { recallNumber: '26069', title: garbled }),
+        recallRow(1, { recallNumber: '26070', title: garbled }),
+      ],
+      [],
+      []
+    );
+    expect(fixed.title).toMatch(/^Criblike Mattresses Recalled .* by Mengna$/);
+    expect(other.title).toBe(garbled);
+  });
+
   it('ignores child rows whose recall is missing', () => {
     const details = assembleRecallDetails(
       [recallRow(1)],

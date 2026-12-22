@@ -82,3 +82,14 @@ export const RECALL_DECISIONS: Record<string, { forChildren: boolean; why: strin
   '26453': { forChildren: false, why: 'Adult electric scooter' },
   '26485': { forChildren: false, why: 'Patio swings' },
 };
+
+/**
+ * Titles CPSC's API garbles, by recall number, as CPSC's own page for the recall words them. Used
+ * on every build, so a line here needs no re-ingest.
+ */
+export const TITLE_FIXES: Record<string, string> = {
+  // The API runs a wine recall's title into this one.
+  '26069':
+    'Criblike Mattresses Recalled Due to Risk of Serious Injury or Death from Entrapment or ' +
+    'Suffocation; Violates Mandatory Standards for Mattresses; Sold on Amazon by Mengna',
+};
