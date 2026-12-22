@@ -4,7 +4,11 @@ import ProductTiles from '../../components/ProductTiles.astro';
 import Layout from '../../layouts/Layout.astro';
 import { feedPath } from '../../lib/feed';
 import { withBase } from '../../lib/nav';
-import { getProductFamilies, type ProductFamilyGroup } from '../../lib/product-types';
+import {
+  getProductFamilies,
+  getTilePhotos,
+  type ProductFamilyGroup,
+} from '../../lib/product-types';
 
 // Only the families split into narrower types: /products/toys/ leads to /products/magnetic-toys/
 // and the rest. A family of one type has its list at this address ([type]/[...page].astro).
@@ -17,6 +21,7 @@ export const getStaticPaths = (async () =>
     }))) satisfies GetStaticPaths;
 
 const { family } = Astro.props as { family: ProductFamilyGroup };
+const photos = await getTilePhotos(family);
 ---
 
 <Layout
@@ -48,7 +53,12 @@ const { family } = Astro.props as { family: ProductFamilyGroup };
       .
     </p>
     <ProductTiles
-      tiles={family.types.map(({ slug, name, recalls }) => ({ slug, name, count: recalls.length }))}
+      tiles={family.types.map(({ slug, name, recalls }) => ({
+        slug,
+        name,
+        count: recalls.length,
+        photos: photos.get(slug),
+      }))}
     />
   </main>
 </Layout>

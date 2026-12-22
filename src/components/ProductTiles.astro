@@ -4,38 +4,62 @@ import CategoryIcon from './CategoryIcon.astro';
 
 interface Props {
   /** Product groups or the narrower types inside one, each linking to its /products/<slug>/ page. */
-  tiles: { slug: string; name: string; count: number }[];
+  tiles: {
+    slug: string;
+    name: string;
+    count: number;
+    /** Products it covers, for the types inside a group. The groups themselves have icons. */
+    photos?: string[];
+  }[];
 }
 
 const { tiles } = Astro.props;
 ---
 
 <ul class="stagger grid gap-3 sm:grid-cols-2">
-  {tiles.map(({ slug, name, count }) => (
+  {tiles.map(({ slug, name, count, photos }) => (
     <li>
       <a
         href={withBase(`/products/${slug}/`)}
-        class="tile card card-border border-base-300 bg-base-100 shadow-xs flex-row items-center justify-between gap-3 p-4"
+        class="tile card card-border border-base-300 bg-base-100 shadow-xs h-full justify-between gap-3 p-4"
       >
-        <span class="flex min-w-0 items-center gap-3">
-          <CategoryIcon slug={slug} />
-          <span class="font-semibold">{name}</span>
-        </span>
-        <span class="flex shrink-0 items-center gap-2">
-          <span class="tile-count badge badge-neutral">{count}</span>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            class="tile-chevron h-4 w-4"
-            aria-hidden="true"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06L8.26 14.8a.75.75 0 0 1-1.06 0Z"
-              clip-rule="evenodd"
-            ></path>
-          </svg>
+        {photos && photos.length > 0 && (
+          // The name says what they are, so they are left out of what a screen reader reads.
+          <span class="grid grid-cols-3 gap-2">
+            {photos.map(src => (
+              <img
+                src={src}
+                alt=""
+                width="160"
+                height="160"
+                loading="lazy"
+                decoding="async"
+                class="tile-photo aspect-square w-full rounded-md border border-base-300 bg-white object-contain"
+              />
+            ))}
+          </span>
+        )}
+        <span class="flex items-center justify-between gap-3">
+          <span class="flex min-w-0 items-center gap-3">
+            {!photos && <CategoryIcon slug={slug} />}
+            <span class="font-semibold">{name}</span>
+          </span>
+          <span class="flex shrink-0 items-center gap-2">
+            <span class="tile-count badge badge-neutral">{count}</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              class="tile-chevron h-4 w-4"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M7.2 14.8a.75.75 0 0 1 0-1.06L10.94 10 7.2 6.26a.75.75 0 1 1 1.06-1.06l4.27 4.27a.75.75 0 0 1 0 1.06L8.26 14.8a.75.75 0 0 1-1.06 0Z"
+                clip-rule="evenodd"
+              ></path>
+            </svg>
+          </span>
         </span>
       </a>
     </li>

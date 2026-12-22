@@ -1247,6 +1247,23 @@ test('the Feeding page says food and formula recalls are elsewhere, and other ty
   await expect(notice).toHaveCount(0);
 });
 
+test('a type of a split family shows its products, and is named by its text alone', async ({
+  page,
+}) => {
+  await page.goto('products/sleep/');
+  const tile = page.getByRole('link', { name: /^Cribs, bassinets & play yards \d+$/ });
+  // The fixture's recalls share one picture, so it is shown once rather than repeated.
+  const photo = tile.getByRole('presentation');
+  await expect(photo).toHaveCount(1);
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(160);
+  // The page of families keeps its icons.
+  await page.goto('products/');
+  await expect(page.getByRole('main').getByRole('listitem').getByRole('presentation')).toHaveCount(
+    0
+  );
+});
+
 test('a split product family leads to its types and back', async ({ page, request }) => {
   await page.goto('products/');
   await page.getByRole('main').getByRole('link', { name: 'Cribs & sleep' }).click();

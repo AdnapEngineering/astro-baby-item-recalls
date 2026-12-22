@@ -1,7 +1,10 @@
 import { groupByTag, LONG_GROUP, longGroups, type TagGroup } from './hazard-groups';
+import { join } from 'node:path';
+import { photoCopyPath, PUBLIC_DIR } from './photos';
 import { getRecallDetails } from './recall-data';
 import { toRecallSummary, type RecallSummary } from './recall-details';
 import { PRODUCT_GROUPS, PRODUCT_TYPES, productTypeLabel } from './recalls';
+import { photoLook, pickVaried, type Pictured } from './varied-photos';
 
 export type ProductTypeRecallGroup = TagGroup<RecallSummary>;
 
@@ -28,6 +31,40 @@ export async function getProductFamilies(): Promise<ProductFamilyGroup[]> {
       types: found,
     };
   }).filter(family => family.count > 0);
+}
+
+/** How many photos a type's tile shows. */
+const TILE_PHOTOS = 3;
+
+/**
+ * Photos for the tiles of a family's types, by type: recent recalls whose products look different,
+ * from each other and from those on the page's other tiles. A type has none when the build has no
+ * smaller copies to compare (npm run photos), as on a local build, and then its tile is only text.
+ */
+export async function getTilePhotos({ types }: ProductFamilyGroup): Promise<Map<string, string[]>> {
+  const details = new Map((await getRecallDetails()).map(detail => [detail.recallId, detail]));
+  const shown: Pictured[] = [];
+  const photos = new Map<string, string[]>();
+  for (const { slug, recalls } of types) {
+    // A recall of several types may be pictured by the one that is not this.
+    const only = recalls.filter(recall => recall.productTypes.length === 1);
+    const candidates = await Promise.all(
+      (only.length < TILE_PHOTOS ? recalls : only).flatMap(({ recallId, title, heading }) => {
+        const { imageUrl = null, thumbnailUrl } = details.get(recallId) ?? {};
+        const file = photoCopyPath('thumbs', imageUrl);
+        if (!file || !thumbnailUrl) return [];
+        const name = heading.text || title;
+        return photoLook(join(PUBLIC_DIR, file)).then(look => ({ url: thumbnailUrl, name, look }));
+      })
+    );
+    const picks = pickVaried(candidates, TILE_PHOTOS, shown);
+    shown.push(...picks);
+    photos.set(
+      slug,
+      picks.map(({ url }) => url)
+    );
+  }
+  return photos;
 }
 
 let cached: Promise<ProductTypeRecallGroup[]> | undefined;
