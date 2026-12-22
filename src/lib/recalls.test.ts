@@ -311,6 +311,11 @@ describe('isChildProduct', () => {
     // Passing mentions in the description.
     ['L.L. Bean Recalls Snowshoes Due to Fall Hazard', 'The bindings fit over winter boots.'],
     ["Bar Chairs Sold at Lowe's Stores Recalled", 'The chairs have a sling seat.'],
+    // "Crib" inside "inscribed" and "described".
+    ['1st Stage Scuba Regulators Recalled', 'The model number is inscribed on one side.'],
+    ['Bose Recalls Bass Modules', 'The serial number is described on the label.'],
+    ['Rust-Oleum Recalls Fluorescent Pink Spray Paint', 'A new formula, in 11 oz. cans.'],
+    ["H&M Recalls Men's Clasp Beaded Bracelets", null],
     // "Boy" in a name.
     ['La-Z-Boy Recalls Power Supplies Sold With Lift Chairs', null],
   ])('rejects %j, an adult product', (title, description) => {
@@ -324,7 +329,12 @@ describe('isChildProduct', () => {
     ['Polaris Recalls Youth All-Terrain Vehicles', null],
     ['Target Recalls Toddler Boots Due to Choking Hazard', null],
     ['Spirit Halloween Recalls Nickelodeon PAW PATROL Marshall Hat with Flashlight', null],
+    ['Baby Brezza Recalls Formula Makers', null],
+    ['Acme Recalls Crib', null],
     // No word for whom, but products parents need to know about.
+    ['Little Passports Recalls Science Kits Due to Burn Hazard', null],
+    ['BCI Burke Recalls Playground Merry-Go-Rounds Due to Crush Hazard', null],
+    ['Playworld Systems Recalls Unity Teeter Tunnels', 'Installed on playgrounds since 2016.'],
     ['Super Jumper Recalls Trampolines Due to Fall Hazard', null],
     ['Shimano Recalls Bicycle Helmets Due to Risk of Head Injury', null],
     ['FUNTOK Ride-On Trucks Recalled Due to Fire Hazard', null],

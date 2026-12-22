@@ -194,10 +194,11 @@ export function buildApiUrl({ start, end }: RecallWindow) {
 // the dressers and pillows now come in through their product types. Only citations of
 // child-only rules (CHILD_REGULATIONS below) are read from the hazard text.
 // The product-type terms (toy, doll, plush…) carry word boundaries: unbounded, "doll" would
-// match "Dollar Tree" and "toy" would match "Toyota". A bare "booster" is a hair dryer as
-// often as a seat.
+// match "Dollar Tree" and "toy" would match "Toyota". So does "crib", which is in "described" and
+// "inscribed": it let in speakers and scuba regulators. A bare "booster" is a hair dryer as often
+// as a seat.
 const CHILD_KEYWORDS =
-  /baby|infant|toddler|child|crib|stroller|teether|teething|nursery|bassinet|playpen|play yard|high ?chair|booster (?:seats?|cushions?)|car seat|pacifier|diaper|swaddle|bouncer|youth|sippy|bunk beds?\b|\bplush|\bdolls?\b|\btoys?\b|kids?\b|\bgirls\b|\bboys['’]|\b(?:boy|girl)['’]s\b/i;
+  /baby|infant|toddler|child|\bcribs?\b|stroller|teether|teething|nursery|bassinet|playpen|play yard|high ?chair|booster (?:seats?|cushions?)|car seat|pacifier|diaper|swaddle|bouncer|youth|sippy|bunk beds?\b|\bplush|\bdolls?\b|\btoys?\b|kids?\b|\bplaygrounds?\b|\bgirls\b|\bboys['’]|\b(?:boy|girl)['’]s\b/i;
 
 // Phrases that mention children without saying who the product is for: packaging and
 // warnings ("child-resistant", "keep children away") and harm ("child poisoning", "to young
@@ -243,8 +244,8 @@ const ADULTS_TOO =
 // A type found only in the description is often a passing mention ("fits over ski boots", "a
 // bath", "sling seat"), so for these types it is not enough.
 const NOT_FROM_DESCRIPTION = new Set(['clothing', 'outdoor', 'bath', 'stroller']);
-// Adult tricycles, kick scooters and bicycle helmets, and ride-on mowers.
-const ADULT_PRODUCT = /\badults?\b|\bmowers?\b|\btractors?\b/i;
+// Adult tricycles, kick scooters and bicycle helmets, men's bracelets, and ride-on mowers.
+const ADULT_PRODUCT = /\badults?\b|\b(?:wo)?men['’]s\b|\bmowers?\b|\btractors?\b/i;
 
 // CPSC's own Hazards[].HazardType and .HazardTypeID come back empty on every record — same
 // as Products[].CategoryID above — so the category has to be derived from the hazard prose.
@@ -346,7 +347,7 @@ export const PRODUCT_TYPES = [
     tag: 'feeding',
     label: 'Feeding',
     pattern:
-      /\bhigh ?chairs?\b|\bhook-on (?:high )?chairs?\b|\bdining boosters?\b|\b(?:baby|infant|feeding|nursing) bottles?\b|\bsippy\b|\bpacifiers?\b|\bteethers?\b|\bteething\b|\bbibs?\b|\bbreast ?pumps?\b|\bformula\b|\bspoons?\b|\bstraw cups?\b|\bsnack (?:cups?|catchers?)\b|\bfeeding\b|\bnursing pillows?\b/i,
+      /\bhigh ?chairs?\b|\bhook-on (?:high )?chairs?\b|\bdining boosters?\b|\b(?:baby|infant|feeding|nursing) bottles?\b|\bsippy\b|\bpacifiers?\b|\bteethers?\b|\bteething\b|\bbibs?\b|\bbreast ?pumps?\b|\b(?:baby|infant) formula\b|\bformula (?:makers?|mixers?|pitchers?|dispensers?|prep)\b|\bspoons?\b|\bstraw cups?\b|\bsnack (?:cups?|catchers?)\b|\bfeeding\b|\bnursing pillows?\b/i,
   },
   {
     tag: 'bath',
@@ -376,13 +377,13 @@ export const PRODUCT_TYPES = [
     tag: 'toys',
     label: 'Toys',
     pattern:
-      /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|handwriting practice) kits?\b|\bwater balloons?\b|\bxylophones?\b|\bpounding (?:benches?|games?|toys?)\b/i,
+      /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|science|handwriting practice) kits?\b|\bwater balloons?\b|\bxylophones?\b|\bpounding (?:benches?|games?|toys?)\b/i,
   },
   {
     tag: 'outdoor',
     label: 'Bikes, helmets & outdoor play',
     pattern:
-      /\b(?:bicycle|bike|youth|multi-purpose|children'?s|kids'?|toddler|ski|skate(?:board)?) helmets?\b|\btricycles?\b|\bscooters?\b|\b(?:balance|kids'?|children'?s|youth) bikes?\b|\bcargo (?:e-?)?bikes?\b|\bbicycle child (?:seats?|carriers?)\b|\bbike (?:seats?|trailers?)\b|\b(?:bike|bicycle|handlebar|lighted) (?:tassels?|streamers?)\b|\bride-?ons?\b|\ball-terrain vehicles?\b|\bATVs?\b|\btrampolines?\b|\bswing sets?\b|\bziplines?\b|\b(?:above-ground|kiddie|inflatable) pools?\b/i,
+      /\b(?:bicycle|bike|youth|multi-purpose|children'?s|kids'?|toddler|ski|skate(?:board)?) helmets?\b|\btricycles?\b|\bscooters?\b|\b(?:balance|kids'?|children'?s|youth) bikes?\b|\bcargo (?:e-?)?bikes?\b|\bbicycle child (?:seats?|carriers?)\b|\bbike (?:seats?|trailers?)\b|\b(?:bike|bicycle|handlebar|lighted) (?:tassels?|streamers?)\b|\bride-?ons?\b|\ball-terrain vehicles?\b|\bATVs?\b|\btrampolines?\b|\bswing sets?\b|\bplaygrounds?\b|\bziplines?\b|\b(?:above-ground|kiddie|inflatable) pools?\b/i,
   },
   {
     tag: 'clothing',
