@@ -2,7 +2,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { recalls, hazards, remedyOptions, type RecallSource } from '../src/db/schema';
-import { hazardTag, type RecallItem } from '../src/lib/recalls';
+import { type RecallItem } from '../src/lib/recalls';
 import { safeHttpUrl } from '../src/lib/urls';
 
 // Takes the db as a parameter, rather than importing the shared client, so tests can
@@ -82,7 +82,7 @@ export async function upsertRecall(
     db.delete(remedyOptions).where(eq(remedyOptions.recallId, item.RecallID)),
   ];
   const hazardRows = (item.Hazards ?? []).flatMap(({ Name }) =>
-    Name ? [{ recallId: item.RecallID, name: Name, tag: hazardTag(Name) }] : []
+    Name ? [{ recallId: item.RecallID, name: Name }] : []
   );
   if (hazardRows.length) childWrites.push(db.insert(hazards).values(hazardRows));
   const optionRows = (item.RemedyOptions ?? []).map(o => ({

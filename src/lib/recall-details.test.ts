@@ -54,13 +54,13 @@ describe('assembleRecallDetails', () => {
     expect(details.map(d => d.recallId)).toEqual([2, 3, 1]);
   });
 
-  it('attaches hazards and remedy options, deduplicating tags and options', () => {
+  it('attaches hazards and remedy options, listing each category and option once', () => {
     const [detail] = assembleRecallDetails(
       [recallRow(1)],
       [
-        { recallId: 1, name: 'Can overheat', tag: 'fire' },
-        { recallId: 1, name: 'Can burn', tag: 'fire' },
-        { recallId: 1, name: 'Contains lead', tag: null },
+        { recallId: 1, name: 'Can overheat' },
+        { recallId: 1, name: 'Can burn' },
+        { recallId: 1, name: 'Contains lead' },
       ],
       [
         { recallId: 1, option: 'Refund' },
@@ -69,14 +69,17 @@ describe('assembleRecallDetails', () => {
       ]
     );
     expect(detail.hazardTexts).toEqual(['Can overheat', 'Can burn', 'Contains lead']);
-    expect(detail.hazardTags).toEqual([{ slug: 'fire', label: 'Fire, burn, or shock' }]);
+    expect(detail.hazardTags).toEqual([
+      { slug: 'fire', label: 'Fire, burn, or shock' },
+      { slug: 'chemical', label: 'Lead or chemical exposure' },
+    ]);
     expect(detail.remedyOptions).toEqual(['Refund', 'Replace']);
   });
 
   it('ignores child rows whose recall is missing', () => {
     const details = assembleRecallDetails(
       [recallRow(1)],
-      [{ recallId: 99, name: 'Orphan', tag: 'fire' }],
+      [{ recallId: 99, name: 'Orphan' }],
       [{ recallId: 99, option: 'Refund' }]
     );
     expect(details).toHaveLength(1);
@@ -212,7 +215,7 @@ describe('filterRecalls', () => {
       recallRow(1, { title: 'Acme Recalls Cribs', soldAt: 'Sold at Target' }),
       recallRow(2, { title: 'Bobo Recalls Strollers', description: 'Folding stroller' }),
     ],
-    [{ recallId: 2, name: 'The frame can collapse', tag: 'fall' }],
+    [{ recallId: 2, name: 'The frame can collapse' }],
     [
       { recallId: 1, option: 'Refund' },
       { recallId: 1, option: 'Replace' },
@@ -473,7 +476,7 @@ describe('assembleRecallDetails with duplicates', () => {
         recallRow(10, { recallNumber: '26764', lastSeen: '2026-10-02T00:00:00.000Z' }),
         recallRow(11, { recallNumber: '26764', lastSeen: '2026-09-11T00:00:00.000Z' }),
       ],
-      [{ recallId: 11, name: 'Tip-over hazard', tag: 'tip-over' }],
+      [{ recallId: 11, name: 'Tip-over hazard' }],
       [{ recallId: 11, option: 'Refund' }]
     );
     expect(details).toHaveLength(1);

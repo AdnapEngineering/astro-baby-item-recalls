@@ -12,7 +12,7 @@ let cached: Promise<HazardRecallGroup[]> | undefined;
  * Runs at build time only: `getStaticPaths` turns each group into a static route, so the
  * deployed site never touches the database. Built on the same memoised load as the recall
  * pages, so it costs no extra queries — and hazards whose recall row is missing, or whose
- * paragraph matched no tag, are already absent from it. Memoised per build like
+ * paragraphs and title matched no tag, are already absent from it. Memoised per build like
  * getRecallDetails, since the home page and both hazard routes ask.
  */
 export function getHazardGroups(): Promise<HazardRecallGroup[]> {

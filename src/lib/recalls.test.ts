@@ -8,6 +8,7 @@ import {
   hazardLabel,
   hazardMentionsChildren,
   hazardTag,
+  hazardTags,
   isChildProduct,
   parseRecallResponse,
   PRODUCT_GROUPS,
@@ -42,6 +43,19 @@ describe('hazardTag', () => {
     ['The helmets can fail to protect the user in the event of a crash', 'crash'],
     ['The dive sticks exceed the compress limit, posing an impalement hazard', 'laceration'],
     ['The containers lack flame mitigation devices', 'fire'],
+    ['The front wheel can detach, posing fall and injury hazards to children', 'fall'],
+    ['The window can open, posing fall and serious injury hazards', 'fall'],
+    ['The frame can crack, posing a fall risk to children in the stroller', 'fall'],
+    ["A child's head can become entrapped at the neck", 'entrapment'],
+    [
+      'A child can unzip and enter the blanket, posing a risk of death by asphyxiation',
+      'suffocation',
+    ],
+    [
+      'Infant fatalities have occurred in the sleepers, after the infants rolled from their back to their stomach',
+      'suffocation',
+    ],
+    ['The necklaces have high levels of cadmium', 'chemical'],
   ])('tags %j as %s', (text, tag) => {
     expect(hazardTag(text)).toBe(tag);
   });
@@ -82,6 +96,44 @@ describe('hazardTag', () => {
 
   it('returns null when no pattern matches', () => {
     expect(hazardTag('The poles can shed fibers, posing a risk of skin irritation')).toBeNull();
+  });
+});
+
+describe('hazardTags', () => {
+  it.each([
+    [
+      'Baby Loungers Recalled Due to Risk of Serious Injury or Death from Suffocation, Entrapment and Fall Hazards',
+      ['The opening can entrap a child: entrapment hazard'],
+      ['entrapment', 'suffocation', 'fall'],
+    ],
+    // CPSC's paragraph on bath seats says they are unstable; the danger is in the title.
+    [
+      'Acme Recalls Infant Bath Seats Due to Drowning Hazard',
+      ['The bath seats are unstable and can tip over while in use'],
+      ['tip-over', 'drowning'],
+    ],
+    ['Acme Recalls Inclined Sleepers to Prevent Risk of Suffocation', [], ['suffocation']],
+    [
+      'Acme Recalls Youth ATVs Due to Laceration and Collision Hazards',
+      [],
+      ['laceration', 'crash'],
+    ],
+    // One category from two paragraphs and the title is listed once.
+    ['Acme Recalls Heaters Due to Fire Hazard', ['Can overheat', 'Can burn'], ['fire']],
+  ])('finds every hazard named in %j', (title, paragraphs, tags) => {
+    expect(hazardTags(title, paragraphs).toSorted()).toEqual(tags.toSorted());
+  });
+
+  it('puts the main hazard of the paragraph first', () => {
+    expect(
+      hazardTags('Dressers Recalled Due to Entrapment and Tip-Over Hazards', ['Can tip over'])[0]
+    ).toBe('tip-over');
+  });
+
+  it('does not take the product, before "Due to", for a hazard', () => {
+    expect(
+      hazardTags('Acme Recalls Toy Fire Trucks and Fall Wreaths Due to Injury Hazard', [])
+    ).toEqual([]);
   });
 });
 

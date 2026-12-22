@@ -62,9 +62,7 @@ describe('upsertRecall', () => {
         { name: 'Acme Crib Mattress', model: null },
       ],
     });
-    expect(await db.select().from(hazards)).toEqual([
-      { recallId: 1, name: 'Entrapment hazard', tag: 'entrapment' },
-    ]);
+    expect(await db.select().from(hazards)).toEqual([{ recallId: 1, name: 'Entrapment hazard' }]);
     expect(await db.select().from(remedyOptions)).toEqual([{ recallId: 1, option: 'Refund' }]);
   });
 
@@ -105,9 +103,7 @@ describe('upsertRecall', () => {
       lastSeen: 'run-2',
       productIdentifiers: [{ name: 'Updated Crib', model: 'AC-456' }],
     });
-    expect(await db.select().from(hazards)).toEqual([
-      { recallId: 1, name: 'Fall hazard', tag: 'fall' },
-    ]);
+    expect(await db.select().from(hazards)).toEqual([{ recallId: 1, name: 'Fall hazard' }]);
     expect(await db.select().from(remedyOptions)).toEqual([]);
   });
 
@@ -121,8 +117,6 @@ describe('upsertRecall', () => {
 
     const [row] = await db.select().from(recalls).where(eq(recalls.recallId, 1));
     expect(row).toMatchObject({ title: 'Acme Recalls Cribs', lastSeen: 'run-1' });
-    expect(await db.select().from(hazards)).toEqual([
-      { recallId: 1, name: 'Entrapment hazard', tag: 'entrapment' },
-    ]);
+    expect(await db.select().from(hazards)).toEqual([{ recallId: 1, name: 'Entrapment hazard' }]);
   });
 });
