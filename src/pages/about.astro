@@ -1,7 +1,7 @@
 ---
 import CategoryIcon from '../components/CategoryIcon.astro';
 import Layout from '../layouts/Layout.astro';
-import { coverageText } from '../lib/coverage';
+import { CAR_SEATS_SINCE, coverageText, cpscSince } from '../lib/coverage';
 import { getRecallDetails } from '../lib/recall-data';
 
 // Line-art icons (24x24, stroked) for the section headings, drawn like CategoryIcon's.
@@ -21,7 +21,9 @@ const UPDATE_STEPS = [
   'Here by tomorrow',
 ];
 
-const coverage = coverageText(await getRecallDetails());
+const details = await getRecallDetails();
+const coverage = coverageText(details);
+const since = cpscSince(details);
 
 const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
 ---
@@ -142,6 +144,7 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
                 <span class="sr-only">(opens in a new tab)</span>
               </a>{' '}
               public recalls API, filtered to children's products by keyword.
+              {since && ` It covers recalls since ${since}.`}
             </p>
           </li>
           <li class="flex gap-3 rounded-box bg-base-200 p-4">
@@ -157,9 +160,9 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
                 National Highway Traffic Safety Administration
                 <span class="sr-only">(opens in a new tab)</span>
               </a>{' '}
-              recall data, which covers child restraint recalls since 2021. Seats expire 6 to 10
-              years after they are made, so older recalls rarely cover a seat still in use. NHTSA
-              does not publish photos, so car seat recalls have none here.
+              recall data, which covers child restraint recalls since {CAR_SEATS_SINCE}. Seats
+              expire 6 to 10 years after they are made, so older recalls rarely cover a seat still
+              in use. NHTSA does not publish photos, so car seat recalls have none here.
             </p>
           </li>
         </ul>
@@ -202,8 +205,10 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
         </ol>
         <p>
           New recalls are collected from both agencies once a day and the site is republished
-          straight after, so a recall announced today should appear here by tomorrow. The home page
-          shows when the data was last updated. For the very latest announcements, check{' '}
+          straight after, so a recall announced today should appear here by tomorrow. Older CPSC
+          recalls are checked again about every five weeks, so a later change to one can take that
+          long to show. The home page shows when the data was last updated. For the very latest
+          announcements, check{' '}
           <a
             href="https://www.cpsc.gov/Recalls"
             target="_blank"
@@ -247,8 +252,8 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
           What it does not cover
         </h2>
         <p class="mb-3">
-          Older recalls. This site covers {coverage}. If something you own is older, or second-hand,
-          also search{' '}
+          This site covers {coverage}. Earlier recalls are not here, so if something you own is
+          older or second-hand, also search{' '}
           <a
             href="https://www.cpsc.gov/Recalls"
             target="_blank"
@@ -257,7 +262,16 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
           >
             cpsc.gov<span class="sr-only"> (opens in a new tab)</span>
           </a>
-          .
+          , or{' '}
+          <a
+            href="https://www.nhtsa.gov/recalls"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link link-primary"
+          >
+            nhtsa.gov<span class="sr-only"> (opens in a new tab)</span>
+          </a>{' '}
+          for car seats.
         </p>
         <p>
           Baby food and infant formula recalls are announced by the{' '}

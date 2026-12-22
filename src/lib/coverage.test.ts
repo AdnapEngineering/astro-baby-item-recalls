@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageText } from './coverage';
+import { coverageText, cpscSince } from './coverage';
 
 const cpsc = (recallDate: string) => ({ source: 'cpsc' as const, recallDate });
 const nhtsa = (recallDate: string) => ({ source: 'nhtsa' as const, recallDate });
@@ -30,5 +30,6 @@ describe('coverageText', () => {
 
   it('claims no CPSC recalls when there are none', () => {
     expect(coverageText([])).toBe('car seat recalls since 2021');
+    expect(cpscSince([nhtsa('2021-03-08T00:00:00')])).toBeNull();
   });
 });
