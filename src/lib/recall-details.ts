@@ -7,8 +7,8 @@ import type {
 } from '../db/schema';
 import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
-import { TITLE_FIXES } from './recall-decisions';
 import { recallImages } from './recall-images';
+import { recallTitle } from './recall-title';
 import { hazardLabel, hazardTags, productTypeLabel, productTypes } from './recalls';
 import { safeHttpUrl } from './urls';
 
@@ -86,7 +86,7 @@ export function assembleRecallDetails(
     dropDuplicateRecalls(recallRows).map(row => {
       // The first photo the recall page shows, so the list row's thumbnail is the same one.
       const hero = recallImages(row)[0];
-      const title = TITLE_FIXES[row.recallNumber ?? ''] ?? row.title;
+      const title = recallTitle(row);
       return [
         row.recallId,
         {

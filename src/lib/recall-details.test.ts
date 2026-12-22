@@ -76,18 +76,24 @@ describe('assembleRecallDetails', () => {
     expect(detail.remedyOptions).toEqual(['Refund', 'Replace']);
   });
 
-  it("puts right a title CPSC's API garbles, going by the recall number", () => {
-    const garbled = 'F&F Fine Wines Recalls Kirkland Signature Valdobbiadene Prosecco Entrapment';
-    const [fixed, other] = assembleRecallDetails(
+  it("sorts a recall by its own title when CPSC's API sends another recall's", () => {
+    // As CPSC sent it: a pool recall under the title of a plush toy recall.
+    const [detail] = assembleRecallDetails(
       [
-        recallRow(2, { recallNumber: '26069', title: garbled }),
-        recallRow(1, { recallNumber: '26070', title: garbled }),
+        recallRow(1, {
+          title:
+            'Hobby Lobby Recalls Giraffe and Llama Plush Toys with Clips Due to Drowning Hazard; Manufactured by Starmatrix Group',
+          url: 'https://www.cpsc.gov/Recalls/2026/Sunneday-and-Blue-Bay-Above-Ground-Pools-48-Inches-and-Taller-Recalled-Due-to-Drowning-Hazard-Manufactured-by-Starmatrix-Group',
+          productIdentifiers: [
+            { name: 'Sunneday and Blue Bay brand above-ground pools', model: null },
+          ],
+        }),
       ],
       [],
       []
     );
-    expect(fixed.title).toMatch(/^Criblike Mattresses Recalled .* by Mengna$/);
-    expect(other.title).toBe(garbled);
+    expect(detail.title).toMatch(/^Sunneday and Blue Bay Above Ground Pools /);
+    expect(detail.productTypes.map(({ slug }) => slug)).toEqual(['playground']);
   });
 
   it('ignores child rows whose recall is missing', () => {
