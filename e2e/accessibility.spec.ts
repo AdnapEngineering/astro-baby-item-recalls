@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const routes = [
   '',
@@ -27,14 +27,19 @@ const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
  * Runs axe once the page's CSS animations have finished. Headings, tiles and rows fade in on
  * load, and a scan taken mid-fade measures half-transparent text against a half-transparent
  * card, so slower CI machines reported contrast failures in colours the page never settles
- * on. Infinite animations (a loading spinner) are skipped so the wait always ends.
+ * on. Animations that never finish are skipped so the wait always ends: infinite ones (a loading
+ * spinner), and those tied to scrolling, which daisyUI runs while a dialog is open.
  */
 async function scan(page: Page) {
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter(a => a.effect?.getComputedTiming().iterations !== Infinity)
+        .filter(
+          a =>
+            a.timeline === document.timeline &&
+            a.effect?.getComputedTiming().iterations !== Infinity
+        )
         .map(a => a.finished.catch(() => undefined))
     )
   );
@@ -538,6 +543,8 @@ test('recall pages draw the smaller copies, and full size opens the original', a
   await page.getByRole('button', { name: 'View full size' }).click();
   await expect(enlarged).toHaveAttribute('src', /\/photos\/\w+\.webp$/);
   await close.click();
+  // The viewer has a Next button of its own, there until it has finished closing.
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('button', { name: 'Next photo' }).click();
   await expect(page.locator('[data-counter]')).toHaveText('Photo 2 of 2');
   await page.getByRole('button', { name: 'View full size' }).click();
@@ -547,6 +554,138 @@ test('recall pages draw the smaller copies, and full size opens the original', a
   await (await firstLoaded).finished();
   await page.waitForTimeout(200);
   await expect(enlarged).toHaveAttribute('src', ORIGINAL(2));
+});
+
+/** Answers for CPSC's originals with a small picture, as many of them are: 390 by 260. */
+async function smallOriginals(page: Page) {
+  await page.route('https://www.cpsc.gov/**', route =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="390" height="260"><rect width="390" height="260" fill="teal"/></svg>',
+    })
+  );
+}
+
+/** The width a photo is drawn at, without the empty space object-fit leaves around it. */
+const drawnWidth = (photo: Locator) =>
+  photo.evaluate((img: HTMLImageElement) => {
+    const { clientWidth, clientHeight, naturalWidth, naturalHeight } = img;
+    return naturalWidth * Math.min(clientWidth / naturalWidth, clientHeight / naturalHeight);
+  });
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`full size is larger than the page draws it, and zooms further: ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await smallOriginals(page);
+    await page.goto('recalls/2/');
+    const onPage = await drawnWidth(
+      page.getByRole('region', { name: 'Product photos' }).getByRole('img').first()
+    );
+    await page.getByRole('button', { name: 'View full size' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Full size product photo' });
+    const enlarged = dialog.getByRole('img');
+    await expect(enlarged).toHaveAttribute('src', ORIGINAL(1));
+    await expect.poll(() => drawnWidth(enlarged)).toBeGreaterThan(onPage);
+    const fitted = await drawnWidth(enlarged);
+    expect((await scan(page)).violations).toEqual([]);
+
+    // All from the keyboard: zoom, scroll the photo, and zoom back out.
+    const zoomed = dialog.getByRole('group', { name: 'Zoomed photo' });
+    await expect(zoomed).toHaveCount(0);
+    await page.getByRole('button', { name: 'Zoom in' }).focus();
+    await page.keyboard.press('Enter');
+    const zoomOut = page.getByRole('button', { name: 'Zoom out' });
+    await expect(zoomOut).toBeFocused();
+    expect(await drawnWidth(enlarged)).toBeGreaterThanOrEqual(fitted * 1.9);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(zoomed).toBeFocused();
+    const before = await zoomed.evaluate(box => box.scrollLeft);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => zoomed.evaluate(box => box.scrollLeft)).toBeGreaterThan(before);
+    expect((await scan(page)).violations).toEqual([]);
+    await zoomOut.press('Enter');
+    expect(await drawnWidth(enlarged)).toBeCloseTo(fitted, 0);
+    await expect(zoomed).toHaveCount(0);
+
+    // At 400% zoom everything still fits across, and the controls can be reached.
+    await page.setViewportSize({ width: 320, height: 256 });
+    expect(
+      await page.locator('.modal-box').evaluate(box => box.scrollWidth <= box.clientWidth)
+    ).toBe(true);
+    await dialog.getByRole('button', { name: 'Next photo' }).click();
+    await expect(dialog.getByText('Photo 2 of 2')).toBeVisible();
+    expect((await scan(page)).violations).toEqual([]);
+  });
+}
+
+test('pressing a spot on the full size photo zooms in on it', async ({ page }) => {
+  await smallOriginals(page);
+  await page.goto('recalls/2/');
+  await page.getByRole('button', { name: 'View full size' }).click();
+  const enlarged = page.getByRole('dialog').getByRole('img');
+  await expect(enlarged).toHaveAttribute('src', ORIGINAL(1));
+  const box = (await enlarged.boundingBox())!;
+  await enlarged.click({ position: { x: box.width - 2, y: box.height - 2 } });
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeVisible();
+  // The bottom right corner was pressed, so the photo is scrolled all the way there.
+  const left = await page
+    .getByRole('group', { name: 'Zoomed photo' })
+    .evaluate(stage => [
+      stage.scrollWidth - stage.clientWidth - stage.scrollLeft,
+      stage.scrollHeight - stage.clientHeight - stage.scrollTop,
+      stage.scrollLeft,
+    ]);
+  expect(left[0]).toBeLessThanOrEqual(1);
+  expect(left[1]).toBeLessThanOrEqual(1);
+  expect(left[2]).toBeGreaterThan(100);
+  await enlarged.click();
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+});
+
+test('full size steps through the photos and closes on the one last viewed', async ({ page }) => {
+  await smallOriginals(page);
+  await page.goto('recalls/1/');
+  const open = page.getByRole('button', { name: 'View full size' });
+  await open.click();
+  const dialog = page.getByRole('dialog');
+  const next = dialog.getByRole('button', { name: 'Next photo' });
+  await expect(dialog.getByText('Photo 1 of 3')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Previous photo' })).toHaveAttribute(
+    'aria-disabled',
+    'true'
+  );
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('Photo 2 of 3')).toBeVisible();
+  await expect(dialog.getByText('Label on the crib headboard')).toBeVisible();
+  // Each photo starts whole, so nobody lands in the corner of one they have not seen.
+  await expect(dialog.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('Photo 3 of 3')).toBeVisible();
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('Photo 3 of 3')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Photo 3 of 3').filter({ visible: true })).toHaveCount(1);
+  await expect(open).toBeFocused();
+});
+
+test('quick presses on Next each move one photo', async ({ page }) => {
+  await page.goto('recalls/1/');
+  await page.getByRole('button', { name: 'Next photo' }).evaluate((next: HTMLButtonElement) => {
+    next.click();
+    next.click();
+  });
+  await expect(page.getByText('Photo 3 of 3').filter({ visible: true })).toHaveCount(1);
 });
 
 test('full size keeps the copy when the original cannot be loaded', async ({ page }) => {
