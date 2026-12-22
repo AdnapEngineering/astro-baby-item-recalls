@@ -139,6 +139,14 @@ export default function RecallSearch({
         : `Showing all ${total} recalls; search is unavailable.`;
   } else status = `${total} recalls, newest first.`;
 
+  // The count on screen keeps up with every letter; read aloud, that many would talk over each
+  // other, so a screen reader hears it once typing pauses.
+  const [announced, setAnnounced] = useState(status);
+  useEffect(() => {
+    const pause = setTimeout(() => setAnnounced(status), 600);
+    return () => clearTimeout(pause);
+  }, [status]);
+
   // One chip per active filter, so a filter that arrived in a shared link is visible
   // and removable without hunting through the form.
   const chips: { key: keyof Filters; label: string }[] = [];
@@ -331,7 +339,10 @@ export default function RecallSearch({
 
       {/* Never hidden with the rows: a live region that reappears already filled in may not be
           announced, and this is how a screen reader hears the result count. */}
-      <p className="mb-4 text-sm text-base-content/70" role="status" aria-atomic="true">
+      <p className="sr-only" role="status" aria-atomic="true">
+        {announced}
+      </p>
+      <p className="mb-4 text-sm text-base-content/70" aria-hidden="true">
         {status}
       </p>
 
