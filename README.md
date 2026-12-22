@@ -144,7 +144,7 @@ The site targets WCAG 2.2 AA: keyboard-visible focus, a skip link to the main la
 
 Run `npx playwright install chromium` once before `npm run test:a11y`. The browser suite builds representative pages with a disposable SQLite database, never production credentials. It checks axe WCAG A/AA rules and best practices at desktop and 320 CSS pixels, keyboard skip navigation and filtering, text-spacing reflow, no-JavaScript fallback, and focus in forced-color/reduced-motion mode. Deployment runs these checks before building with Turso data.
 
-Automated checks do not establish WCAG conformance. Before releases, manually check NVDA/Firefox and VoiceOver/Safari reading order and result announcements, keyboard focus visibility and lack of traps, 200% text zoom and 400% browser zoom without clipped content, and the accuracy of CPSC-supplied photo descriptions. API content and untested browser/assistive-technology combinations can still introduce accessibility barriers.
+Automated checks do not establish WCAG conformance, and NVDA and VoiceOver have not been tested. Before releases, manually check Orca/Firefox and TalkBack/Chrome reading order and result announcements, keyboard focus visibility and lack of traps, 200% text zoom and 400% browser zoom without clipped content, and the accuracy of CPSC-supplied photo descriptions. API content and untested browser/assistive-technology combinations can still introduce accessibility barriers.
 
 ## Deployment
 

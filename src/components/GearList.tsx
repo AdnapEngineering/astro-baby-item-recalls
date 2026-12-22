@@ -74,7 +74,7 @@ export default function GearList({ indexUrl }: { indexUrl: string }) {
   const brandInput = useRef<HTMLInputElement>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const current = useRef<GearItem[]>([]);
-  const { entries, loadFailed } = useSearchIndex(indexUrl, items.length > 0);
+  const { entries, loadFailed, retrying, retry } = useSearchIndex(indexUrl, items.length > 0);
 
   function show(next: GearItem[]) {
     current.current = next;
@@ -105,6 +105,15 @@ export default function GearList({ indexUrl }: { indexUrl: string }) {
     window.addEventListener('hashchange', open);
     return () => window.removeEventListener('hashchange', open);
   }, []);
+
+  // A retry that works removes the button that was pressed, so focus moves to the list it was for,
+  // unless the visitor has moved on meanwhile.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (entries && retried.current && document.activeElement === document.body) {
+      listHeading.current?.focus();
+    }
+  }, [entries]);
 
   // A visit counts only once recalls have been compared with a list.
   const checked = entries !== null && items.length > 0;
@@ -268,10 +277,19 @@ export default function GearList({ indexUrl }: { indexUrl: string }) {
 
       {loadFailed && (
         <div className="alert alert-warning mb-4" role="alert">
-          <span>
-            Your items could not be checked because the recall list did not load. Reload the page to
-            try again.
-          </span>
+          <span>Your items could not be checked because the recall list did not load.</span>
+          {/* aria-disabled rather than disabled, which would drop keyboard focus. */}
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-disabled={retrying}
+            onClick={() => {
+              retried.current = true;
+              retry();
+            }}
+          >
+            {retrying ? 'Trying again…' : 'Try again'}
+          </button>
         </div>
       )}
 

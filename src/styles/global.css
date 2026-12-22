@@ -114,6 +114,20 @@ a.badge {
   text-align: center;
 }
 
+/* The visible half of the "(opens in a new tab)" that these links give screen readers: a box with
+   an arrow leaving it. A mask, so it takes the colour of the link or button it is in. */
+a[target='_blank']::after {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  margin-inline-start: 0.25em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3h7v7M21 3 11 13M18 14v7H3V6h7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
 /* ---------- Motion ----------
    Everything below is switched off by the prefers-reduced-motion block at the end of the file.
    Hover effects also apply on :focus-visible, so keyboard users get the same feedback. */
@@ -435,6 +449,12 @@ a.badge {
 }
 
 @media (forced-colors: active) {
+  /* Backgrounds are replaced with the page's in this mode, which would hide the mask's colour. */
+  a[target='_blank']::after {
+    forced-color-adjust: none;
+    background: LinkText;
+  }
+
   :where(a, button, input, select, [tabindex]):focus-visible {
     outline-color: Highlight;
   }

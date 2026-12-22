@@ -113,6 +113,30 @@ test('search is keyboard operable and announces results without moving focus', a
   await expect(hazard).toBeFocused();
 });
 
+test('typing shows each count at once but announces only the last', async ({ page }) => {
+  await page.goto('recalls/');
+  const status = page.getByRole('status');
+  await expect(page.getByRole('searchbox')).toBeEnabled();
+  await status.evaluate(region => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    new MutationObserver(() => heard.push(region.textContent!)).observe(region, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+  await page.getByRole('searchbox').pressSequentially('no-such-product', { delay: 80 });
+  // On screen before it is announced.
+  await expect(page.getByText('0 of 4 recalls match.').filter({ visible: true })).not.toHaveCount(
+    0
+  );
+  await expect(status).toHaveText('0 of 4 recalls match.');
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([
+    '0 of 4 recalls match.',
+  ]);
+});
+
 test('search shows the first page and reveals more on request, moving focus to the new rows', async ({
   page,
 }) => {
@@ -528,6 +552,43 @@ test('recall pages lead with what to do and jump to the company contact', async 
   await expect(page.locator('#contact')).toBeInViewport();
 });
 
+test('a link that cannot be copied says so on the button', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('Not allowed'));
+  });
+  await page.goto('recalls/1/');
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.getByRole('button', { name: 'Could not copy' })).toBeVisible();
+  await expect(page.getByText('Copy it from the address bar instead.')).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+});
+
+test('links that open a new tab say so and show it, in forced colors too', async ({ page }) => {
+  await page.goto('recalls/1/');
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors });
+    for (const name of [
+      'Read the official CPSC notice (opens in a new tab)',
+      'U.S. Consumer Product Safety Commission (opens in a new tab)',
+      'National Highway Traffic Safety Administration (opens in a new tab)',
+    ]) {
+      const icon = await page.getByRole('link', { name, exact: true }).evaluate(link => {
+        const { width, backgroundColor } = getComputedStyle(link, '::after');
+        // What is behind it: the link's own colour if it is a button, or else the page's.
+        let behind: Element | null = link;
+        while (behind && getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)')
+          behind = behind.parentElement;
+        return {
+          width: parseFloat(width),
+          seen: backgroundColor !== getComputedStyle(behind!).backgroundColor,
+        };
+      });
+      expect(icon.width).toBeGreaterThan(8);
+      expect(icon.seen).toBe(true);
+    }
+  }
+});
+
 test('car seat recalls link the phone number in what to do', async ({ page }) => {
   await page.goto('recalls/nhtsa-24c001000/');
   const whatToDo = page.getByRole('region', { name: 'What to do' });
@@ -930,6 +991,28 @@ test.describe('my gear', () => {
     await page.goto('about/');
     await page.goto('my-gear/');
     await expect(page.getByRole('heading', { level: 3 })).toHaveText('Acme AC-123 crib');
+  });
+
+  test('a list that could not be checked can be tried again', async ({ page }) => {
+    const unblock = await blockIndex(page);
+    await page.goto(`my-gear/${CRIB}`);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Your items could not be checked');
+    expect((await scan(page)).violations).toEqual([]);
+
+    // Failing again keeps the button and its focus.
+    const retry = alert.getByRole('button', { name: 'Try again' });
+    await retry.focus();
+    const failedAgain = page.waitForEvent('requestfailed');
+    await page.keyboard.press('Enter');
+    await failedAgain;
+    await expect(retry).toBeFocused();
+
+    unblock();
+    await page.keyboard.press('Enter');
+    await expect(alert).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Your list (1)' })).toBeFocused();
+    await expect(page.getByRole('status')).toContainText('1 of 1 item may match a recall.');
   });
 
   test('finding nothing is never worded as safe', async ({ page }) => {
