@@ -4,6 +4,7 @@ import { withBase } from './nav';
 import { photoCopyPath, type PhotoCopy } from './photos';
 import { assembleRecallDetails, assertRecallsLoaded, type RecallDetail } from './recall-details';
 import { recallImages } from './recall-images';
+import { recallTitle } from './recall-title';
 import { searchIndexName, toSearchEntry } from './search-index';
 
 /** The address of a photo's smaller copy, or null if the build has none. */
@@ -40,11 +41,18 @@ export function getRecallDetails(): Promise<RecallDetail[]> {
     db.select().from(recalls),
     db.select().from(hazards),
     db.select().from(remedyOptions),
-  ]).then(([recallRows, hazardRows, optionRows]) =>
-    assertRecallsLoaded(
+  ]).then(([recallRows, hazardRows, optionRows]) => {
+    const retitled = recallRows.filter(row => recallTitle(row) !== row.title);
+    if (retitled.length) {
+      console.info(
+        `[titles] ${retitled.length} taken from CPSC's link, as its API sent another recall's: ` +
+          retitled.map(row => row.recallNumber).join(', ')
+      );
+    }
+    return assertRecallsLoaded(
       assembleRecallDetails(recallRows, hazardRows, optionRows).map(withThumbnail)
-    )
-  );
+    );
+  });
   return cached;
 }
 
