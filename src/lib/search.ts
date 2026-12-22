@@ -180,21 +180,46 @@ function queryTests(query: string, isFound: (test: Test) => boolean): Test[] {
 /** An entry's text, best place to be found first: its name, the rest, its categories' names. */
 const textCache = new WeakMap<SearchEntry, [Text, Text, Text]>();
 
+/** `compact` is only for model numbers, so it is made when one is first looked for. */
+function toText(text: string): Text {
+  const folded = fold(text);
+  let compact: string | undefined;
+  return {
+    spaced: ` ${folded} `,
+    get compact() {
+      return (compact ??= spaceless(folded));
+    },
+  };
+}
+
 function entryTexts(entry: SearchEntry): [Text, Text, Text] {
   let texts = textCache.get(entry);
   if (!texts) {
     // "Bouncers, swings & walkers" makes "walker" find every bouncer, which is worth listing, but
     // after the walkers.
     const labels = [...entry.hazardTags, ...entry.productTypes].map(({ label }) => label).join(' ');
-    const [name, body, categories] = [
-      `${entry.title} ${entry.heading.text}`,
-      entry.text,
-      labels,
-    ].map(text => ({ spaced: ` ${fold(text)} `, compact: spaceless(fold(text)) }));
-    texts = [name!, body!, categories!];
+    texts = [toText(`${entry.title} ${entry.heading.text}`), toText(entry.text), toText(labels)];
     textCache.set(entry, texts);
   }
   return texts;
+}
+
+/** The longest that prepareSearch works at a time, so that a tap or a letter never waits for it. */
+const SLICE_MS = 8;
+
+/**
+ * Gets every entry's text ready in the background, a little at a time. Otherwise the first letter
+ * typed waits for all of them, over a second on a slow phone. Returns a function that stops it.
+ */
+export function prepareSearch(entries: SearchEntry[]): () => void {
+  let next = 0;
+  const work = () => {
+    const end = performance.now() + SLICE_MS;
+    while (next < entries.length && performance.now() < end) entryTexts(entries[next++]!);
+    if (next < entries.length) timer = setTimeout(work);
+  };
+  let timer = setTimeout(work);
+  return () => clearTimeout(timer);
 }
 
 /**

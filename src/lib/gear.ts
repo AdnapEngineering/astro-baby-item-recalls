@@ -131,11 +131,24 @@ export type GearMatches = {
   otherFromBrand: number;
 };
 
+// By the recalls compared with, then by item: changing a list checks only what is new on it.
+const matchCache = new WeakMap<SearchEntry[], Map<string, GearMatches>>();
+
 /** The recalls an item may be covered by, each list in the order of `entries`. */
 export function matchGear(entries: SearchEntry[], item: GearItem): GearMatches {
+  let checked = matchCache.get(entries);
+  if (!checked) matchCache.set(entries, (checked = new Map()));
+  const key = gearKey(item);
+  let matches = checked.get(key);
+  if (!matches) checked.set(key, (matches = findMatches(entries, item)));
+  return matches;
+}
+
+function findMatches(entries: SearchEntry[], item: GearItem): GearMatches {
   const brand = words(item.brand);
   // "Graco Black 2019" is the brand Graco. Filler stays: "Baby Trend" is not the brand "Trend".
   const core = brand.filter(word => !isColourOrYear(word));
+  const names = core.length && core.length < brand.length ? [brand, core] : [brand];
   const model = terms(item.model).filter(term => !isNoise(term));
   // Numbers under three digits ("35") turn up in prices and dates, so alone they match nothing.
   const clues = [...terms(item.product).filter(term => !isNoise(term)), ...model].filter(
@@ -145,7 +158,7 @@ export function matchGear(entries: SearchEntry[], item: GearItem): GearMatches {
   for (const entry of entries) {
     let text = textWords.get(entry);
     if (!text) textWords.set(entry, (text = words(entryText(entry))));
-    if (!hasBrand(text, brand) && !(core.length && hasBrand(text, core))) continue;
+    if (!names.some(name => hasBrand(text, name))) continue;
 
     const known = vocabulary(entryText(entry));
     const has = (term: string) => known.has(singular(term));

@@ -26,6 +26,13 @@ const find = (brand: string, product = '', model = '') =>
   matchGear(ALL, gearItem(brand, product, model));
 
 describe('matchGear', () => {
+  it('checks an item once for the same recalls, and again for others', () => {
+    const item = gearItem('Graco', 'car seat', '');
+    const first = matchGear(ALL, item);
+    expect(matchGear(ALL, gearItem('graco', 'Car Seat', ''))).toBe(first);
+    expect(matchGear([GRACO_SWING], item)).not.toEqual(first);
+  });
+
   it('finds a brand whose small words the index leaves out', () => {
     const recall = { ...SHAPED, text: 'sold by out box co' };
     expect(matchGear([recall], gearItem('Out of the Box', '', '')).possible).toEqual([recall]);
