@@ -39,6 +39,8 @@ export default function RecallSearch({
   const [type, setType] = useState('');
   const [remedy, setRemedy] = useState('');
   const [ready, setReady] = useState(false);
+  // Phones only: the three filters stay folded away so that the results fit on the first screen.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const { entries, loadFailed, retrying, retry } = useSearchIndex(indexUrl);
   const retried = useRef(false);
@@ -148,6 +150,7 @@ export default function RecallSearch({
   const hazardLabel = hazards.find(h => h.slug === hazard)?.label;
   if (hazardLabel) chips.push({ key: 'hazard', label: `Hazard: ${hazardLabel}` });
   if (remedy) chips.push({ key: 'remedy', label: `Remedy: ${remedy}` });
+  const filterCount = [type, hazard, remedy].filter(Boolean).length;
 
   // The button that was pressed disappears with its filter, so focus moves to the search box
   // rather than falling back to the page body.
@@ -164,14 +167,17 @@ export default function RecallSearch({
           Hidden without scripting (global.css), where no form will ever arrive. */}
       {!ready && (
         <div className="search-skeleton" aria-hidden="true">
-          <div className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 space-y-3 p-4">
+          <div className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 p-4">
             <div>
               <div className="mb-1 flex h-[1.6rem] items-center">
                 <div className="skeleton h-4 w-64 max-w-full" />
               </div>
-              <div className="skeleton h-11 w-full rounded-field" />
+              <div className="flex gap-2">
+                <div className="skeleton h-11 flex-1 rounded-field" />
+                <div className="skeleton h-11 w-24 rounded-field sm:hidden" />
+              </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="mt-3 hidden gap-3 sm:grid sm:grid-cols-3">
               {[0, 1, 2].map(i => (
                 <div key={i}>
                   <div className="mb-1 flex h-[1.6rem] items-center">
@@ -196,20 +202,38 @@ export default function RecallSearch({
         aria-describedby="search-help"
         onSubmit={e => e.preventDefault()}
       >
-        <fieldset className="min-w-0 space-y-3" disabled={loadFailed}>
-          <label className="block">
-            <span className="mb-1 block font-medium">Search by product, brand, or store</span>
-            <input
-              ref={searchInput}
-              type="search"
-              aria-controls="recall-results"
-              className="input w-full"
-              placeholder="e.g. crib, stroller, Walmart"
-              value={query}
-              onChange={e => update({ query: e.target.value })}
-            />
-          </label>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <fieldset className="min-w-0" disabled={loadFailed}>
+          <div>
+            <label htmlFor="recall-search" className="mb-1 block font-medium">
+              Search by product, brand, or store
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={searchInput}
+                id="recall-search"
+                type="search"
+                aria-controls="recall-results"
+                className="input min-w-32 flex-1"
+                placeholder="e.g. crib, stroller, Walmart"
+                value={query}
+                onChange={e => update({ query: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn sm:hidden"
+                aria-expanded={filtersOpen}
+                aria-controls="recall-filters"
+                onClick={() => setFiltersOpen(open => !open)}
+              >
+                Filters{filterCount > 0 && ` (${filterCount})`}
+                <span aria-hidden="true">{filtersOpen ? '▴' : '▾'}</span>
+              </button>
+            </div>
+          </div>
+          <div
+            id="recall-filters"
+            className={`${filtersOpen ? 'grid' : 'hidden'} mt-3 gap-3 sm:grid sm:grid-cols-3`}
+          >
             <label className="block">
               <span className="mb-1 block font-medium">Product type</span>
               <select

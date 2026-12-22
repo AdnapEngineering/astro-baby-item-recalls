@@ -51,7 +51,12 @@ const facts = [
   image={photos[0]?.url}
 >
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <a href={withBase('/recalls/')} class="link link-primary mb-4 inline-block text-sm">
+    {/* The script below points this back at the list the visitor came from, if there was one. */}
+    <a
+      href={withBase('/recalls/')}
+      class="link link-primary mb-4 inline-block text-sm"
+      data-back-link
+    >
       ← All recalls
     </a>
 
@@ -211,6 +216,23 @@ const facts = [
 </Layout>
 
 <script>
+  // Someone comparing several matches goes back and forth, so keep their search or list, with its
+  // filters or page number. The referrer is the search page's address as it was last updated.
+  const back = document.querySelector<HTMLAnchorElement>('[data-back-link]');
+  if (back && document.referrer) {
+    const from = new URL(document.referrer);
+    const site = new URL('..', back.href);
+    const path = from.href.startsWith(site.href)
+      ? from.pathname.slice(site.pathname.length)
+      : undefined;
+    const isSearch = path === 'recalls/' && from.search !== '';
+    const isList = path !== undefined && /^(?:products|hazards)\/[^/]+\/(?:\d+\/)?$/.test(path);
+    if (isSearch || isList) {
+      back.href = from.href;
+      back.textContent = '← Back to results';
+    }
+  }
+
   const controls = document.querySelector<HTMLElement>('[data-share-controls]');
   const button = document.querySelector<HTMLButtonElement>('[data-copy-link]');
   const status = document.querySelector<HTMLElement>('[data-copy-status]');

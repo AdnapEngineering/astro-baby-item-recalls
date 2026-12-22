@@ -132,6 +132,67 @@ test('search shows the first page and reveals more on request, moving focus to t
   expect((await scan(page)).violations).toEqual([]);
 });
 
+test('on a phone the filters fold away, so results start on the first screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('recalls/?q=AC-123');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  const result = page.getByRole('link', { name: 'Acme Convertible Crib' });
+  expect((await result.boundingBox())!.y).toBeLessThan(600);
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+
+  // At the reflow width, from the keyboard.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole('searchbox').focus();
+  await page.keyboard.press('Tab');
+  const filters = page.getByRole('button', { name: /^Filters/ });
+  await expect(filters).toBeFocused();
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(filters).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Tab');
+  const type = page.getByRole('combobox', { name: 'Product type' });
+  await expect(type).toBeFocused();
+  await type.selectOption('sleep');
+  await expect(filters).toHaveAccessibleName('Filters (1)');
+  expect((await scan(page)).violations).toEqual([]);
+  await filters.click();
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove filter Product:' })).toBeVisible();
+  expect((await scan(page)).violations).toEqual([]);
+
+  // Wider screens always show them, with no button.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole('combobox')).toHaveCount(3);
+  await expect(filters).toHaveCount(0);
+});
+
+test('a recall links back to the search or list it was opened from', async ({ page }) => {
+  const back = page.getByRole('link', { name: 'Back to results' });
+  await page.goto('recalls/');
+  await page.getByRole('searchbox').fill('acme');
+  await page.getByRole('combobox', { name: 'Hazard' }).selectOption('entrapment');
+  await page.getByRole('link', { name: 'Acme Convertible Crib' }).click();
+  await back.click();
+  await expect(page).toHaveURL(/\/recalls\/\?q=acme&hazard=entrapment$/);
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+
+  await page.goto('products/sleep/2/');
+  await page.getByRole('main').getByRole('listitem').getByRole('link').first().click();
+  await back.click();
+  await expect(page).toHaveURL(/\/products\/sleep\/2\/$/);
+
+  // From anywhere else, or straight from a link, it goes to every recall.
+  for (const from of ['', 'recalls/']) {
+    await page.goto(from);
+    await page.getByRole('link', { name: 'Acme Convertible Crib' }).click();
+    await expect(page.getByRole('link', { name: 'All recalls' })).toHaveAttribute(
+      'href',
+      '/astro-baby-item-recalls/recalls/'
+    );
+    await expect(back).toHaveCount(0);
+  }
+});
+
 test('product type filter reads from and writes to the URL', async ({ page }) => {
   await page.goto('recalls/?type=stroller');
   const type = page.getByRole('combobox', { name: 'Product type' });
