@@ -386,13 +386,13 @@ const PRODUCT_FAMILIES: readonly ProductFamily[] = [
       },
       {
         tag: 'loungers',
-        label: 'Baby loungers & inclined sleepers',
+        label: 'Loungers & inclined sleepers',
         pattern:
           /(?<!\bsling )\bloungers?\b|\b(?:baby|infant) nests?\b|\binclined?\b|\bnappers?\b|(?<!\b(?:blanket|bedside|perfect) )\bsleepers?\b(?! chairs?)/i,
       },
       {
         tag: 'bedding',
-        label: 'Crib mattresses, bumpers & blankets',
+        label: 'Mattresses, bumpers & blankets',
         pattern:
           /\bmattress(?:es)?\b|\bbumpers?\b|\bbed ?rails?\b|\bblankets?\b|\bsleep(?:ing)? (?:sacks?|bags?)\b|\bswaddl|\bnap mats?\b|\bcrib mobiles?\b|\bbed canop(?:y|ies)\b/i,
       },
@@ -437,7 +437,7 @@ const PRODUCT_FAMILIES: readonly ProductFamily[] = [
     kinds: [
       {
         tag: 'beds-stools',
-        label: 'Bunk beds, step stools & other furniture',
+        label: 'Beds, stools & other furniture',
         pattern:
           /\b(?:bunk|loft|toddler|floor) beds?\b|\bbookcases?\b|\bbookshel(?:f|ves)\b|\bstools?\b|\btowers?\b|\bchanging (?:tables?|stations?)\b|\bchairs?\b|\bnightstands?\b|\bbean bags?\b/i,
       },
@@ -521,7 +521,7 @@ const PRODUCT_FAMILIES: readonly ProductFamily[] = [
     kinds: [
       {
         tag: 'playground',
-        label: 'Playgrounds, pools & outdoor play',
+        label: 'Playgrounds & pools',
         pattern: /\bplaygrounds?\b|\bswing sets?\b|\btrampolines?\b|\bziplines?\b|\bpools?\b/i,
       },
       {
@@ -533,7 +533,7 @@ const PRODUCT_FAMILIES: readonly ProductFamily[] = [
       { tag: 'helmets', label: 'Helmets', pattern: /\bhelmets?\b/i },
       {
         tag: 'ride-ons',
-        label: 'Youth ATVs, motorcycles & ride-ons',
+        label: 'ATVs & ride-on toys',
         pattern:
           /\ball-terrain vehicles?\b|\bATVs?\b|\bride-?ons?\b|\bpower wheels\b|\bgo-?karts?\b|\boff-road vehicles?\b|\bmotorcycles?\b/i,
       },
