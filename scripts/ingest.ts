@@ -1,6 +1,14 @@
 import 'dotenv/config';
 import { db } from '../src/db/client';
-import { isChildProduct, recallWindow } from '../src/lib/recalls';
+import {
+  clipWindow,
+  CPSC_MIN_RECALL_DATE,
+  CpscUnavailableError,
+  isChildProduct,
+  recallWindow,
+  refreshWindow,
+  type RecallWindow,
+} from '../src/lib/recalls';
 import { fetchWindowWithRetry } from './fetch-recalls';
 import { removeStaleRecalls } from './remove-stale';
 import { reportRejects, rejectsForReview } from './review-rejects';
@@ -17,8 +25,15 @@ if (!Number.isFinite(DAYS) || DAYS <= 0) {
   throw new Error(`INGEST_DAYS must be a positive number, got "${daysInput}"`);
 }
 
-async function main() {
-  const dateWindow = recallWindow(DAYS);
+// The last day of the window, today unless INGEST_UNTIL says otherwise. A backfill of many years
+// is run in slices that end on different days, since a run that fails partway saves nothing.
+const until = process.env.INGEST_UNTIL?.trim();
+if (until && (!/^\d{4}-\d\d-\d\d$/.test(until) || Number.isNaN(Date.parse(until)))) {
+  throw new Error(`INGEST_UNTIL must be a date like 2025-04-30, got "${until}"`);
+}
+
+/** Fetches a window, stores its children's recalls, and removes those CPSC no longer has. */
+async function ingestWindow(dateWindow: RecallWindow) {
   const all = await fetchWindowWithRetry(dateWindow);
   const items = all.filter(isChildProduct);
 
@@ -33,13 +48,9 @@ async function main() {
   }
 
   console.log(
-    `Ingested ${items.length} child-product recalls from the last ${DAYS} days ` +
+    `Ingested ${items.length} child-product recalls from ${dateWindow.start} to ${dateWindow.end} ` +
       `(${counts.inserted} new, ${counts.updated} updated).`
   );
-
-  // The filter's blind spot: rejected recalls whose hazard names children. Listed every run
-  // for a week so a missed children's product shows up on the run page, not never.
-  reportRejects(rejectsForReview(all));
 
   // After the upserts: a reassigned ID that is still a children's product has just been
   // overwritten, so only rows CPSC has truly moved on from are left to remove.
@@ -54,6 +65,35 @@ async function main() {
     console.log(
       `Removed ${removal.recallIds.length} stale recalls (withdrawn or ID reused by CPSC): ` +
         removal.recallIds.join(', ')
+    );
+  }
+  return all;
+}
+
+async function main() {
+  const dateWindow = clipWindow(
+    recallWindow(DAYS, until ? new Date(`${until}T00:00:00Z`) : undefined)
+  );
+  if (!dateWindow) {
+    throw new Error(`INGEST_UNTIL is before ${CPSC_MIN_RECALL_DATE}, the earliest recall kept`);
+  }
+  const all = await ingestWindow(dateWindow);
+
+  // The filter's blind spot: rejected recalls whose hazard names children. Listed every run
+  // for a week so a missed children's product shows up on the run page, not never.
+  reportRejects(rejectsForReview(all));
+
+  // The daily run also goes over one slice of the older recalls. New ones matter more, so an
+  // outage here is reported but does not hold back the rebuild that publishes them.
+  if (daysInput || until) return;
+  const older = refreshWindow();
+  try {
+    await ingestWindow(older);
+  } catch (err) {
+    if (!(err instanceof CpscUnavailableError)) throw err;
+    console.log(
+      `::warning title=Older recalls not refreshed::${older.start} to ${older.end}: ${err.message}. ` +
+        'They keep their last good data until their next turn, in about five weeks.'
     );
   }
 }

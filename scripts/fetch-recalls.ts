@@ -14,6 +14,13 @@ import {
  */
 export const MAX_WINDOW_DAYS = 7;
 
+/**
+ * Wait between chunks. The daily run asks five times and would not need it, but a backfill asks
+ * hundreds of times: on 2026-12-22 about 370 requests in half a minute got the sender refused with
+ * a 403 for well over half an hour.
+ */
+export const CHUNK_PAUSE_MS = 1_000;
+
 type Options = {
   attempts?: number;
   /** Wait before the first retry; doubles after each failed attempt. */
@@ -68,7 +75,10 @@ async function fetchOnce(url: string, fetchImpl: typeof fetch): Promise<RecallIt
   }
   if (!res.ok) {
     const message = `HTTP ${res.status} ${res.statusText}`.trim();
-    if (res.status >= 500 || res.status === 429) throw new CpscUnavailableError(message);
+    // 403 is how CPSC's network refuses a sender for a while after too many requests.
+    if (res.status >= 500 || res.status === 429 || res.status === 403) {
+      throw new CpscUnavailableError(message);
+    }
     throw new Error(`CPSC request failed: ${message}`);
   }
 
@@ -92,8 +102,10 @@ export async function fetchWindowWithRetry(
   dateWindow: RecallWindow,
   options: Options = {}
 ): Promise<RecallItem[]> {
+  const { sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = options;
   const byId = new Map<number, RecallItem>();
-  for (const chunk of splitWindow(dateWindow, MAX_WINDOW_DAYS)) {
+  for (const [i, chunk] of splitWindow(dateWindow, MAX_WINDOW_DAYS).entries()) {
+    if (i) await sleep(CHUNK_PAUSE_MS);
     for (const item of await fetchRecallsWithRetry(buildApiUrl(chunk), options)) {
       byId.set(item.RecallID, item); // chunks overlap by a day
     }

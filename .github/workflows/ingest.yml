@@ -12,6 +12,10 @@ on:
         description: 'How many days back to ingest'
         required: false
         default: '200'
+      until:
+        description: 'Last day to ingest, as YYYY-MM-DD (today if empty). For loading older years in slices'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -41,6 +45,7 @@ jobs:
           DATABASE_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           # Empty on scheduled runs, where the script's own 30-day default applies.
           INGEST_DAYS: ${{ inputs.days }}
+          INGEST_UNTIL: ${{ inputs.until }}
 
       # Car seat recalls, which NHTSA publishes and the CPSC API never carries. Reloads every
       # child-seat campaign since 2021 on each run, so it takes no window. Allowed to fail:

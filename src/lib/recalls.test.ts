@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildApiUrl,
+  clipWindow,
+  CPSC_MIN_RECALL_DATE,
   CpscUnavailableError,
   HAZARD_TAGS,
   hazardLabel,
@@ -13,6 +15,7 @@ import {
   productTypes,
   RecallSchemaError,
   recallWindow,
+  refreshWindow,
   splitWindow,
   type RecallItem,
 } from './recalls';
@@ -299,6 +302,38 @@ describe('isChildProduct', () => {
     );
   });
 
+  it.each([
+    ['SCARPA North America Recalls Ski Boots Due to Fall Hazard', null],
+    ["Madewell Recalls Women's Sandals Due to Fall Hazard", null],
+    ['Polaris Recalls Sportsman 570 All-Terrain Vehicles Due to Fire Hazard', null],
+    ['TerraTrike Recalls Adult Tricycles Due to Fall Hazard', null],
+    ['Kubota Recalls Ride-On Mowers Due to Laceration Hazard', null],
+    // Passing mentions in the description.
+    ['L.L. Bean Recalls Snowshoes Due to Fall Hazard', 'The bindings fit over winter boots.'],
+    ["Bar Chairs Sold at Lowe's Stores Recalled", 'The chairs have a sling seat.'],
+    // "Boy" in a name.
+    ['La-Z-Boy Recalls Power Supplies Sold With Lift Chairs', null],
+  ])('rejects %j, an adult product', (title, description) => {
+    expect(isChildProduct(recall({ Title: title, Description: description }))).toBe(false);
+  });
+
+  it.each([
+    ["J. Crew Recalls Boys' Denim Pants Due to Choking Hazard", null],
+    ['The Children’s Place Recalls Boys’ Varsity Jackets', null],
+    ['Flowers By Zoe Recalls Girls Striped Hoodie', null],
+    ['Polaris Recalls Youth All-Terrain Vehicles', null],
+    ['Target Recalls Toddler Boots Due to Choking Hazard', null],
+    ['Spirit Halloween Recalls Nickelodeon PAW PATROL Marshall Hat with Flashlight', null],
+    // No word for whom, but products parents need to know about.
+    ['Super Jumper Recalls Trampolines Due to Fall Hazard', null],
+    ['Shimano Recalls Bicycle Helmets Due to Risk of Head Injury', null],
+    ['FUNTOK Ride-On Trucks Recalled Due to Fire Hazard', null],
+    ['RH Recalls Furniture Due to Tip-Over Hazard', 'This recall involves two dressers.'],
+    ['Rainbow Play Systems Recalls Plastic Yellow Trapeze Rings', 'Sold with wooden playsets.'],
+  ])('keeps %j', (title, description) => {
+    expect(isChildProduct(recall({ Title: title, Description: description }))).toBe(true);
+  });
+
   it("does not read the magnet rule's small parts cylinder as the small parts ban", () => {
     expect(
       isChildProduct(
@@ -455,6 +490,27 @@ describe('parseRecallResponse', () => {
     expect(message.match(/^ {2}\d+\./gm)).toHaveLength(5);
     expect(message).toContain('…and 19 more');
   });
+
+  it('accepts null wherever a recall can do without, as some from before 2020 have it', () => {
+    const [item] = parseRecallResponse([
+      {
+        RecallID: 7,
+        Title: 'Acme Recalls Cribs',
+        RecallDate: '2016-05-01T00:00:00',
+        ConsumerContact: null,
+        Description: null,
+        Products: [{ Name: null, Model: null, NumberOfUnits: null }],
+        Retailers: [{ Name: null }],
+        Injuries: null,
+      },
+    ]);
+    expect(item!.ConsumerContact).toBeNull();
+    expect(isChildProduct(item!)).toBe(true);
+    // Not what identifies it.
+    expect(() =>
+      parseRecallResponse([{ RecallID: 7, Title: null, RecallDate: '2016-05-01T00:00:00' }])
+    ).toThrow(RecallSchemaError);
+  });
 });
 
 describe('recallWindow', () => {
@@ -466,6 +522,48 @@ describe('recallWindow', () => {
   it('feeds the documented API date params', () => {
     const url = buildApiUrl({ start: '2026-09-08', end: '2026-10-08' });
     expect(url).toContain('RecallDateStart=2026-09-08&RecallDateEnd=2026-10-08');
+  });
+});
+
+describe('clipWindow', () => {
+  it('drops the days before the earliest recall kept', () => {
+    const end = '2018-03-01';
+    expect(clipWindow({ start: '2017-06-01', end })).toEqual({ start: CPSC_MIN_RECALL_DATE, end });
+    expect(clipWindow({ start: '2018-02-01', end })).toEqual({ start: '2018-02-01', end });
+    expect(clipWindow({ start: '2016-01-01', end: '2017-12-31' })).toBeNull();
+  });
+});
+
+describe('refreshWindow', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('comes round to every day since the earliest within ten weeks, whenever it starts', () => {
+    // Long enough apart that the number of slices has grown in between.
+    for (const from of ['2026-12-22T12:00:00Z', '2027-02-10T12:00:00Z', '2030-06-01T12:00:00Z']) {
+      const covered = new Set<string>();
+      for (let run = 0; run < 70 + (from.startsWith('2030') ? 30 : 0); run++) {
+        const { start, end } = refreshWindow(new Date(Date.parse(from) + run * DAY));
+        expect(start < end).toBe(true);
+        for (let day = Date.parse(start); day <= Date.parse(end); day += DAY)
+          covered.add(new Date(day).toISOString().slice(0, 10));
+      }
+      const missed = [];
+      for (let day = Date.parse(CPSC_MIN_RECALL_DATE); day <= Date.parse(from); day += DAY) {
+        const iso = new Date(day).toISOString().slice(0, 10);
+        if (!covered.has(iso)) missed.push(iso);
+      }
+      expect(missed).toEqual([]);
+    }
+  });
+
+  it('never asks for more than its slice, nor for days to come', () => {
+    for (let run = 0; run < 80; run++) {
+      const today = new Date(Date.parse('2026-12-22T12:00:00Z') + run * DAY);
+      const { start, end } = refreshWindow(today);
+      expect((Date.parse(end) - Date.parse(start)) / DAY).toBeLessThanOrEqual(90);
+      expect(end <= today.toISOString().slice(0, 10)).toBe(true);
+      expect(start >= CPSC_MIN_RECALL_DATE).toBe(true);
+    }
   });
 });
 

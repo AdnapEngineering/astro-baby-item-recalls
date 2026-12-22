@@ -3,41 +3,35 @@ import { z } from 'zod';
 // The CPSC response is external input, so the schema — not a hand-written type — is the
 // source of truth. Unknown keys are stripped rather than rejected (no `.strict()`): the
 // API returns many fields this site ignores, and new ones should not break the build.
-const RecallProductSchema = z.object({
-  Name: z.string().optional(),
-  Model: z.string().optional(),
-  NumberOfUnits: z.string().optional(),
-});
-const OrganizationSchema = z.object({ Name: z.string() });
-// Used only as search text, so a missing or null name is skipped rather than failing the run.
-const CompanySchema = z.object({ Name: z.string().nullish() });
-const HazardSchema = z.object({ Name: z.string().optional() });
-const ImageSchema = z.object({ URL: z.string(), Caption: z.string().optional() });
-const RemedySchema = z.object({ Name: z.string().optional() });
+// Text can be missing or null, the latter mostly in recalls from before 2020; one null once failed
+// a whole year's fetch. Only what a recall cannot do without is required.
+const text = z.string().nullish();
+const RecallProductSchema = z.object({ Name: text, Model: text, NumberOfUnits: text });
+const NamedSchema = z.object({ Name: text });
+const ImageSchema = z.object({ URL: z.string(), Caption: text });
 const RemedyOptionSchema = z.object({ Option: z.string() });
-const InjurySchema = z.object({ Name: z.string().optional() });
-const CountrySchema = z.object({ Country: z.string() });
+const CountrySchema = z.object({ Country: text });
 
 export const RecallItemSchema = z.object({
   RecallID: z.number(),
-  RecallNumber: z.string().optional(),
+  RecallNumber: text,
   Title: z.string(),
-  Description: z.string().optional(),
+  Description: text,
   RecallDate: z.string(),
-  LastPublishDate: z.string().optional(),
-  URL: z.string().optional(),
-  ConsumerContact: z.string().optional(),
-  Products: z.array(RecallProductSchema).optional(),
-  Retailers: z.array(OrganizationSchema).optional(),
-  Manufacturers: z.array(CompanySchema).optional(),
-  Importers: z.array(CompanySchema).optional(),
-  Distributors: z.array(CompanySchema).optional(),
-  Hazards: z.array(HazardSchema).optional(),
-  Images: z.array(ImageSchema).optional(),
-  Remedies: z.array(RemedySchema).optional(),
-  RemedyOptions: z.array(RemedyOptionSchema).optional(),
-  Injuries: z.array(InjurySchema).optional(),
-  ManufacturerCountries: z.array(CountrySchema).optional(),
+  LastPublishDate: text,
+  URL: text,
+  ConsumerContact: text,
+  Products: z.array(RecallProductSchema).nullish(),
+  Retailers: z.array(NamedSchema).nullish(),
+  Manufacturers: z.array(NamedSchema).nullish(),
+  Importers: z.array(NamedSchema).nullish(),
+  Distributors: z.array(NamedSchema).nullish(),
+  Hazards: z.array(NamedSchema).nullish(),
+  Images: z.array(ImageSchema).nullish(),
+  Remedies: z.array(NamedSchema).nullish(),
+  RemedyOptions: z.array(RemedyOptionSchema).nullish(),
+  Injuries: z.array(NamedSchema).nullish(),
+  ManufacturerCountries: z.array(CountrySchema).nullish(),
 });
 
 export const RecallResponseSchema = z.array(RecallItemSchema);
@@ -122,6 +116,39 @@ export function recallWindow(days: number, today = new Date()): RecallWindow {
 }
 
 /**
+ * The earliest CPSC recall the site keeps. Older products are still handed down, but every year
+ * further back makes the search file larger for everyone. Moving it earlier needs a backfill (see
+ * the README); moving it later leaves the older rows in the database until they are deleted.
+ */
+export const CPSC_MIN_RECALL_DATE = '2018-01-01';
+
+/** The window without any days before {@link CPSC_MIN_RECALL_DATE}; null if none are left. */
+export function clipWindow({ start, end }: RecallWindow): RecallWindow | null {
+  if (end < CPSC_MIN_RECALL_DATE) return null;
+  return { start: start < CPSC_MIN_RECALL_DATE ? CPSC_MIN_RECALL_DATE : start, end };
+}
+
+/** Days of older recalls each daily run asks for again: 15 requests, on top of its own 5. */
+export const REFRESH_DAYS = 90;
+
+/**
+ * The slice of older recalls to ask for again on `today`. CPSC edits and withdraws recalls long
+ * after their date, which the daily window never sees. Its slices of {@link REFRESH_DAYS} days,
+ * from {@link CPSC_MIN_RECALL_DATE} on, take turns by date, so each comes round about every five
+ * weeks with nothing to keep track of. A slice whose run fails is asked for again next time round.
+ */
+export function refreshWindow(today = new Date()): RecallWindow {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const first = Date.parse(`${CPSC_MIN_RECALL_DATE}T00:00:00Z`);
+  const slices = Math.ceil((today.getTime() - first) / (REFRESH_DAYS * DAY_MS));
+  const turn = Math.floor(today.getTime() / DAY_MS) % slices;
+  const start = first + turn * REFRESH_DAYS * DAY_MS;
+  // One day over, into the next slice, for the reason splitWindow overlaps its chunks.
+  const end = Math.min(start + REFRESH_DAYS * DAY_MS, today.getTime());
+  return { start: isoDate(new Date(start)), end: isoDate(new Date(end)) };
+}
+
+/**
  * Splits a window into consecutive chunks of at most `maxDays` days. Each chunk starts on
  * the day the previous one ended — the API's boundary handling is undocumented, so a
  * one-day overlap costs a few duplicate records (deduplicated by the caller) rather than
@@ -170,7 +197,7 @@ export function buildApiUrl({ start, end }: RecallWindow) {
 // match "Dollar Tree" and "toy" would match "Toyota". A bare "booster" is a hair dryer as
 // often as a seat.
 const CHILD_KEYWORDS =
-  /baby|infant|toddler|child|crib|stroller|teether|teething|nursery|bassinet|playpen|play yard|high ?chair|booster (?:seats?|cushions?)|car seat|pacifier|diaper|swaddle|bouncer|youth|sippy|bunk beds?\b|\bplush|\bdolls?\b|\btoys?\b|kids?\b/i;
+  /baby|infant|toddler|child|crib|stroller|teether|teething|nursery|bassinet|playpen|play yard|high ?chair|booster (?:seats?|cushions?)|car seat|pacifier|diaper|swaddle|bouncer|youth|sippy|bunk beds?\b|\bplush|\bdolls?\b|\btoys?\b|kids?\b|\bgirls\b|\bboys['’]|\b(?:boy|girl)['’]s\b/i;
 
 // Phrases that mention children without saying who the product is for: packaging and
 // warnings ("child-resistant", "keep children away") and harm ("child poisoning", "to young
@@ -204,8 +231,20 @@ const NOVELTY_CANDY = /\bcand(?:y|ies)\b(?! (?:makers?|machines?|canes?|apple))/
 // Companies that make children's products almost exclusively. Their recalls are kept even
 // when the text names no child audience or product type, as with MGA Entertainment's
 // Miniverse sets. Matched in the title, product names and description ("Crayola-branded").
+// Disney and Nickelodeon license more widely, but what they put characters on is for children.
 const CHILDREN_BRANDS =
-  /\b(?:MGA Entertainment|Mattel|Fisher-Price|Hasbro|Spin Master|VTech|LeapFrog|Melissa (?:&|and) Doug|LEGO|Little Tikes|Step2|Crayola|Hape|Playmobil|Radio Flyer)\b/;
+  /\b(?:Disney|Nickelodeon|MGA Entertainment|Mattel|Fisher-Price|Hasbro|Spin Master|VTech|LeapFrog|Melissa (?:&|and) Doug|LEGO|Little Tikes|Step2|Crayola|Hape|Playmobil|Radio Flyer)\b/;
+
+// Words that name a product type but mean an adult's as often as a child's: ski boots, work
+// shoes, men's hoodies, full-size ATVs. Alone they admit nothing; the recall has to say who it is
+// for as well. Without this one historical recall in five was an adult's.
+const ADULTS_TOO =
+  /\b(?:robes?|hoodies?|sweatshirts?|jackets?|coats?|(?:t-)?shirts?|leggings|pants|socks?|shoes?|sneakers?|sandals?|boots?|footwear|hats?|beanies?|clothing|apparel|garments?|dresses|skirts?|purses?|all-terrain vehicles?|ATVs?)\b/gi;
+// A type found only in the description is often a passing mention ("fits over ski boots", "a
+// bath", "sling seat"), so for these types it is not enough.
+const NOT_FROM_DESCRIPTION = new Set(['clothing', 'outdoor', 'bath', 'stroller']);
+// Adult tricycles, kick scooters and bicycle helmets, and ride-on mowers.
+const ADULT_PRODUCT = /\badults?\b|\bmowers?\b|\btractors?\b/i;
 
 // CPSC's own Hazards[].HazardType and .HazardTypeID come back empty on every record — same
 // as Products[].CategoryID above — so the category has to be derived from the hazard prose.
@@ -367,11 +406,13 @@ export function productTypes(recall: {
   productNames: (string | null)[];
   description: string | null;
 }): string[] {
-  const matching = (text: string) =>
-    PRODUCT_TYPES.filter(({ pattern }) => pattern.test(text)).map(({ tag }) => tag);
-  const named = matching([recall.title, ...recall.productNames].filter(Boolean).join(' '));
-  return named.length || !recall.description ? named : matching(recall.description);
+  const named = typesIn([recall.title, ...recall.productNames].filter(Boolean).join(' '));
+  return named.length || !recall.description ? named : typesIn(recall.description);
 }
+
+/** The product types a text names, in PRODUCT_TYPES order. */
+const typesIn = (text: string): string[] =>
+  PRODUCT_TYPES.filter(({ pattern }) => pattern.test(text)).map(({ tag }) => tag);
 
 /** Heading for a product type; an unknown slug falls back to itself, like hazardLabel. */
 export function productTypeLabel(tag: string): string {
@@ -393,18 +434,19 @@ export function isChildProduct(
   const hazardText = (item.Hazards ?? []).map(h => h.Name).join(' ');
   const allText = `${text} ${hazardText}`;
   if (ADULT_BED_RAILS.test(allText) && !CHILDRENS_BED_RAILS.test(allText)) return false;
-  const typed = productTypes({
-    title: item.Title,
-    productNames,
-    description: item.Description ?? null,
-  });
-  if (typed.length) return true;
-  return (
-    NOVELTY_CANDY.test([item.Title, ...productNames].filter(Boolean).join(' ')) ||
+  const named = [item.Title, ...productNames].filter(Boolean).join(' ');
+  if (
+    NOVELTY_CANDY.test(named) ||
     CHILD_REGULATIONS.test(allText) ||
     CHILDREN_BRANDS.test(text) ||
     CHILD_KEYWORDS.test(text.replace(NOT_AUDIENCE, ' '))
-  );
+  )
+    return true;
+  // Nothing says who it is for, so it takes a product that is a child's by itself: a crib, a
+  // rattle, or a dresser, which is here for its tip-over recalls.
+  if (ADULT_PRODUCT.test(named)) return false;
+  if (typesIn(named).length) return typesIn(named.replace(ADULTS_TOO, ' ')).length > 0;
+  return typesIn(item.Description ?? '').some(type => !NOT_FROM_DESCRIPTION.has(type));
 }
 
 /**
