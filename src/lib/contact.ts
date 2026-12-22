@@ -4,9 +4,17 @@ export type ContactSegment =
   | { type: 'email'; label: string; href: string }
   | { type: 'phone'; label: string; href: string };
 
-// Matches full URLs, bare www. domains, email addresses, or North American phone numbers.
-const CONTACT_TOKEN =
-  /(https?:\/\/[^\s<>()]+|www\.[^\s<>()]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\b\d{3})[-.\s]\d{3}[-.\s]\d{4}\b)/g;
+// Matches full URLs, www. and bare domains, email addresses, or North American phone numbers. CPSC
+// runs some numbers into the words around them ("at800-631-1272 from"), so only digits end one.
+const CONTACT_TOKEN = new RegExp(
+  [
+    String.raw`https?:\/\/[^\s<>()]+|www\.[^\s<>()]+`,
+    String.raw`[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`,
+    String.raw`(?<![\w@.-])(?:[a-zA-Z0-9][a-zA-Z0-9-]*\.)+(?:com|org|net|biz)(?:\.[a-z]{2})?\b(?:\/[^\s<>()]*)?`,
+    String.raw`(?:\+?1[-.\s]?)?(?:\(\d{3}\)|(?<!\d)\d{3}[-.\s])[-.\s]?\d{3}[-.\s]\d{4}(?!\d)`,
+  ].join('|'),
+  'gi'
+);
 
 const TRAILING_PUNCTUATION = /[.,;:!?)]+$/;
 
@@ -31,10 +39,10 @@ export function parseContactSegments(text: string): ContactSegment[] {
 
     if (/^https?:\/\//i.test(trimmed)) {
       segments.push({ type: 'url', label: trimmed, href: trimmed });
-    } else if (/^www\./i.test(trimmed)) {
-      segments.push({ type: 'url', label: trimmed, href: `https://${trimmed}` });
     } else if (trimmed.includes('@')) {
       segments.push({ type: 'email', label: trimmed, href: `mailto:${trimmed}` });
+    } else if (/[a-z]/i.test(trimmed)) {
+      segments.push({ type: 'url', label: trimmed, href: `https://${trimmed}` });
     } else {
       const digits = trimmed.replace(/[^\d+]/g, '');
       segments.push({ type: 'phone', label: trimmed, href: `tel:${digits}` });
@@ -54,10 +62,14 @@ export function parseContactSegments(text: string): ContactSegment[] {
   return segments;
 }
 
-/** Returns true when CPSC's injuries field describes actual incidents rather than "None reported". */
+// "The firm has received five reports of the handle breaking. No injuries have been reported." Not
+// "no serious injuries", "no other injuries" or none "in the United States", which leave some.
+const NO_INJURIES =
+  /\bno (?:(?:incidents|fires?) or )?injuries(?: or [\w ]+?)? have (?:been )?reported\b(?! in\b)/i;
+
+/** Whether CPSC's injuries field describes actual injuries, or incidents without saying nobody was hurt. */
 export function hasReportedInjuries(injuries: string | null | undefined): boolean {
-  if (!injuries) return false;
-  const normalized = injuries.trim().toLowerCase();
-  if (!normalized) return false;
-  return !/^(none|no\b[^.]*?(?:injur|incident|report))/i.test(normalized);
+  const text = injuries?.trim();
+  if (!text || NO_INJURIES.test(text)) return false;
+  return !/^(?:none|no\b[^.]*?(?:injur|incident|report))/i.test(text);
 }

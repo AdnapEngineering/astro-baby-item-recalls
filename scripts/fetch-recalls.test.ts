@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CpscUnavailableError, RecallSchemaError } from '../src/lib/recalls';
-import { CHUNK_PAUSE_MS, fetchRecallsWithRetry, fetchWindowWithRetry } from './fetch-recalls';
+import {
+  CHUNK_PAUSE_MS,
+  fetchRecallsWithRetry,
+  fetchWindowWithRetry,
+  MAX_REJECTED,
+} from './fetch-recalls';
 
 const recall = { RecallID: 1, Title: 'Acme Recalls Cribs', RecallDate: '2026-09-10T00:00:00' };
 
@@ -41,13 +46,13 @@ function setup(...responses: (Response | Error)[]) {
 describe('fetchRecallsWithRetry', () => {
   it('returns parsed recalls on the first good response', async () => {
     const { run, fetchImpl } = setup(json([recall]));
-    expect(await run()).toEqual([recall]);
+    expect((await run()).items).toEqual([recall]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it("retries CPSC's error record, backing off, until a good response", async () => {
     const { run, sleep } = setup(json(cpscError), json(cpscError), json([recall]));
-    expect(await run()).toEqual([recall]);
+    expect((await run()).items).toEqual([recall]);
     expect(sleep.mock.calls).toEqual([[10], [20]]);
   });
 
@@ -68,14 +73,14 @@ describe('fetchRecallsWithRetry', () => {
   });
 
   it('does not retry a schema mismatch', async () => {
-    const { run, fetchImpl } = setup(json([{ RecallID: 'not-a-number' }]), json([recall]));
+    const { run, fetchImpl } = setup(json({ recalls: [] }), json([recall]));
     await expect(run()).rejects.toThrow(RecallSchemaError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('takes a 403 for a refusal that will pass, and retries it', async () => {
     const { run } = setup(new Response('Access Denied', { status: 403 }), json([recall]));
-    expect(await run()).toHaveLength(1);
+    expect((await run()).items).toHaveLength(1);
   });
 
   it('does not retry a client error', async () => {
@@ -104,7 +109,7 @@ describe('fetchWindowWithRetry', () => {
             { ...recall, RecallID: 3 },
           ])
     );
-    const items = await fetchWindowWithRetry(window, options(fetchImpl));
+    const { items } = await fetchWindowWithRetry(window, options(fetchImpl));
 
     expect(
       fetchImpl.mock.calls.map(([url]) =>
@@ -122,6 +127,27 @@ describe('fetchWindowWithRetry', () => {
     const fetchImpl = vi.fn(async () => json([recall]));
     await fetchWindowWithRetry(window, { ...options(fetchImpl), sleep });
     expect(sleep.mock.calls).toEqual([[CHUNK_PAUSE_MS]]); // once, between the two
+  });
+
+  it('returns a record it cannot read beside the recalls, once though two chunks hold it', async () => {
+    const broken = { ...recall, RecallID: 9, Title: null };
+    const fetchImpl = vi.fn(async () => json([recall, broken]));
+    const { items, rejected } = await fetchWindowWithRetry(window, options(fetchImpl));
+    expect(items).toEqual([recall]);
+    expect(rejected.map(({ id }) => id)).toEqual([9]);
+  });
+
+  it.each([
+    ['more than a slip or two', [recall, ...Array(MAX_REJECTED + 1).keys()]],
+    ['every record there is', [0]],
+  ])('fails when it cannot read %s, as CPSC has changed its format', async (_, records) => {
+    const body = records.map(record =>
+      typeof record === 'number' ? { ...recall, RecallID: record + 10, Title: null } : record
+    );
+    const fetchImpl = vi.fn(async () => json(body));
+    await expect(fetchWindowWithRetry(window, options(fetchImpl))).rejects.toThrow(
+      RecallSchemaError
+    );
   });
 
   it('fails the whole window if one chunk never succeeds', async () => {

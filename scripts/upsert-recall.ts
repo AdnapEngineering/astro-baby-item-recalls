@@ -85,10 +85,9 @@ export async function upsertRecall(
     Name ? [{ recallId: item.RecallID, name: Name }] : []
   );
   if (hazardRows.length) childWrites.push(db.insert(hazards).values(hazardRows));
-  const optionRows = (item.RemedyOptions ?? []).map(o => ({
-    recallId: item.RecallID,
-    option: o.Option,
-  }));
+  const optionRows = (item.RemedyOptions ?? []).flatMap(({ Option }) =>
+    Option ? [{ recallId: item.RecallID, option: Option }] : []
+  );
   if (optionRows.length) childWrites.push(db.insert(remedyOptions).values(optionRows));
 
   const [upserted] = await db.batch([upsert, ...childWrites]);
