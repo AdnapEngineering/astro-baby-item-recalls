@@ -101,7 +101,7 @@ Both are optional locally — without `DATABASE_URL` the client falls back to a 
 
 For an existing database, apply the files in [`src/db/migrations/`](src/db/migrations/) in order, once each, **before** deploying the code that needs them — the ingest and the build both fail against a database missing a column the schema declares. Then run a wider ingest, such as `INGEST_DAYS=200 npm run ingest`, to fill the new columns (product identifiers, the full photo list, company names) for existing recalls in that date window. Recalls outside the window keep working: they show their single stored photo. `0003_recall_source.sql` adds `source`, defaulting existing rows to `cpsc`; it needs no re-ingest.
 
-Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows and the slider's strip) and `public/photos/` (the slider) have them; "View full size" opens CPSC's original. The deploy workflow runs `npm run photos` before building and caches both folders between runs; without it (local and fixture builds) pages show the originals.
+Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows and the slider's strip) and `public/photos/` (the slider) have them; "View full size" opens CPSC's original in a viewer that can zoom in and step through the photos. The deploy workflow runs `npm run photos` before building and caches both folders between runs; without it (local and fixture builds) pages show the originals.
 
 ```bash
 npm run dev      # dev server
