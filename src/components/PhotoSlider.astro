@@ -123,29 +123,40 @@ const many = photos.length > 1;
       </p>
     </noscript>
 
+    {/* Nearly the whole screen, so a photo is larger here than on the page. "Zoom in" goes past
+        that, and the photo then scrolls inside its box. */}
     <dialog class="modal" aria-label="Full size product photo" data-lightbox>
-      <div class="modal-box max-w-4xl bg-base-100 p-4">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <p class="text-sm font-medium text-base-content/70" data-lightbox-title />
+      <div class="modal-box flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-none flex-col gap-2 bg-base-100 p-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" class="btn btn-sm" data-lightbox-zoom>
+            Zoom in
+          </button>
           <form method="dialog">
             <button type="submit" class="btn btn-sm btn-outline">
               Close
             </button>
           </form>
         </div>
-        <figure class="rounded-box bg-base-300 p-2">
-          <img
-            src=""
-            alt=""
-            class="mx-auto max-h-[75vh] max-w-full object-contain"
-            data-lightbox-img
-          />
-          <figcaption
-            class="mt-2 text-center text-sm text-base-content/80"
-            data-lightbox-caption
-            hidden
-          />
-        </figure>
+        <div
+          class="photo-stage relative flex min-h-48 flex-1 overflow-auto overscroll-contain rounded-box bg-base-300"
+          data-lightbox-stage
+        >
+          <img src="" alt="" data-lightbox-img />
+        </div>
+        <div class="text-center text-sm" aria-live="polite" aria-atomic="true">
+          <p class="font-medium" data-lightbox-title></p>
+          <p class="text-base-content/80" data-lightbox-caption hidden></p>
+        </div>
+        {many && (
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" class="btn btn-sm" data-lightbox-prev>
+              <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
+            </button>
+            <button type="button" class="btn btn-sm" data-lightbox-next>
+              Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        )}
       </div>
       <form method="dialog" class="modal-backdrop">
         <button type="submit">Close</button>
@@ -160,6 +171,24 @@ const many = photos.length > 1;
   }
   .photo-track [data-slide-img].is-zoomable {
     cursor: zoom-in;
+  }
+  /* Fitted to the box, enlarging a small photo to fill it. */
+  .photo-stage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    cursor: zoom-in;
+  }
+  /* Zoomed: the script sets the width. Auto margins centre it without cutting off its top left. */
+  .photo-stage[data-zoomed] img {
+    position: static;
+    flex: none;
+    margin: auto;
+    max-width: none;
+    height: auto;
+    cursor: zoom-out;
   }
   button[aria-disabled='true'] {
     cursor: default;
@@ -188,6 +217,10 @@ const many = photos.length > 1;
     const slideImages = Array.from(slider.querySelectorAll<HTMLImageElement>('[data-slide-img]'));
     const lightbox = slider.querySelector<HTMLDialogElement>('[data-lightbox]');
     const lightboxImg = slider.querySelector<HTMLImageElement>('[data-lightbox-img]');
+    const lightboxStage = slider.querySelector<HTMLElement>('[data-lightbox-stage]');
+    const lightboxZoom = slider.querySelector<HTMLButtonElement>('[data-lightbox-zoom]');
+    const lightboxPrev = slider.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
+    const lightboxNext = slider.querySelector<HTMLButtonElement>('[data-lightbox-next]');
     const lightboxTitle = slider.querySelector<HTMLElement>('[data-lightbox-title]');
     const lightboxCaption = slider.querySelector<HTMLElement>('[data-lightbox-caption]');
 
@@ -197,6 +230,10 @@ const many = photos.length > 1;
     const current = () =>
       count <= 1 || track.clientWidth === 0 ? 0 : Math.round(track.scrollLeft / track.clientWidth);
     let shown = -1;
+    // Where the slider is or is heading. A second quick press on Next counts from here, since the
+    // scroll position is still on its way.
+    let target = 0;
+    let settle: number | undefined;
 
     const update = () => {
       const index = Math.min(count - 1, Math.max(0, current()));
@@ -213,9 +250,9 @@ const many = photos.length > 1;
       });
     };
 
-    const goTo = (index: number) => {
-      const clamped = Math.min(count - 1, Math.max(0, index));
-      track.scrollTo({ left: clamped * track.clientWidth });
+    const goTo = (index: number, behavior: ScrollBehavior = 'auto') => {
+      target = Math.min(count - 1, Math.max(0, index));
+      track.scrollTo({ left: target * track.clientWidth, behavior });
     };
 
     // The page draws a smaller copy; "full size" means CPSC's original, where the print on a
@@ -236,10 +273,45 @@ const many = photos.length > 1;
       original.src = url;
     };
 
-    const openLightbox = (index: number) => {
-      if (!lightbox || !lightboxImg) return;
+    /** Draws the photo fitted, or zoomed with the point `at` (0 to 1 each way) in the middle. */
+    const draw = (zoomed: boolean, at = { x: 0.5, y: 0.5 }) => {
+      if (!lightboxImg || !lightboxStage || !lightboxZoom) return;
+      const { naturalWidth, naturalHeight } = lightboxImg;
+      if (zoomed && !naturalWidth) return;
+      lightboxStage.toggleAttribute('data-zoomed', zoomed);
+      lightboxZoom.textContent = zoomed ? 'Zoom out' : 'Zoom in';
+      if (!zoomed) {
+        lightboxImg.style.width = '';
+        // Only a box that scrolls needs to be reachable from the keyboard.
+        for (const name of ['tabindex', 'role', 'aria-label']) lightboxStage.removeAttribute(name);
+        return;
+      }
+      lightboxStage.tabIndex = 0;
+      lightboxStage.setAttribute('role', 'group');
+      lightboxStage.setAttribute('aria-label', 'Zoomed photo; scroll to see the rest');
+      const fitted = Math.min(
+        lightboxStage.offsetWidth / naturalWidth,
+        lightboxStage.offsetHeight / naturalHeight
+      );
+      // Twice the fitted size, or the photo's own size if that is larger still.
+      lightboxImg.style.width = `${naturalWidth * Math.max(1, fitted * 2)}px`;
+      lightboxStage.scrollTo({
+        left: at.x * lightboxImg.offsetWidth - lightboxStage.clientWidth / 2,
+        top: at.y * lightboxImg.offsetHeight - lightboxStage.clientHeight / 2,
+      });
+    };
+    const isZoomed = () => lightboxStage?.hasAttribute('data-zoomed') ?? false;
+    /** The point of a zoomed photo now in the middle, to keep it there when the size changes. */
+    const middle = () => ({
+      x: (lightboxStage!.scrollLeft + lightboxStage!.clientWidth / 2) / lightboxStage!.scrollWidth,
+      y: (lightboxStage!.scrollTop + lightboxStage!.clientHeight / 2) / lightboxStage!.scrollHeight,
+    });
+
+    const showInLightbox = (index: number) => {
+      if (!lightboxImg) return;
       const img = slideImages[index];
       if (!img) return;
+      draw(false);
       showOriginal(img);
       lightboxImg.alt = img.alt;
       if (lightboxTitle) {
@@ -250,22 +322,67 @@ const many = photos.length > 1;
         lightboxCaption.textContent = caption;
         lightboxCaption.hidden = !caption;
       }
-      lightbox.showModal();
+      lightboxPrev?.setAttribute('aria-disabled', String(index === 0));
+      lightboxNext?.setAttribute('aria-disabled', String(index === count - 1));
     };
 
-    prev?.addEventListener('click', () => goTo(current() - 1));
-    next?.addEventListener('click', () => goTo(current() + 1));
+    const openLightbox = (index: number) => {
+      if (!slideImages[index]) return;
+      showInLightbox(index);
+      lightbox?.showModal();
+    };
+
+    // The slider behind moves along, so closing leaves the visitor on the photo they were viewing.
+    const stepLightbox = (step: number) => {
+      const from = target;
+      goTo(target + step, 'instant');
+      if (target !== from) showInLightbox(target);
+    };
+
+    prev?.addEventListener('click', () => goTo(target - 1));
+    next?.addEventListener('click', () => goTo(target + 1));
     thumbs.forEach((thumb, index) => {
       thumb.addEventListener('click', () => goTo(index));
     });
-    zoomButton?.addEventListener('click', () => openLightbox(current()));
+    zoomButton?.addEventListener('click', () => openLightbox(target));
     slideImages.forEach((img, index) => {
       img.classList.add('is-zoomable');
-      img.addEventListener('click', () => openLightbox(index));
+      img.addEventListener('click', () => {
+        goTo(index);
+        openLightbox(index);
+      });
     });
+    lightboxPrev?.addEventListener('click', () => stepLightbox(-1));
+    lightboxNext?.addEventListener('click', () => stepLightbox(1));
+    lightboxZoom?.addEventListener('click', () => draw(!isZoomed()));
+    // Tapping the photo zooms in on that spot, such as the label in a corner.
+    lightboxImg?.addEventListener('click', event => {
+      if (isZoomed()) return draw(false);
+      const { clientWidth, clientHeight, naturalWidth, naturalHeight } = lightboxImg;
+      const fitted = Math.min(clientWidth / naturalWidth, clientHeight / naturalHeight);
+      const along = (offset: number, box: number, size: number) =>
+        Math.min(1, Math.max(0, (offset - (box - size) / 2) / size));
+      draw(true, {
+        x: along(event.offsetX, clientWidth, naturalWidth * fitted),
+        y: along(event.offsetY, clientHeight, naturalHeight * fitted),
+      });
+    });
+    // The original may arrive, or the screen turn, while the photo is zoomed.
+    const redraw = () => isZoomed() && draw(true, middle());
+    lightboxImg?.addEventListener('load', redraw);
+    window.addEventListener('resize', redraw);
 
     if (count > 1) {
-      track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+      track.addEventListener(
+        'scroll',
+        () => {
+          requestAnimationFrame(update);
+          // Once it comes to rest, wherever a swipe left it is the place to count from.
+          window.clearTimeout(settle);
+          settle = window.setTimeout(() => (target = current()), 150);
+        },
+        { passive: true }
+      );
       if (thumbsWrap) thumbsWrap.hidden = false;
     }
 

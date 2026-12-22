@@ -313,7 +313,7 @@ export default function RecallSearch({
       )}
 
       <p id="search-help" hidden={!ready || loadFailed} className="mb-3 text-sm">
-        Results update as you type or choose a filter.
+        Results update as you type, closest matches first.
       </p>
       <noscript>
         <p className="mb-4">
