@@ -333,6 +333,7 @@ describe('isChildProduct', () => {
     ['Acme Recalls Crib', null],
     // No word for whom, but products parents need to know about.
     ['Little Passports Recalls Science Kits Due to Burn Hazard', null],
+    ['Boxine U.S. Recalls tonies Blocks Due to Magnet Ingestion Hazard', null],
     ['BCI Burke Recalls Playground Merry-Go-Rounds Due to Crush Hazard', null],
     ['Playworld Systems Recalls Unity Teeter Tunnels', 'Installed on playgrounds since 2016.'],
     ['Super Jumper Recalls Trampolines Due to Fall Hazard', null],

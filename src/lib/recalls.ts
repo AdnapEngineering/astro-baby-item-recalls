@@ -234,7 +234,7 @@ const NOVELTY_CANDY = /\bcand(?:y|ies)\b(?! (?:makers?|machines?|canes?|apple))/
 // Miniverse sets. Matched in the title, product names and description ("Crayola-branded").
 // Disney and Nickelodeon license more widely, but what they put characters on is for children.
 const CHILDREN_BRANDS =
-  /\b(?:Disney|Nickelodeon|MGA Entertainment|Mattel|Fisher-Price|Hasbro|Spin Master|VTech|LeapFrog|Melissa (?:&|and) Doug|LEGO|Little Tikes|Step2|Crayola|Hape|Playmobil|Radio Flyer)\b/;
+  /\b(?:Disney|Nickelodeon|MGA Entertainment|Mattel|Fisher-Price|Hasbro|Spin Master|VTech|LeapFrog|Melissa (?:&|and) Doug|LEGO|Little Tikes|Step2|Crayola|Hape|Playmobil|Radio Flyer|[Tt]onies)\b/;
 
 // Words that name a product type but mean an adult's as often as a child's: ski boots, work
 // shoes, men's hoodies, full-size ATVs. Alone they admit nothing; the recall has to say who it is
