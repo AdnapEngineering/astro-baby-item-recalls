@@ -1,6 +1,6 @@
-Licences for the product type icons in CategoryIcon.astro. The comment above each icon there names
-the set it comes from. Each was changed only by joining its shapes into one path and, for IconPark,
-halving its 48x48 grid to 24x24. The hazard icons are this project's own.
+Licences for the icons in CategoryIcon.astro. The comment above each icon there names the set it
+comes from. Each was changed only by joining its shapes into one path and, for IconPark, halving its
+48x48 grid to 24x24. The tip-over icon is also tilted and shrunk, with a floor added.
 
 ==============================================================================
 Hugeicons (free set), https://hugeicons.com
