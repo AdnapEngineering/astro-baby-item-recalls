@@ -19,6 +19,7 @@ export function toSearchEntry(detail: RecallDetail): SearchEntry {
     detail.soldAt,
     ...detail.companyNames,
     detail.recallNumber,
+    // Last, where search.ts looks for them: a recall found only by these ranks below the rest.
     ...detail.hazardTags.map(tag => tag.label),
     ...detail.productTypes.map(type => type.label),
   ]
