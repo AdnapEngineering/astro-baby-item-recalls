@@ -10,7 +10,8 @@
    - --size-field sets field and button height to 2.75rem (0.275rem x 10), so a search box
      and its button sit flush and every button clears the 44px touch-target size.
    - neutral is a little darker, as autumn's is only 3.85:1 behind the count badges' text and
-     text that size needs 4.5:1. */
+     text that size needs 4.5:1.
+   - --lift-tint is this site's own: the glow under a hovered card, here primary at 45%. */
 @plugin "daisyui/theme" {
   name: 'autumn';
   default: true;
@@ -19,6 +20,26 @@
   --color-base-300: oklch(89.107% 0 0);
   --color-neutral: oklch(48% 0.037 51.902);
   --size-field: 0.275rem;
+  --lift-tint: oklch(40.723% 0.161 17.53 / 0.45);
+}
+
+/* The dark theme. Not in use yet: nothing sets data-theme, and without prefersdark it does not
+   follow the device. What it leaves out comes from autumn above, which stays the default.
+   - Cards are lighter than the page, as in autumn, since shadows hardly show on a dark one.
+   - Text is off-white and the page not quite black: pure white on black seems to glow and blur
+     for many people with astigmatism.
+   - Primary keeps autumn's hue but is light, with dark text on it. Autumn's own is 1.64:1 on a
+     dark card, where a link needs 4.5:1. */
+@plugin "daisyui/theme" {
+  name: 'autumn-dark';
+  color-scheme: dark;
+  --color-base-100: oklch(25% 0 0);
+  --color-base-200: oklch(19% 0 0);
+  --color-base-300: oklch(35% 0 0);
+  --color-base-content: oklch(93% 0 0);
+  --color-primary: oklch(78% 0.11 17.53);
+  --color-primary-content: oklch(20% 0.05 17.53);
+  --lift-tint: oklch(0% 0 0 / 0.6);
 }
 
 @layer base {
@@ -80,6 +101,14 @@
   --input-color: var(--color-base-content);
 }
 
+/* daisyUI mixes black into a hovered link, which on a dark page takes it below 4.5:1. Mixing in
+   the text colour moves it away from the page in either theme. */
+@media (hover: hover) {
+  .link-primary:hover {
+    color: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content));
+  }
+}
+
 /* daisyUI's placeholder text is 3.5:1; it holds the search examples, so it gets the 4.5:1 of any
    other text. Still lighter than what someone types. */
 .input::placeholder {
@@ -113,6 +142,12 @@ a.badge {
   white-space: normal;
 }
 
+/* aria-disabled buttons stay in the tab order, such as Previous on the first photo, so they have to
+   be visible. daisyUI's 20% text is about 1.5:1; this still reads as inactive on its flat fill. */
+.btn[aria-disabled='true'] {
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+}
+
 /* Lets long labels wrap at narrow widths instead of overflowing; --size is daisyUI's own
    height for the button's size (btn-sm, btn-lg…), kept as the minimum. */
 .btn {
@@ -143,9 +178,7 @@ a[target='_blank']::after {
 :root {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --lift-shadow:
-    0 12px 28px -12px color-mix(in oklab, var(--color-primary) 45%, transparent),
-    0 2px 6px rgb(0 0 0 / 0.06);
+  --lift-shadow: 0 12px 28px -12px var(--lift-tint), 0 2px 6px rgb(0 0 0 / 0.06);
 }
 
 /* Cross-document view transitions: a short cross-fade between pages, no JavaScript. The
@@ -454,6 +487,20 @@ a[target='_blank']::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Browsers leave backgrounds out when printing, so the dark theme's pale text would be on white
+   paper. Autumn's colours again, for someone printing a recall for a sitter or a day care. */
+@media print {
+  :root {
+    color-scheme: light;
+    --color-base-100: oklch(100% 0 0);
+    --color-base-200: oklch(95.814% 0 0);
+    --color-base-300: oklch(89.107% 0 0);
+    --color-base-content: oklch(19.162% 0 0);
+    --color-primary: oklch(40.723% 0.161 17.53);
+    --color-primary-content: oklch(88.144% 0.032 17.53);
   }
 }
 

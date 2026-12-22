@@ -23,12 +23,24 @@ const routes = [
 ];
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
+const themes = ['autumn', 'autumn-dark'] as const;
+
+/** Shows the page in a theme, or its own if null. Skips the fades, so colours can be read at once. */
+const setTheme = (page: Page, theme: (typeof themes)[number] | null) =>
+  page.evaluate(name => {
+    if (name) document.documentElement.dataset.theme = name;
+    else delete document.documentElement.dataset.theme;
+    void document.body.offsetHeight; // Works out the new styles, which starts the fades.
+    for (const fade of document.getAnimations()) if (fade instanceof CSSTransition) fade.finish();
+  }, theme);
+
 /**
- * Runs axe once the page's CSS animations have finished. Headings, tiles and rows fade in on
- * load, and a scan taken mid-fade measures half-transparent text against a half-transparent
- * card, so slower CI machines reported contrast failures in colours the page never settles
- * on. Animations that never finish are skipped so the wait always ends: infinite ones (a loading
- * spinner), and those tied to scrolling, which daisyUI runs while a dialog is open.
+ * Runs axe once the page's CSS animations have finished, then checks contrast again in the dark
+ * theme. Headings, tiles and rows fade in on load, and a scan taken mid-fade measures
+ * half-transparent text against a half-transparent card, so slower CI machines reported contrast
+ * failures in colours the page never settles on. Animations that never finish are skipped so the
+ * wait always ends: infinite ones (a loading spinner), and those tied to scrolling, which daisyUI
+ * runs while a dialog is open.
  */
 async function scan(page: Page) {
   await page.evaluate(() =>
@@ -45,21 +57,29 @@ async function scan(page: Page) {
   );
   // axe does not judge contrast over a background image, or where something it cannot see through
   // overlaps: it lists the text as "incomplete" and passes the page. daisyUI gives every badge,
-  // button and alert a texture (unseen in this theme), so each went unchecked. All that is taken
-  // away here is invisible, but for the hero's gradient, which is replaced by its darkest colour.
+  // button and alert a texture (unseen in these themes), so each went unchecked. All that is taken
+  // away here is invisible, but for the hero's gradients, which are replaced by one colour further
+  // from the page's than any spot in them.
   const plain = await page.addStyleTag({
     content: `
       .badge, .btn, .alert, .select { background-image: none !important }
       .tile::before { content: none !important }
       .modal-backdrop { display: none !important }
-      .hero-wash { background: color-mix(in oklab, var(--color-secondary) 22%,
-        color-mix(in oklab, var(--color-primary) 9%, var(--color-base-200))) !important }`,
+      .hero-wash { background: color-mix(in oklab, var(--color-accent) 18%,
+        color-mix(in oklab, var(--color-secondary) 22%,
+        color-mix(in oklab, var(--color-primary) 9%, var(--color-base-200)))) !important }`,
   });
-  const { violations, incomplete } = await new AxeBuilder({ page }).withTags(tags).analyze();
+  const light = await new AxeBuilder({ page }).withTags(tags).analyze();
+  // Only colours change with the theme, so the other rules need no second run.
+  await setTheme(page, 'autumn-dark');
+  const dark = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+  await setTheme(page, null);
   await plain.evaluate(style => (style as unknown as HTMLStyleElement).remove());
+
   // Whatever else it could not judge fails, except lone symbols such as the arrows on buttons, and
   // text partly scrolled out of sight, which is judged where it is in full view.
-  const unjudged = incomplete
+  const unjudged = [light, dark]
+    .flatMap(({ incomplete }) => incomplete)
     .filter(rule => rule.id === 'color-contrast')
     .flatMap(rule => rule.nodes)
     .filter(
@@ -69,8 +89,37 @@ async function scan(page: Page) {
         )
     )
     .map(node => ({ unjudged: node.any[0]?.data?.messageKey, html: node.html }));
-  return { violations: [...violations, ...unjudged] };
+  return {
+    violations: [
+      ...light.violations,
+      ...dark.violations.map(violation => ({ theme: 'dark', ...violation })),
+      ...unjudged,
+    ],
+  };
 }
+
+/** The contrast of an element's text, or its placeholder's, with what is behind it. */
+const contrast = (locator: Locator, pseudo?: string) =>
+  locator.evaluate((element, pseudo) => {
+    // Painted on a canvas, to get any colour format as RGB and see-through ones over what is behind.
+    const paint = document.createElement('canvas').getContext('2d')!;
+    const luminance = (...layers: string[]) => {
+      for (const layer of layers) {
+        paint.fillStyle = layer;
+        paint.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map(value =>
+        value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4
+      );
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const surfaces: string[] = [];
+    for (let box: Element | null = element; box; box = box.parentElement)
+      surfaces.unshift(getComputedStyle(box).backgroundColor);
+    const behind = luminance(...surfaces);
+    const text = luminance(...surfaces, getComputedStyle(element, pseudo).color);
+    return (Math.max(behind, text) + 0.05) / (Math.min(behind, text) + 0.05);
+  }, pseudo);
 
 for (const route of routes) {
   test(`accessible landmarks, contrast and reflow: /${route}`, async ({ page }) => {
@@ -118,38 +167,85 @@ for (const route of routes) {
   });
 }
 
-test('placeholder text is dark enough to read', async ({ page }) => {
-  for (const [route, count] of [
-    ['', 1],
-    ['recalls/', 1],
-    ['my-gear/', 3],
-  ] as const) {
-    await page.goto(route);
-    const fields = page.getByPlaceholder('e.g.');
-    await expect(fields).toHaveCount(count);
-    await expect(fields.first()).toBeVisible();
-    // axe checks only what a field holds. Painted on a canvas to get any colour format as RGB.
-    const ratios = await fields.evaluateAll(inputs =>
-      inputs.map(input => {
-        const paint = document.createElement('canvas').getContext('2d')!;
-        const luminance = (...layers: string[]) => {
-          for (const layer of layers) {
-            paint.fillStyle = layer;
-            paint.fillRect(0, 0, 1, 1);
-          }
-          const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map(value =>
-            value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4
-          );
-          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-        };
-        const field = getComputedStyle(input).backgroundColor;
-        const behind = luminance(field);
-        const text = luminance(field, getComputedStyle(input, '::placeholder').color);
-        return (Math.max(behind, text) + 0.05) / (Math.min(behind, text) + 0.05);
-      })
-    );
-    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
-  }
+// What axe does not check: placeholders, inactive buttons, and colours that show only on hover.
+for (const theme of themes) {
+  test(`placeholders, inactive buttons and hovered links are readable: ${theme}`, async ({
+    page,
+  }) => {
+    for (const [route, count] of [
+      ['', 1],
+      ['recalls/', 1],
+      ['my-gear/', 3],
+    ] as const) {
+      await page.goto(route);
+      await setTheme(page, theme);
+      const fields = page.getByPlaceholder('e.g.');
+      await expect(fields).toHaveCount(count);
+      await expect(fields.first()).toBeVisible();
+      for (const field of await fields.all())
+        expect(await contrast(field, '::placeholder')).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Exempt from WCAG's 4.5:1, but it takes keyboard focus, so it has to be seen.
+    await page.goto('recalls/1/');
+    await setTheme(page, theme);
+    const inactive = page.getByRole('button', { name: 'Previous photo' });
+    await expect(inactive).toHaveAttribute('aria-disabled', 'true');
+    expect(await contrast(inactive)).toBeGreaterThanOrEqual(3);
+
+    await page.goto('products/');
+    await setTheme(page, theme);
+    // On the page itself, and on the footer, the surface nearest a link's colour in both themes.
+    for (const name of ['searching', /^National Highway/]) {
+      const link = page.getByRole('link', { name });
+      const color = () => link.evaluate(element => getComputedStyle(element).color);
+      const before = await color();
+      await link.hover();
+      await expect.poll(color).not.toBe(before);
+      expect(await contrast(link)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
+test('a page in the dark theme prints in the light one', async ({ page }) => {
+  await page.goto('recalls/1/');
+  const link = page.getByRole('link', { name: 'Company contact details' });
+  const colors = () =>
+    link.evaluate(element => [
+      getComputedStyle(element).color,
+      getComputedStyle(document.body).color,
+      getComputedStyle(document.documentElement).colorScheme,
+    ]);
+  const light = await colors();
+  await setTheme(page, 'autumn-dark');
+  const dark = await colors();
+  dark.forEach((color, i) => expect(color).not.toBe(light[i]));
+  await page.emulateMedia({ media: 'print' });
+  expect(await colors()).toEqual(light);
+});
+
+test('photos stay on white in the dark theme, see-through ones too', async ({ page }) => {
+  await smallOriginals(page);
+  await page.goto('recalls/');
+  await setTheme(page, 'autumn-dark');
+  const white = 'rgb(255, 255, 255)';
+  const row = page.getByRole('main').getByRole('listitem').first();
+  await expect(row.getByRole('img')).toHaveCSS('background-color', white);
+
+  await page.goto('recalls/2/');
+  await setTheme(page, 'autumn-dark');
+  await expect(page.getByRole('button', { name: 'Show photo 1 of 2' })).toHaveCSS(
+    'background-color',
+    white
+  );
+  await page.getByRole('button', { name: 'View full size' }).click();
+  const enlarged = page.getByRole('dialog').getByRole('img');
+  await expect(enlarged).toHaveAttribute('src', ORIGINAL(1));
+  await expect(enlarged).toHaveCSS('background-color', white);
+  // Behind the photo and no more: its box is the photo's shape, not the whole viewer.
+  await expect
+    .poll(() => enlarged.evaluate(img => img.clientWidth / img.clientHeight))
+    .toBeCloseTo(390 / 260, 1);
 });
 
 test('search is keyboard operable and announces results without moving focus', async ({ page }) => {

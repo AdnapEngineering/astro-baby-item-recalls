@@ -117,6 +117,8 @@ export async function buildPhotos(
             // Applies the camera's orientation tag, which the WebP does not carry over.
             .autoOrient()
             .resize(width, height, { fit: 'inside', withoutEnlargement: true })
+            // One photo in five has a see-through background, and dark products vanish on a dark page.
+            .flatten({ background: '#fff' })
             .webp({ quality })
             .toBuffer();
           await writeFile(join(publicDir, copy, name), image);

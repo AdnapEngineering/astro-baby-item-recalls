@@ -59,8 +59,8 @@ jobs:
           path: |
             public/thumbs
             public/photos
-          key: photos-${{ github.run_id }}
-          restore-keys: photos-
+          key: photos-v2-${{ github.run_id }}
+          restore-keys: photos-v2-
 
       # Skips any photo that fails to download, so a broken CPSC image never stops a deploy;
       # its page shows the original photo instead.
@@ -79,7 +79,7 @@ jobs:
           path: |
             public/thumbs
             public/photos
-          key: photos-${{ github.run_id }}
+          key: photos-v2-${{ github.run_id }}
 
       - name: Build with Astro
         run: npm run build
