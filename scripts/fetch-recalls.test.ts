@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CpscUnavailableError, RecallSchemaError } from '../src/lib/recalls';
-import { fetchRecallsWithRetry, fetchWindowWithRetry } from './fetch-recalls';
+import { CHUNK_PAUSE_MS, fetchRecallsWithRetry, fetchWindowWithRetry } from './fetch-recalls';
 
 const recall = { RecallID: 1, Title: 'Acme Recalls Cribs', RecallDate: '2026-09-10T00:00:00' };
 
@@ -73,6 +73,11 @@ describe('fetchRecallsWithRetry', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('takes a 403 for a refusal that will pass, and retries it', async () => {
+    const { run } = setup(new Response('Access Denied', { status: 403 }), json([recall]));
+    expect(await run()).toHaveLength(1);
+  });
+
   it('does not retry a client error', async () => {
     const { run, fetchImpl } = setup(new Response('nope', { status: 404 }), json([recall]));
     await expect(run()).rejects.toThrow(/CPSC request failed: HTTP 404/);
@@ -110,6 +115,13 @@ describe('fetchWindowWithRetry', () => {
       ['2026-09-14', '2026-09-20'],
     ]);
     expect(items.map(i => i.RecallID)).toEqual([1, 2, 3]);
+  });
+
+  it('waits between chunks, so a backfill does not get the sender refused', async () => {
+    const sleep = vi.fn(async () => {});
+    const fetchImpl = vi.fn(async () => json([recall]));
+    await fetchWindowWithRetry(window, { ...options(fetchImpl), sleep });
+    expect(sleep.mock.calls).toEqual([[CHUNK_PAUSE_MS]]); // once, between the two
   });
 
   it('fails the whole window if one chunk never succeeds', async () => {
