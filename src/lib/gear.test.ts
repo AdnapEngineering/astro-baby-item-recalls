@@ -12,7 +12,8 @@ import {
 } from './gear';
 import type { SearchEntry } from './search';
 
-const entry = (haystack: string) => ({ haystack: haystack.toLowerCase() }) as SearchEntry;
+const entry = (title: string) =>
+  ({ title, text: '', hazardTags: [], productTypes: [] }) as unknown as SearchEntry;
 
 const SNUGRIDE = entry("Graco Children's Products, Inc. recalls Graco Snugride car seats AC-123");
 const GRACO_SWING = entry('Graco recalls Glider infant swings, sold for $35');
@@ -25,6 +26,11 @@ const find = (brand: string, product = '', model = '') =>
   matchGear(ALL, gearItem(brand, product, model));
 
 describe('matchGear', () => {
+  it('finds a brand whose small words the index leaves out', () => {
+    const recall = { ...SHAPED, text: 'sold by out box co' };
+    expect(matchGear([recall], gearItem('Out of the Box', '', '')).possible).toEqual([recall]);
+  });
+
   it('separates a model match from a similar product, and counts the rest of the brand', () => {
     expect(find('Graco', 'car seat', 'SnugRide')).toEqual({
       likely: [SNUGRIDE],
