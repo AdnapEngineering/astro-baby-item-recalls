@@ -1,4 +1,4 @@
-import { withinOneEdit, type SearchEntry } from './search';
+import { FILLER as UNSEARCHED, withinOneEdit, type SearchEntry } from './search';
 
 // The My Gear island imports this, so like search.ts it must not reach recalls.ts or zod.
 
@@ -71,10 +71,11 @@ const fold = (text: string) =>
     .normalize('NFKD')
     .replace(/[\p{M}'’]/gu, '')
     .toLowerCase();
+// Without the words the index leaves out, so "Out of the Box" is still found side by side.
 const words = (text: string) =>
   fold(text)
     .split(/[^\p{L}\p{N}]+/u)
-    .filter(word => word && word !== 'and');
+    .filter(word => word && !UNSEARCHED.has(word));
 /** Space-separated terms with punctuation closed up, so "AC-123" is one term, "ac123". */
 const terms = (text: string) =>
   fold(text)
@@ -108,11 +109,15 @@ function hasBrand(text: string[], brand: string[]): boolean {
   });
 }
 
-/** Every form a term can take in `haystack`: words, closed-up terms, and neighbouring pairs. */
-function vocabulary(haystack: string): Set<string> {
-  const all = terms(haystack);
+/** Everything a recall can be found by; the index does not repeat its title and categories. */
+const entryText = ({ title, text, hazardTags, productTypes }: SearchEntry) =>
+  [title, text, ...[...hazardTags, ...productTypes].map(({ label }) => label)].join(' ');
+
+/** Every form a term can take in `text`: words, closed-up terms, and neighbouring pairs. */
+function vocabulary(text: string): Set<string> {
+  const all = terms(text);
   const pairs = all.slice(1).map((term, i) => all[i]! + term);
-  return new Set([...words(haystack), ...all, ...pairs].map(singular));
+  return new Set([...words(text), ...all, ...pairs].map(singular));
 }
 
 const textWords = new WeakMap<SearchEntry, string[]>();
@@ -139,10 +144,10 @@ export function matchGear(entries: SearchEntry[], item: GearItem): GearMatches {
   const matches: GearMatches = { likely: [], possible: [], otherFromBrand: 0 };
   for (const entry of entries) {
     let text = textWords.get(entry);
-    if (!text) textWords.set(entry, (text = words(entry.haystack)));
+    if (!text) textWords.set(entry, (text = words(entryText(entry))));
     if (!hasBrand(text, brand) && !(core.length && hasBrand(text, core))) continue;
 
-    const known = vocabulary(entry.haystack);
+    const known = vocabulary(entryText(entry));
     const has = (term: string) => known.has(singular(term));
     if (model.length && (model.every(has) || has(model.join('')))) matches.likely.push(entry);
     else if (!clues.length || clues.some(has)) matches.possible.push(entry);

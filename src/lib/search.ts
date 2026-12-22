@@ -4,8 +4,8 @@ import type { RecallSummary } from './recall-details';
 // import of recall-details.ts would pull recalls.ts, with zod and the keyword tables, into the
 // browser bundle (search.test.ts checks). Entries are built by search-index.ts at build time.
 
-/** A list row plus the lowercased text it can be found by. */
-export type SearchEntry = RecallSummary & { haystack: string };
+/** A list row plus the lowercased text it can be found by, beyond what the row itself says. */
+export type SearchEntry = RecallSummary & { text: string };
 
 export const REMEDIES = ['Refund', 'Repair', 'Replace'] as const;
 
@@ -49,8 +49,15 @@ const ALSO_FINDS = [
   ['soother', 'pacifier'],
 ];
 
-/** Left out of a query, since a recall for "crib with drawer" may say neither "with" nor "a". */
-const FILLER = new Set('a an and for in my n of on or the to with'.split(' '));
+/**
+ * Left out of a query, since a recall for "crib with drawer" may say neither "with" nor "a", and
+ * of the prose in the index (searchableProse). A word dropped there has to be dropped here.
+ */
+export const FILLER = new Set(
+  'a an and are by for from has have in my n of on or that the these this to was were which with'.split(
+    ' '
+  )
+);
 /**
  * Not required once something else is typed. Every recall here is of a children's product, but
  * not every one says so, and "baby gate" has to find those too.
@@ -176,18 +183,14 @@ const textCache = new WeakMap<SearchEntry, [Text, Text, Text]>();
 function entryTexts(entry: SearchEntry): [Text, Text, Text] {
   let texts = textCache.get(entry);
   if (!texts) {
-    // toSearchEntry puts the category labels last. "Bouncers, swings & walkers" makes "walker"
-    // find every bouncer, which is worth listing, but after the walkers.
-    const labels = [...entry.hazardTags, ...entry.productTypes]
-      .map(({ label }) => label)
-      .join(' ')
-      .toLowerCase();
-    const rest = entry.haystack.endsWith(labels)
-      ? entry.haystack.slice(0, entry.haystack.length - labels.length)
-      : entry.haystack;
-    const [name, body, categories] = [`${entry.title} ${entry.heading.text}`, rest, labels].map(
-      text => ({ spaced: ` ${fold(text)} `, compact: spaceless(fold(text)) })
-    );
+    // "Bouncers, swings & walkers" makes "walker" find every bouncer, which is worth listing, but
+    // after the walkers.
+    const labels = [...entry.hazardTags, ...entry.productTypes].map(({ label }) => label).join(' ');
+    const [name, body, categories] = [
+      `${entry.title} ${entry.heading.text}`,
+      entry.text,
+      labels,
+    ].map(text => ({ spaced: ` ${fold(text)} `, compact: spaceless(fold(text)) }));
     texts = [name!, body!, categories!];
     textCache.set(entry, texts);
   }

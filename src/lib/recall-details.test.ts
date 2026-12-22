@@ -11,7 +11,7 @@ import {
 } from './recall-details';
 import { recallImages } from './recall-images';
 import { filterRecalls } from './search';
-import { entryShape, searchIndexName, toSearchEntry } from './search-index';
+import { entryShape, searchableProse, searchIndexName, toSearchEntry } from './search-index';
 
 function recallRow(recallId: number, overrides: Partial<RecallRow> = {}): RecallRow {
   return {
@@ -559,6 +559,37 @@ describe('entryShape', () => {
         { a: 2, b: { c: 'x' }, d: [{ e: true }] },
       ])
     ).toEqual(['a', 'b', 'b.c', 'd', 'd[].e']);
+  });
+});
+
+describe('searchableProse', () => {
+  it('drops the words a query drops, and punctuation around words', () => {
+    expect(searchableProse('This recall involves cribs, sold in "white" (and gray) for $35.')).toBe(
+      'This recall involves cribs sold white gray 35'
+    );
+  });
+
+  it('keeps what could be a model number', () => {
+    expect(searchableProse('Models IS 204, A 100 and AC-123/B are included.')).toBe(
+      'Models IS 204 A 100 AC-123/B included'
+    );
+  });
+
+  it('is empty without text', () => {
+    expect(searchableProse(null)).toBe('');
+  });
+});
+
+describe('toSearchEntry', () => {
+  it('does not repeat what the row already holds, but still finds it', () => {
+    const [entry] = assembleRecallDetails(
+      [recallRow(1, { title: 'Acme Recalls Cribs Due to Fall Hazard', soldAt: 'Sold at Target' })],
+      [],
+      []
+    ).map(toSearchEntry);
+    expect(entry!.text).toBe('sold at target');
+    for (const query of ['acme', 'fall', 'collapse', 'cribs from target'])
+      expect(filterRecalls([entry!], query)).toHaveLength(1);
   });
 });
 
