@@ -102,9 +102,9 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
         </h2>
         <p>
           It collects recalls of children's products so you can search them by product, brand, or
-          store, or browse them by hazard. Each recall has its own page with the hazard, what to do
-          (refund, repair, or replace), photos and where it was sold when the agency published them,
-          how to contact the company, and a link to the official notice.
+          store, or browse them by product type or hazard. Each recall has its own page with the
+          hazard, what to do (refund, repair, or replace), photos and where it was sold when the
+          agency published them, how to contact the company, and a link to the official notice.
         </p>
       </section>
 
@@ -143,7 +143,8 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
                 U.S. Consumer Product Safety Commission
                 <span class="sr-only">(opens in a new tab)</span>
               </a>{' '}
-              public recalls API, filtered to children's products by keyword.
+              public recalls API, filtered to children's products by keyword, with some settled by
+              hand where the wording misleads.
               {since && ` It covers recalls since ${since}.`}
             </p>
           </li>
@@ -167,10 +168,10 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
           </li>
         </ul>
         <p>
-          Nothing is written or edited by hand — this site only reformats what the agencies publish.
-          It is not affiliated with or endorsed by the CPSC or NHTSA. For anything official, follow
-          the link on a recall page through to <span class="font-medium">cpsc.gov</span> or{' '}
-          <span class="font-medium">nhtsa.gov</span>.
+          No recall is written or edited by hand — this site only reformats what the agencies
+          publish. It is not affiliated with or endorsed by the CPSC or NHTSA. For anything
+          official, follow the link on a recall page through to{' '}
+          <span class="font-medium">cpsc.gov</span> or <span class="font-medium">nhtsa.gov</span>.
         </p>
       </section>
 
