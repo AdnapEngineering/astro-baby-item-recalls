@@ -1,0 +1,28 @@
+---
+// A native select: one tab stop, familiar to screen readers, and it needs no styles of its own in
+// forced colors. Three choices rather than a switch, so there is a way back to the device's setting.
+// What it does is in ThemeScript.astro. Hidden without scripting (global.css), where the page
+// follows the device.
+---
+
+<label class="theme-menu relative flex shrink-0 items-center">
+  <span class="sr-only">Theme</span>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    class="pointer-events-none absolute left-3 z-10 h-4 w-4"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle>
+    <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"></path>
+  </svg>
+  {/* autocomplete="off", or Firefox puts back the choice from before a reload. */}
+  <select id="theme-menu" class="select w-auto ps-9" autocomplete="off">
+    <option value="auto">Auto</option>
+    <option value="light">Light</option>
+    <option value="dark">Dark</option>
+  </select>
+</label>
+<script is:inline>
+  window.applyTheme();
+</script>

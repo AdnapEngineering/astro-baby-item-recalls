@@ -25,11 +25,12 @@ const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
 
 const themes = ['autumn', 'autumn-dark'] as const;
 
-/** Shows the page in a theme, or its own if null. Skips the fades, so colours can be read at once. */
+/** Shows the page in a theme, or the visitor's own if null. Skips the fades, so colours can be read
+ * at once. */
 const setTheme = (page: Page, theme: (typeof themes)[number] | null) =>
   page.evaluate(name => {
     if (name) document.documentElement.dataset.theme = name;
-    else delete document.documentElement.dataset.theme;
+    else (window as unknown as { applyTheme(): void }).applyTheme();
     void document.body.offsetHeight; // Works out the new styles, which starts the fades.
     for (const fade of document.getAnimations()) if (fade instanceof CSSTransition) fade.finish();
   }, theme);
@@ -207,6 +208,148 @@ for (const theme of themes) {
   });
 }
 
+test.describe('theme menu', () => {
+  const menu = (page: Page) => page.getByRole('combobox', { name: 'Theme' });
+  const isDark = (page: Page) =>
+    page.evaluate(() => getComputedStyle(document.documentElement).colorScheme === 'dark');
+
+  test('follows the device until a theme is picked, and again after Auto', async ({ page }) => {
+    await page.goto('');
+    await expect(menu(page)).toHaveValue('auto');
+    expect(await isDark(page)).toBe(false);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await isDark(page)).toBe(true);
+    // The two ways into the dark theme, the device and the menu, are the same theme.
+    const main = page.getByRole('main');
+    const colors = () =>
+      main.evaluate(element => {
+        const style = getComputedStyle(element);
+        return ['base-100', 'base-200', 'primary', 'neutral'].map(name =>
+          style.getPropertyValue(`--color-${name}`)
+        );
+      });
+    const fromDevice = await colors();
+    await menu(page).selectOption('Dark');
+    expect(await colors()).toEqual(fromDevice);
+
+    // The visitor's pick wins over the device, on every page and after a reload.
+    await menu(page).selectOption('Light');
+    expect(await isDark(page)).toBe(false);
+    await page.reload();
+    await expect(menu(page)).toHaveValue('light');
+    expect(await isDark(page)).toBe(false);
+    await page.getByRole('link', { name: 'About' }).click();
+    await expect(page.getByRole('heading', { name: 'About this site' })).toBeVisible();
+    await expect(menu(page)).toHaveValue('light');
+    expect(await isDark(page)).toBe(false);
+
+    await menu(page).selectOption('Auto');
+    expect(await isDark(page)).toBe(true);
+    await page.reload();
+    await expect(menu(page)).toHaveValue('auto');
+    expect(await isDark(page)).toBe(true);
+  });
+
+  test('works from the keyboard, between the logo and the links', async ({ page }) => {
+    await page.goto('about/');
+    await page.getByRole('link', { name: 'Baby Safety Site' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(menu(page)).toBeFocused();
+    await page.keyboard.press('d');
+    await expect(menu(page)).toHaveValue('dark');
+    expect(await isDark(page)).toBe(true);
+    await expect(menu(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeFocused();
+  });
+
+  test('a picked theme is set before anything is drawn', async ({ page }) => {
+    await page.goto('');
+    await menu(page).selectOption('Dark');
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.body) return;
+        observer.disconnect();
+        Object.assign(window, { themeAtBody: document.documentElement.dataset.theme });
+      }).observe(document, { childList: true, subtree: true });
+    });
+    for (const route of ['', 'recalls/', 'recalls/1/', 'no-such-page/']) {
+      await page.goto(route);
+      expect(
+        await page.evaluate(() => (window as unknown as { themeAtBody: string }).themeAtBody)
+      ).toBe('autumn-dark');
+      await expect(menu(page)).toHaveValue('dark');
+    }
+  });
+
+  test('a change shows in other open tabs', async ({ page, context }) => {
+    await page.goto('');
+    const other = await context.newPage();
+    await other.goto('about/');
+    await menu(page).selectOption('Dark');
+    await expect(menu(other)).toHaveValue('dark');
+    await expect.poll(() => isDark(other)).toBe(true);
+    await menu(page).selectOption('Auto');
+    await expect(menu(other)).toHaveValue('auto');
+    await expect.poll(() => isDark(other)).toBe(false);
+  });
+
+  test('still changes the page when the browser blocks storage', async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+      });
+    });
+    await page.goto('about/');
+    await expect(menu(page)).toHaveValue('auto');
+    await menu(page).selectOption('Dark');
+    expect(await isDark(page)).toBe(true);
+    await expect(menu(page)).toHaveValue('dark');
+    expect(errors).toEqual([]);
+  });
+
+  test("the browser's own bar matches the header", async ({ page }) => {
+    await page.goto('');
+    const colors = () =>
+      page.getByRole('banner').evaluate(header => {
+        const tag = [
+          ...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+        ].find(({ media }) => matchMedia(media).matches)!;
+        const paint = document.createElement('canvas').getContext('2d')!;
+        return [tag.content, getComputedStyle(header).backgroundColor].map(color => {
+          paint.fillStyle = color;
+          paint.fillRect(0, 0, 1, 1);
+          return [...paint.getImageData(0, 0, 1, 1).data].join();
+        });
+      });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const theme of ['Auto', 'Light', 'Dark']) {
+        await menu(page).selectOption(theme);
+        const [bar, header] = await colors();
+        expect(bar, `${theme} on a ${colorScheme} device`).toBe(header);
+      }
+    }
+  });
+
+  test('without JavaScript the page follows the device and has no menu', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, colorScheme: 'dark' });
+    const page = await context.newPage();
+    try {
+      await page.goto('http://127.0.0.1:4322/astro-baby-item-recalls/');
+      await expect(page.getByRole('main')).toBeVisible();
+      await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+      await expect(page.getByRole('combobox')).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 test('a page in the dark theme prints in the light one', async ({ page }) => {
   await page.goto('recalls/1/');
   const link = page.getByRole('link', { name: 'Company contact details' });
@@ -315,13 +458,17 @@ test('search shows the first page and reveals more on request, moving focus to t
   expect((await scan(page)).violations).toEqual([]);
 });
 
+/** The search form's three dropdowns; the header's Theme menu is one as well. */
+const filterFields = (page: Page) =>
+  page.getByRole('search', { name: 'Filter recalls' }).getByRole('combobox');
+
 test('on a phone the filters fold away, so results start on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('recalls/?q=AC-123');
   await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
   const result = page.getByRole('link', { name: 'Acme Convertible Crib' });
   expect((await result.boundingBox())!.y).toBeLessThan(600);
-  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(filterFields(page)).toHaveCount(0);
 
   // At the reflow width, from the keyboard.
   await page.setViewportSize({ width: 320, height: 800 });
@@ -339,13 +486,13 @@ test('on a phone the filters fold away, so results start on the first screen', a
   await expect(filters).toHaveAccessibleName('Filters (1)');
   expect((await scan(page)).violations).toEqual([]);
   await filters.click();
-  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(filterFields(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove filter Product:' })).toBeVisible();
   expect((await scan(page)).violations).toEqual([]);
 
   // Wider screens always show them, with no button.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.getByRole('combobox')).toHaveCount(3);
+  await expect(filterFields(page)).toHaveCount(3);
   await expect(filters).toHaveCount(0);
 });
 
@@ -438,7 +585,7 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
     '/astro-baby-item-recalls/hazards/'
   );
   await expect(page.getByRole('searchbox')).toBeDisabled();
-  const filters = page.getByRole('combobox');
+  const filters = filterFields(page);
   await expect(filters).toHaveCount(3);
   for (const filter of await filters.all()) await expect(filter).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0);

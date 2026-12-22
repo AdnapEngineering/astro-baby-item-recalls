@@ -1,5 +1,6 @@
 ---
 import { isActive, isInSection, navLinks, withBase } from '../lib/nav';
+import ThemeMenu from './ThemeMenu.astro';
 
 // Astro.url.pathname includes the base path, which is why navLinks are built
 // with withBase() — both sides of the comparison are already prefixed.
@@ -8,9 +9,11 @@ const { pathname } = Astro.url;
 
 <header class="site-header border-b border-base-300 bg-base-100">
   {/* Same width as every page's <main>, so the logo and nav line up with the content. */}
-  <div class="navbar mx-auto max-w-4xl flex-col gap-1 px-2 py-2 sm:flex-row sm:justify-between">
-    <div>
-      <a href={withBase('/')} class="logo btn btn-ghost gap-2 text-lg font-bold text-primary">
+  <div class="navbar mx-auto max-w-4xl flex-col gap-1 px-2 py-2 lg:flex-row lg:justify-between">
+    {/* The logo, theme menu and links need about 860px side by side. Below that the links go under
+        the other two, which fit together on the narrowest phones and wrap if text is larger. */}
+    <div class="flex w-full flex-wrap items-center justify-between gap-1 lg:w-auto lg:justify-start">
+      <a href={withBase('/')} class="logo btn btn-ghost gap-2 px-2 text-lg font-bold text-primary">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
@@ -34,6 +37,7 @@ const { pathname } = Astro.url;
         </svg>
         Baby Safety Site
       </a>
+      <ThemeMenu />
     </div>
 
     <nav aria-label="Main">
