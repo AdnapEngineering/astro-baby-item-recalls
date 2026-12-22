@@ -8,13 +8,16 @@
    - base-100 is white (cards, header, fields, modals), base-200 the grey page, and base-300
      the darker grey of the footer and borders: autumn's two greys, moved down one step.
    - --size-field sets field and button height to 2.75rem (0.275rem x 10), so a search box
-     and its button sit flush and every button clears the 44px touch-target size. */
+     and its button sit flush and every button clears the 44px touch-target size.
+   - neutral is a little darker, as autumn's is only 3.85:1 behind the count badges' text and
+     text that size needs 4.5:1. */
 @plugin "daisyui/theme" {
   name: 'autumn';
   default: true;
   --color-base-100: oklch(100% 0 0);
   --color-base-200: oklch(95.814% 0 0);
   --color-base-300: oklch(89.107% 0 0);
+  --color-neutral: oklch(48% 0.037 51.902);
   --size-field: 0.275rem;
 }
 
@@ -75,6 +78,12 @@
 .input,
 .select {
   --input-color: var(--color-base-content);
+}
+
+/* daisyUI's placeholder text is 3.5:1; it holds the search examples, so it gets the 4.5:1 of any
+   other text. Still lighter than what someone types. */
+.input::placeholder {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 
 /* A plain button (no colour or style modifier) is filled with base-200, which is now the page
