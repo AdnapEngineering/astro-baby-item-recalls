@@ -50,17 +50,12 @@ export const recalls = sqliteTable('recalls', {
   lastSeen: text('last_seen').notNull(),
 });
 
-export const hazards = sqliteTable(
-  'hazards',
-  {
-    recallId: integer('recall_id')
-      .notNull()
-      .references(() => recalls.recallId),
-    name: text('name').notNull(), // the full CPSC hazard paragraph
-    tag: text('tag'), // derived by hazardTag(); the indexed, filterable form
-  },
-  table => [index('hazards_tag_idx').on(table.tag)]
-);
+export const hazards = sqliteTable('hazards', {
+  recallId: integer('recall_id')
+    .notNull()
+    .references(() => recalls.recallId),
+  name: text('name').notNull(), // the full CPSC hazard paragraph
+});
 
 export const remedyOptions = sqliteTable(
   'remedy_options',

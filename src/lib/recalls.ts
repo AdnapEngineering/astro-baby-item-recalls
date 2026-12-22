@@ -253,15 +253,16 @@ const ADULT_PRODUCT = /\badults?\b|\b(?:wo)?men['’]s\b|\bmowers?\b|\btractors?
 // First match wins, so order matters: 'battery' and 'magnet' precede 'choking' because
 // those recalls describe ingestion, 'tip-over' precedes 'fall' because dresser recalls
 // mention both, and 'chemical' precedes 'poisoning' so lead poisoning lands under lead.
-// The tag is stored in the DB and doubles as the hazard page's URL slug, so it must stay
-// lowercase and hyphenated. The label lives alongside it so a new tag cannot ship without
-// a heading. Tags are assigned at ingest: after editing this list, re-ingest a wide window
-// (INGEST_DAYS) so recalls already stored pick up the change.
+// The tag doubles as the hazard page's URL slug, so it must stay lowercase and hyphenated. The
+// label lives alongside it so a new tag cannot ship without a heading. Like product types, tags
+// are worked out at build time (see hazardTags), so an edit here takes effect on the next build.
+// `inTitle` is for a word too loose for a paragraph but plain in the part of a title that names
+// the hazard: "Entrapment and Fall Hazards".
 export const HAZARD_TAGS = [
   {
     tag: 'battery',
     label: 'Button battery ingestion',
-    pattern: /button cell|coin batter|Reese's Law/i,
+    pattern: /button cell|coin batter|battery ingestion|Reese's Law/i,
   },
   {
     // Narrower than /magnet/: a cooler whose latch magnet detaches is a choking recall.
@@ -272,13 +273,22 @@ export const HAZARD_TAGS = [
   {
     tag: 'suffocation',
     label: 'Suffocation',
-    pattern: /suffocation|obstruct.*breathing|infant support/i,
+    // "Rolled from their back" is how CPSC words the deaths in inclined sleepers such as the Rock
+    // 'n Play, whose notices often name no hazard.
+    pattern: /suffocat|asphyxia|obstruct.*breathing|infant support|rolled from their back/i,
   },
   { tag: 'tip-over', label: 'Tip-over', pattern: /tip.?over|unstable|STURDY/i },
-  { tag: 'entrapment', label: 'Entrapment', pattern: /entrapment/i },
+  { tag: 'entrapment', label: 'Entrapment', pattern: /entrap(?:ment|ped)/i },
   { tag: 'strangulation', label: 'Strangulation', pattern: /strangulat/i },
   { tag: 'choking', label: 'Choking', pattern: /choking|small parts?\b/i },
-  { tag: 'fall', label: 'Fall or collapse', pattern: /fall hazard|collapse/i },
+  {
+    tag: 'fall',
+    label: 'Fall or collapse',
+    // CPSC writes "fall and injury hazards" as often as "fall hazard".
+    pattern:
+      /\bfalls?(?: and (?:\w+ )?\w+)? (?:hazards?|risks?)\b|\brisks? of (?:a )?falls?\b|collapse/i,
+    inTitle: /\bfalls?\b/i,
+  },
   {
     tag: 'fire',
     label: 'Fire, burn, or shock',
@@ -290,16 +300,21 @@ export const HAZARD_TAGS = [
     tag: 'chemical',
     label: 'Lead or chemical exposure',
     pattern:
-      /\blead (?:poisoning|paint|content|concentration)|(?:levels of|contains?) lead\b|phthalate|asbestos/i,
+      /\blead (?:poisoning|paint|content|concentration)|(?:levels of|contains?) lead\b|cadmium|phthalate|asbestos|acrylate|benzyl alcohol/i,
   },
   {
     tag: 'poisoning',
     label: 'Poisoning',
-    pattern: /poison|child-resistant/i,
+    pattern: /(?<!\b(?:lead|cadmium) )poison|child-resistant/i,
   },
-  { tag: 'crash', label: 'Crash or head injury', pattern: /crash|head injury/i },
+  {
+    tag: 'crash',
+    label: 'Crash or head injury',
+    pattern: /crash|head injury/i,
+    inTitle: /\bcollision\b/i,
+  },
   { tag: 'laceration', label: 'Cut or impalement', pattern: /lacerat|impale|amputat/i },
-] as const satisfies readonly { tag: string; label: string; pattern: RegExp }[];
+] as const satisfies readonly { tag: string; label: string; pattern: RegExp; inTitle?: RegExp }[];
 
 /** Derives a short, filterable category from CPSC's hazard paragraph. Null when unmatched. */
 export function hazardTag(name: string): string | null {
@@ -307,9 +322,20 @@ export function hazardTag(name: string): string | null {
 }
 
 /**
- * Human-readable heading for a stored tag. Rows tagged by an older ingest can carry a tag
- * since removed from HAZARD_TAGS, so an unknown tag falls back to the raw slug.
+ * Every hazard a recall poses: the main one of each paragraph, then any others its title names.
+ * A paragraph gives one tag because it mentions others in passing. A title is CPSC's own summary,
+ * so all it names count, but only from "Due to" on: a toy fire truck is no fire hazard.
  */
+export function hazardTags(title: string, paragraphs: string[]): string[] {
+  const named = title.match(/\b(?:due to|to prevent)\b.*/i)?.[0] ?? '';
+  const inTitle = HAZARD_TAGS.filter(
+    hazard => hazard.pattern.test(named) || ('inTitle' in hazard && hazard.inTitle.test(named))
+  );
+  const inParagraphs = paragraphs.map(hazardTag).filter(tag => tag !== null);
+  return [...new Set([...inParagraphs, ...inTitle.map(({ tag }) => tag)])];
+}
+
+/** Human-readable heading for a tag; an unknown one falls back to the raw slug. */
 export function hazardLabel(tag: string): string {
   return HAZARD_TAGS.find(h => h.tag === tag)?.label ?? tag;
 }
@@ -331,9 +357,9 @@ type ProductFamily = ProductType & {
 
 // What kind of item a recall covers, so parents can browse by the thing they own rather
 // than by hazard. Same reason as HAZARD_TAGS: CPSC's Products[].CategoryID is always empty.
-// Unlike hazard tags these are NOT stored — they are derived at build time from fields the
-// recall row already holds (see productTypes below), so editing this table takes effect on
-// the next build with no migration or re-ingest.
+// Not stored: they are derived at build time from fields the recall row already holds (see
+// productTypes below), so editing this table takes effect on the next build with no migration
+// or re-ingest.
 // Every matching type applies, not just the first: a crib-and-dresser combo belongs on both
 // pages. Word boundaries guard the terms that would otherwise misfire — "dresses" inside
 // "addresses", "swing" inside "swing-arm lamp", "doll" inside "Dollar Tree", "toy" inside

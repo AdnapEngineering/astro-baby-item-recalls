@@ -8,7 +8,7 @@ import type {
 import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
 import { recallImages } from './recall-images';
-import { hazardLabel, productTypeLabel, productTypes } from './recalls';
+import { hazardLabel, hazardTags, productTypeLabel, productTypes } from './recalls';
 import { safeHttpUrl } from './urls';
 
 // Kept free of the DB client so the assembly can be unit-tested and so client islands can
@@ -19,7 +19,7 @@ export type RecallDetail = RecallRow & {
   slug: string;
   /** Full CPSC hazard paragraphs, in API order. */
   hazardTexts: string[];
-  /** Distinct hazard categories, each with the label used for its hazard page. */
+  /** Distinct hazard categories, each with the label used for its hazard page; see hazardTags. */
   hazardTags: { slug: string; label: string }[];
   /** What kind of item this is, derived at build time; see PRODUCT_TYPES. */
   productTypes: { slug: string; label: string }[];
@@ -108,14 +108,14 @@ export function assembleRecallDetails(
     })
   );
 
-  for (const { recallId, name, tag } of hazardRows) {
-    const detail = details.get(recallId);
-    if (!detail) continue; // orphaned child row; nothing to attach it to
-    detail.hazardTexts.push(name);
-    // Several paragraphs can reduce to one tag — list each category once.
-    if (tag && !detail.hazardTags.some(t => t.slug === tag)) {
-      detail.hazardTags.push({ slug: tag, label: hazardLabel(tag) });
-    }
+  // A row without its recall is orphaned; there is nothing to attach it to.
+  for (const { recallId, name } of hazardRows) details.get(recallId)?.hazardTexts.push(name);
+  // Derived on every build, like the product types above.
+  for (const detail of details.values()) {
+    detail.hazardTags = hazardTags(detail.title, detail.hazardTexts).map(slug => ({
+      slug,
+      label: hazardLabel(slug),
+    }));
   }
 
   for (const { recallId, option } of optionRows) {
