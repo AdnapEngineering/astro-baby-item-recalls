@@ -43,7 +43,33 @@ async function scan(page: Page) {
         .map(a => a.finished.catch(() => undefined))
     )
   );
-  return new AxeBuilder({ page }).withTags(tags).analyze();
+  // axe does not judge contrast over a background image, or where something it cannot see through
+  // overlaps: it lists the text as "incomplete" and passes the page. daisyUI gives every badge,
+  // button and alert a texture (unseen in this theme), so each went unchecked. All that is taken
+  // away here is invisible, but for the hero's gradient, which is replaced by its darkest colour.
+  const plain = await page.addStyleTag({
+    content: `
+      .badge, .btn, .alert, .select { background-image: none !important }
+      .tile::before { content: none !important }
+      .modal-backdrop { display: none !important }
+      .hero-wash { background: color-mix(in oklab, var(--color-secondary) 22%,
+        color-mix(in oklab, var(--color-primary) 9%, var(--color-base-200))) !important }`,
+  });
+  const { violations, incomplete } = await new AxeBuilder({ page }).withTags(tags).analyze();
+  await plain.evaluate(style => (style as unknown as HTMLStyleElement).remove());
+  // Whatever else it could not judge fails, except lone symbols such as the arrows on buttons, and
+  // text partly scrolled out of sight, which is judged where it is in full view.
+  const unjudged = incomplete
+    .filter(rule => rule.id === 'color-contrast')
+    .flatMap(rule => rule.nodes)
+    .filter(
+      node =>
+        !node.any.every(check =>
+          ['nonBmp', 'elmPartiallyObscured'].includes(check.data?.messageKey)
+        )
+    )
+    .map(node => ({ unjudged: node.any[0]?.data?.messageKey, html: node.html }));
+  return { violations: [...violations, ...unjudged] };
 }
 
 for (const route of routes) {
@@ -91,6 +117,40 @@ for (const route of routes) {
     ).toBe(true);
   });
 }
+
+test('placeholder text is dark enough to read', async ({ page }) => {
+  for (const [route, count] of [
+    ['', 1],
+    ['recalls/', 1],
+    ['my-gear/', 3],
+  ] as const) {
+    await page.goto(route);
+    const fields = page.getByPlaceholder('e.g.');
+    await expect(fields).toHaveCount(count);
+    await expect(fields.first()).toBeVisible();
+    // axe checks only what a field holds. Painted on a canvas to get any colour format as RGB.
+    const ratios = await fields.evaluateAll(inputs =>
+      inputs.map(input => {
+        const paint = document.createElement('canvas').getContext('2d')!;
+        const luminance = (...layers: string[]) => {
+          for (const layer of layers) {
+            paint.fillStyle = layer;
+            paint.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map(value =>
+            value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4
+          );
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const field = getComputedStyle(input).backgroundColor;
+        const behind = luminance(field);
+        const text = luminance(field, getComputedStyle(input, '::placeholder').color);
+        return (Math.max(behind, text) + 0.05) / (Math.min(behind, text) + 0.05);
+      })
+    );
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  }
+});
 
 test('search is keyboard operable and announces results without moving focus', async ({ page }) => {
   await page.goto('recalls/?q=AC-123');
