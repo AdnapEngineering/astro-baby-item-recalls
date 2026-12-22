@@ -2,9 +2,12 @@ import {
   buildApiUrl,
   CpscUnavailableError,
   parseRecallResponse,
+  RecallSchemaError,
   splitWindow,
   type RecallItem,
+  type RecallResponse,
   type RecallWindow,
+  type RejectedRecord,
 } from '../src/lib/recalls';
 
 /**
@@ -20,6 +23,12 @@ export const MAX_WINDOW_DAYS = 7;
  * a 403 for well over half an hour.
  */
 export const CHUNK_PAUSE_MS = 1_000;
+
+/**
+ * Past this many unreadable records in one window, CPSC has changed its format rather than left a
+ * hole in a record or two, and the run fails so that someone looks.
+ */
+export const MAX_REJECTED = 3;
 
 type Options = {
   attempts?: number;
@@ -47,7 +56,7 @@ export async function fetchRecallsWithRetry(
     sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
     log = console.warn,
   }: Options = {}
-): Promise<RecallItem[]> {
+): Promise<RecallResponse> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await fetchOnce(url, fetchImpl);
@@ -65,7 +74,7 @@ export async function fetchRecallsWithRetry(
   }
 }
 
-async function fetchOnce(url: string, fetchImpl: typeof fetch): Promise<RecallItem[]> {
+async function fetchOnce(url: string, fetchImpl: typeof fetch): Promise<RecallResponse> {
   let res: Response;
   try {
     res = await fetchImpl(url);
@@ -96,19 +105,25 @@ async function fetchOnce(url: string, fetchImpl: typeof fetch): Promise<RecallIt
  * Fetches every recall in `dateWindow`, one chunk at a time, each with its own retries.
  *
  * All or nothing: if any chunk still fails after its retries, this throws rather than
- * returning a partial list — the stale-recall cleanup reads a missing recall as withdrawn.
+ * returning a partial list — the stale-recall cleanup reads a missing recall as withdrawn. A
+ * record that cannot be read is returned as such, up to {@link MAX_REJECTED} of them.
  */
 export async function fetchWindowWithRetry(
   dateWindow: RecallWindow,
   options: Options = {}
-): Promise<RecallItem[]> {
+): Promise<RecallResponse> {
   const { sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = options;
   const byId = new Map<number, RecallItem>();
+  const rejected = new Map<number | RejectedRecord, RejectedRecord>();
   for (const [i, chunk] of splitWindow(dateWindow, MAX_WINDOW_DAYS).entries()) {
     if (i) await sleep(CHUNK_PAUSE_MS);
-    for (const item of await fetchRecallsWithRetry(buildApiUrl(chunk), options)) {
-      byId.set(item.RecallID, item); // chunks overlap by a day
-    }
+    const response = await fetchRecallsWithRetry(buildApiUrl(chunk), options);
+    // By ID, as chunks overlap by a day.
+    for (const item of response.items) byId.set(item.RecallID, item);
+    for (const record of response.rejected) rejected.set(record.id ?? record, record);
   }
-  return [...byId.values()];
+  if (rejected.size > MAX_REJECTED || (rejected.size && !byId.size)) {
+    throw new RecallSchemaError([...rejected.values()].flatMap(({ issues }) => issues));
+  }
+  return { items: [...byId.values()], rejected: [...rejected.values()] };
 }

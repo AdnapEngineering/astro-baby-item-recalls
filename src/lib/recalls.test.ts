@@ -589,25 +589,36 @@ describe('hazardMentionsChildren', () => {
 });
 
 describe('parseRecallResponse', () => {
+  const readable = (json: unknown) => parseRecallResponse(json).items;
+
   it("reads CPSC's error record as an outage, not a schema change", () => {
     const error = { RecallID: 0, RecallDate: null, Title: 'Error retrieving Recalls: boom' };
     expect(() => parseRecallResponse([error])).toThrow(CpscUnavailableError);
   });
 
   it('accepts a minimal record and strips unknown keys', () => {
-    const [item] = parseRecallResponse([{ ...recall(), SomethingNew: 'ignored' }]);
+    const [item] = readable([{ ...recall(), SomethingNew: 'ignored' }]);
     expect(item).toEqual(recall());
   });
 
   it('preserves CPSC product names and model numbers', () => {
-    const [item] = parseRecallResponse([
+    const [item] = readable([
       { ...recall(), Products: [{ Name: 'Acme Infant Sleeper', Model: 'IS-204' }] },
     ]);
     expect(item.Products).toEqual([{ Name: 'Acme Infant Sleeper', Model: 'IS-204' }]);
   });
 
-  it('throws RecallSchemaError when a required field is missing', () => {
-    expect(() => parseRecallResponse([{ RecallID: 1 }])).toThrow(RecallSchemaError);
+  it('sets aside a record without something a recall needs, and keeps the others', () => {
+    const { items, rejected } = parseRecallResponse([
+      recall(),
+      { RecallID: 7, Title: null, RecallDate: '2026-09-10T00:00:00' },
+      { Title: 'Acme Recalls Cribs', RecallDate: '2026-09-10T00:00:00' },
+    ]);
+    expect(items).toEqual([recall()]);
+    expect(rejected.map(({ id, issues }) => [id, issues[0]!.path])).toEqual([
+      [7, ['Title']],
+      [null, ['RecallID']],
+    ]);
   });
 
   it('throws when the root is not an array', () => {
@@ -616,21 +627,15 @@ describe('parseRecallResponse', () => {
 
   it('caps the issue list in the error message', () => {
     const bad = Array.from({ length: 8 }, () => ({ RecallID: 'not a number' }));
-    let error: unknown;
-    try {
-      parseRecallResponse(bad);
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(RecallSchemaError);
-    const message = (error as Error).message;
+    const issues = parseRecallResponse(bad).rejected.flatMap(record => record.issues);
+    const { message } = new RecallSchemaError(issues);
     // Each record fails RecallID, Title, and RecallDate: 24 issues, 5 shown.
-    expect(message.match(/^ {2}\d+\./gm)).toHaveLength(5);
+    expect(message.match(/^ {2}\w+: /gm)).toHaveLength(5);
     expect(message).toContain('…and 19 more');
   });
 
   it('accepts null wherever a recall can do without, as some from before 2020 have it', () => {
-    const [item] = parseRecallResponse([
+    const [item] = readable([
       {
         RecallID: 7,
         Title: 'Acme Recalls Cribs',
@@ -640,14 +645,12 @@ describe('parseRecallResponse', () => {
         Products: [{ Name: null, Model: null, NumberOfUnits: null }],
         Retailers: [{ Name: null }],
         Injuries: null,
+        Images: [{ URL: null, Caption: null }],
+        RemedyOptions: [{ Option: null }],
       },
     ]);
     expect(item!.ConsumerContact).toBeNull();
     expect(isChildProduct(item!)).toBe(true);
-    // Not what identifies it.
-    expect(() =>
-      parseRecallResponse([{ RecallID: 7, Title: null, RecallDate: '2016-05-01T00:00:00' }])
-    ).toThrow(RecallSchemaError);
   });
 });
 

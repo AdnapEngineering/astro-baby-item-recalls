@@ -41,6 +41,35 @@ describe('parseContactSegments', () => {
     ]);
   });
 
+  it.each([
+    ['tonies.com', 'https://tonies.com'],
+    ['mushie.com/pages/recalls', 'https://mushie.com/pages/recalls'],
+    ['springflower.com.cn/product-recall', 'https://springflower.com.cn/product-recall'],
+  ])('links %s, a website without www', (label, href) => {
+    expect(parseContactSegments(`Email help@acme.com or visit ${label}.`)).toEqual([
+      { type: 'text', value: 'Email ' },
+      { type: 'email', label: 'help@acme.com', href: 'mailto:help@acme.com' },
+      { type: 'text', value: ' or visit ' },
+      { type: 'url', label, href },
+      { type: 'text', value: '.' },
+    ]);
+  });
+
+  it.each([
+    ['at800-631-1272 from 9 a.m.to 5 p.m.', '800-631-1272'],
+    ['at 833-422-2028from 9 a.m.', '833-422-2028'],
+    ['at 860- 906-6285 from 10 a.m.', '860- 906-6285'],
+    ['at (800)555-0142 any time', '(800)555-0142'],
+  ])('links the phone number CPSC ran into its neighbours: %j', (text, label) => {
+    const links = parseContactSegments(text).filter(({ type }) => type !== 'text');
+    expect(links).toEqual([{ type: 'phone', label, href: `tel:${label.replace(/\D/g, '')}` }]);
+  });
+
+  it('leaves longer numbers alone', () => {
+    const text = 'Lot 1800-555-01422 and item 12345-678-9012.';
+    expect(parseContactSegments(text)).toEqual([{ type: 'text', value: text }]);
+  });
+
   it('returns a single text segment when no contact links are present', () => {
     expect(parseContactSegments('Contact the retailer for a refund.')).toEqual([
       { type: 'text', value: 'Contact the retailer for a refund.' },
@@ -54,6 +83,23 @@ describe('hasReportedInjuries', () => {
     expect(hasReportedInjuries('')).toBe(false);
     expect(hasReportedInjuries('None reported')).toBe(false);
     expect(hasReportedInjuries('No injuries have been reported.')).toBe(false);
+  });
+
+  it.each([
+    'The firm has received five reports of the handle breaking. No injuries have been reported.',
+    'One report of the wheel detaching. No injuries or property damage have been reported.',
+    'Two reports of melting. No fire or injuries have been reported.',
+  ])('returns false for incidents that hurt nobody: %s', text => {
+    expect(hasReportedInjuries(text)).toBe(false);
+  });
+
+  it.each([
+    'Three reports of falls, including a broken arm. No other injuries have been reported.',
+    'One report of a burned finger. No serious injuries have been reported.',
+    'Two injuries abroad. No incidents or injuries have been reported in the United States.',
+    'Two children were trapped: a boy (no injuries sustained) and a girl with minor injuries.',
+  ])('returns true when "no injuries" leaves some: %s', text => {
+    expect(hasReportedInjuries(text)).toBe(true);
   });
 
   it('returns true when incidents or injuries are described', () => {

@@ -9,8 +9,8 @@ import { RECALL_DECISIONS } from './recall-decisions';
 const text = z.string().nullish();
 const RecallProductSchema = z.object({ Name: text, Model: text, NumberOfUnits: text });
 const NamedSchema = z.object({ Name: text });
-const ImageSchema = z.object({ URL: z.string(), Caption: text });
-const RemedyOptionSchema = z.object({ Option: z.string() });
+const ImageSchema = z.object({ URL: text, Caption: text });
+const RemedyOptionSchema = z.object({ Option: text });
 const CountrySchema = z.object({ Country: text });
 
 export const RecallItemSchema = z.object({
@@ -35,9 +35,13 @@ export const RecallItemSchema = z.object({
   ManufacturerCountries: z.array(CountrySchema).nullish(),
 });
 
-export const RecallResponseSchema = z.array(RecallItemSchema);
-
 export type RecallItem = z.infer<typeof RecallItemSchema>;
+
+/** A record that lacks something a recall cannot do without. `id` is null when that is its ID. */
+export type RejectedRecord = { id: number | null; issues: z.core.$ZodIssue[] };
+
+/** CPSC's answer to a request: the recalls in it, and the records that could not be read as one. */
+export type RecallResponse = { items: RecallItem[]; rejected: RejectedRecord[] };
 
 /**
  * Thrown when the API responds successfully but with an unexpected shape. Distinct from a
@@ -89,15 +93,30 @@ function cpscErrorTitle(json: unknown): string | null {
 }
 
 /**
- * Validates a raw CPSC response. Throws {@link CpscUnavailableError} on CPSC's error record
- * and {@link RecallSchemaError} on any other mismatch.
+ * Validates a raw CPSC response, record by record: one with a hole in it must not keep every other
+ * recall off the site. Throws {@link CpscUnavailableError} on CPSC's error record and
+ * {@link RecallSchemaError} when the response is not a list at all. Whether there are too many
+ * rejected records to be CPSC's slip is for the caller, who sees more than one response.
  */
-export function parseRecallResponse(json: unknown): RecallItem[] {
+export function parseRecallResponse(json: unknown): RecallResponse {
   const errorTitle = cpscErrorTitle(json);
   if (errorTitle) throw new CpscUnavailableError(`CPSC reported an error: ${errorTitle}`);
-  const result = RecallResponseSchema.safeParse(json);
-  if (!result.success) throw new RecallSchemaError(result.error.issues);
-  return result.data;
+  const records = z.array(z.unknown()).safeParse(json);
+  if (!records.success) throw new RecallSchemaError(records.error.issues);
+  const response: RecallResponse = { items: [], rejected: [] };
+  for (const record of records.data) {
+    const result = RecallItemSchema.safeParse(record);
+    if (result.success) {
+      response.items.push(result.data);
+      continue;
+    }
+    const id = RecallItemSchema.pick({ RecallID: true }).safeParse(record);
+    response.rejected.push({
+      id: id.success ? id.data.RecallID : null,
+      issues: result.error.issues,
+    });
+  }
+  return response;
 }
 
 function isoDate(date: Date) {
@@ -181,6 +200,11 @@ export function splitWindow(dateWindow: RecallWindow, maxDays: number): RecallWi
 // fetched when deciding which stored recalls CPSC has since withdrawn.
 export function buildApiUrl({ start, end }: RecallWindow) {
   return `https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart=${start}&RecallDateEnd=${end}`;
+}
+
+/** One recall by its RecallID, whatever its date. The answer is an empty list when CPSC has none. */
+export function buildLookUpUrl(recallId: number) {
+  return `https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallID=${recallId}`;
 }
 
 // The CPSC API has no usable product category — the `Products[].CategoryID` and

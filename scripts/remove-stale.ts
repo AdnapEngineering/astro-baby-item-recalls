@@ -1,7 +1,12 @@
 import { and, eq, gte, inArray, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { recalls, hazards, remedyOptions } from '../src/db/schema';
-import type { RecallItem, RecallWindow } from '../src/lib/recalls';
+import {
+  CpscUnavailableError,
+  type RecallItem,
+  type RecallResponse,
+  type RecallWindow,
+} from '../src/lib/recalls';
 
 // Takes the db as a parameter, like upsertRecall, so tests can use a throwaway database.
 
@@ -13,7 +18,8 @@ import type { RecallItem, RecallWindow } from '../src/lib/recalls';
 export const MAX_REMOVALS = 10;
 
 export type RemovalResult =
-  | { status: 'removed'; recallIds: number[] }
+  /** `moved` are recalls that CPSC has under another date now, to be stored again. */
+  | { status: 'removed'; recallIds: number[]; moved?: RecallItem[] }
   | { status: 'skipped'; reason: string; recallIds: number[] };
 
 /**
@@ -28,17 +34,26 @@ export type RemovalResult =
  *   date, since the stale row keeps the old recall's date; or
  * - **withdrawn**: it is dated inside `dateWindow` and CPSC no longer returns its ID.
  *
- * `returned` must be every record in the response, before the child-product filter —
- * otherwise narrowing the keyword list would read as withdrawals. Run it after the
+ * CPSC also changes the date of a recall, which then is missing from the window it was in. So each
+ * one that seems withdrawn is asked for by itself, with `lookUp`, before it is deleted.
+ *
+ * The response must have every record CPSC sent, before the child-product filter —
+ * otherwise narrowing the keyword list would read as withdrawals. That includes the records that
+ * could not be read, whose recalls keep their last good data. Run it after the
  * upserts, so a reassigned ID that is still a children's product has been overwritten
  * (and matches again) by the time this compares numbers.
  */
 export async function removeStaleRecalls(
   db: LibSQLDatabase,
   dateWindow: RecallWindow,
-  returned: Pick<RecallItem, 'RecallID' | 'RecallNumber'>[]
+  { items, rejected }: RecallResponse,
+  lookUp: (recallId: number) => Promise<RecallResponse>
 ): Promise<RemovalResult> {
-  const numberById = new Map(returned.map(r => [r.RecallID, r.RecallNumber]));
+  const numberById = new Map<number | null, string | null | undefined>([
+    ...rejected.map(({ id }) => [id, null] as const),
+    ...items.map(item => [item.RecallID, item.RecallNumber] as const),
+  ]);
+  const returnedIds = [...numberById.keys()].filter(id => id !== null);
 
   // recall_date is stored as a full timestamp ("2026-09-10T00:00:00"), so compare on its
   // date part to match the API's day-granular window.
@@ -52,23 +67,25 @@ export async function removeStaleRecalls(
     .where(
       and(
         eq(recalls.source, 'cpsc'),
-        numberById.size ? or(inWindow, inArray(recalls.recallId, [...numberById.keys()])) : inWindow
+        returnedIds.length ? or(inWindow, inArray(recalls.recallId, returnedIds)) : inWindow
       )
     );
 
-  const recallIds = stored
-    .filter(row => {
-      if (!numberById.has(row.recallId)) return true; // withdrawn (only in-window rows reach here)
-      const current = numberById.get(row.recallId);
-      return !!row.recallNumber && !!current && row.recallNumber !== current; // reassigned
-    })
-    .map(row => row.recallId);
+  const stale = stored.filter(row => {
+    if (!numberById.has(row.recallId)) return true; // withdrawn (only in-window rows reach here)
+    const current = numberById.get(row.recallId);
+    return !!row.recallNumber && !!current && row.recallNumber !== current; // reassigned
+  });
+  let recallIds = stale.map(row => row.recallId);
   if (!recallIds.length) return { status: 'removed', recallIds };
 
   // An empty response for a window that has stored recalls is an outage, not a mass
   // withdrawal.
-  if (!returned.length) {
+  if (!numberById.size) {
     return { status: 'skipped', reason: 'CPSC returned no recalls for the window', recallIds };
+  }
+  if (numberById.has(null)) {
+    return { status: 'skipped', reason: 'CPSC sent a record without an ID', recallIds };
   }
   if (recallIds.length > MAX_REMOVALS) {
     return {
@@ -78,8 +95,29 @@ export async function removeStaleRecalls(
     };
   }
 
-  await deleteRecalls(db, recallIds);
-  return { status: 'removed', recallIds };
+  const moved: RecallItem[] = [];
+  const kept = new Set<number>();
+  try {
+    for (const { recallId, recallNumber } of stale) {
+      if (numberById.has(recallId)) continue; // reassigned, so CPSC has it as another recall
+      const found = await lookUp(recallId);
+      const item = found.items.find(({ RecallID }) => RecallID === recallId);
+      if (item && (!recallNumber || !item.RecallNumber || recallNumber === item.RecallNumber)) {
+        moved.push(item);
+        kept.add(recallId);
+      } else if (!item && found.rejected.length) kept.add(recallId);
+    }
+  } catch (err) {
+    if (!(err instanceof CpscUnavailableError)) throw err;
+    return {
+      status: 'skipped',
+      reason: `could not confirm withdrawals: ${err.message}`,
+      recallIds,
+    };
+  }
+  recallIds = recallIds.filter(id => !kept.has(id));
+  if (recallIds.length) await deleteRecalls(db, recallIds);
+  return { status: 'removed', recallIds, ...(moved.length && { moved }) };
 }
 
 /**

@@ -34,7 +34,7 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
 
 <Layout
   title={`${group.name}${pageLabel} — Baby Safety Site`}
-  description={`Children's product recalls that pose a ${group.name.toLowerCase()} hazard.`}
+  description={`Children's product recalls with this hazard: ${group.name}.`}
 >
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <a href={withBase('/hazards/')} class="link link-primary mb-4 inline-block text-sm">

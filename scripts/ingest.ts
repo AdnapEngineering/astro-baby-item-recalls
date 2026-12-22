@@ -1,15 +1,17 @@
 import 'dotenv/config';
 import { db } from '../src/db/client';
 import {
+  buildLookUpUrl,
   clipWindow,
   CPSC_MIN_RECALL_DATE,
   CpscUnavailableError,
   isChildProduct,
+  RecallSchemaError,
   recallWindow,
   refreshWindow,
   type RecallWindow,
 } from '../src/lib/recalls';
-import { fetchWindowWithRetry } from './fetch-recalls';
+import { fetchRecallsWithRetry, fetchWindowWithRetry } from './fetch-recalls';
 import { removeStaleRecalls } from './remove-stale';
 import {
   reportRejects,
@@ -39,8 +41,15 @@ if (until && (!/^\d{4}-\d\d-\d\d$/.test(until) || Number.isNaN(Date.parse(until)
 
 /** Fetches a window, stores its children's recalls, and removes those CPSC no longer has. */
 async function ingestWindow(dateWindow: RecallWindow) {
-  const all = await fetchWindowWithRetry(dateWindow);
-  const items = all.filter(isChildProduct);
+  const response = await fetchWindowWithRetry(dateWindow);
+  const items = response.items.filter(isChildProduct);
+  for (const { id, issues } of response.rejected) {
+    const fields = issues.map(({ path }) => path.join('.')).join(', ');
+    console.log(
+      `::warning title=CPSC record not read::Recall ${id ?? 'without an ID'} has nothing usable in: ` +
+        `${fields}. The site keeps what it had for it, if anything.`
+    );
+  }
 
   const now = new Date().toISOString();
   const counts = { inserted: 0, updated: 0 };
@@ -59,20 +68,28 @@ async function ingestWindow(dateWindow: RecallWindow) {
 
   // After the upserts: a reassigned ID that is still a children's product has just been
   // overwritten, so only rows CPSC has truly moved on from are left to remove.
-  const removal = await removeStaleRecalls(db, dateWindow, all);
+  const removal = await removeStaleRecalls(db, dateWindow, response, recallId =>
+    fetchRecallsWithRetry(buildLookUpUrl(recallId))
+  );
   if (removal.status === 'skipped') {
     // A workflow annotation, so the skip shows on the run page instead of passing silently.
     console.log(
       `::warning::Stale-recall cleanup skipped: ${removal.reason}. ` +
         `Candidates: ${removal.recallIds.join(', ')}`
     );
-  } else if (removal.recallIds.length) {
+    return response.items;
+  }
+  for (const item of removal.moved ?? []) {
+    await upsertRecall(db, item, now);
+    console.log(`Recall ${item.RecallID} is dated ${item.RecallDate.slice(0, 10)} by CPSC now.`);
+  }
+  if (removal.recallIds.length) {
     console.log(
       `Removed ${removal.recallIds.length} stale recalls (withdrawn or ID reused by CPSC): ` +
         removal.recallIds.join(', ')
     );
   }
-  return all;
+  return response.items;
 }
 
 async function main() {
@@ -90,14 +107,14 @@ async function main() {
   // And the product types' blind spot: kept recalls that cannot be found by browsing.
   reportUnsorted(unsortedForReview(all));
 
-  // The daily run also goes over one slice of the older recalls. New ones matter more, so an
-  // outage here is reported but does not hold back the rebuild that publishes them.
+  // The daily run also goes over one slice of the older recalls. New ones matter more, so an outage
+  // or a bad record here is reported but does not hold back the rebuild that publishes them.
   if (daysInput || until) return;
   const older = refreshWindow();
   try {
     await ingestWindow(older);
   } catch (err) {
-    if (!(err instanceof CpscUnavailableError)) throw err;
+    if (!(err instanceof CpscUnavailableError || err instanceof RecallSchemaError)) throw err;
     console.log(
       `::warning title=Older recalls not refreshed::${older.start} to ${older.end}: ${err.message}. ` +
         'They keep their last good data until their next turn, in about five weeks.'
