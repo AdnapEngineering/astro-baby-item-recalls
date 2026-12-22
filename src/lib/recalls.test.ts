@@ -345,6 +345,16 @@ describe('isChildProduct', () => {
     expect(isChildProduct(recall({ Title: title, Description: description }))).toBe(true);
   });
 
+  it('goes by what was settled for a recall by hand, whatever its text says', () => {
+    // Graco's infant seat never names a product type; the men's bracelets mention children.
+    const seat = { Title: 'Graco Recalls Little Lounger Rocking Seats' };
+    const bracelets = { Title: 'H&M Recalls Bracelets', Description: 'Toxic to young children.' };
+    expect(isChildProduct(recall({ ...seat, RecallNumber: '20062' }))).toBe(true);
+    expect(isChildProduct(recall({ ...seat, RecallNumber: '99999' }))).toBe(false);
+    expect(isChildProduct(recall({ ...bracelets, RecallNumber: '23293' }))).toBe(false);
+    expect(isChildProduct(recall({ Title: 'Acme Recalls Cribs', RecallNumber: null }))).toBe(true);
+  });
+
   it("does not read the magnet rule's small parts cylinder as the small parts ban", () => {
     expect(
       isChildProduct(

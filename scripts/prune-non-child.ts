@@ -20,6 +20,7 @@ export async function findNonChildRecalls(db: LibSQLDatabase): Promise<NonChildR
   const rows = await db
     .select({
       recallId: recalls.recallId,
+      recallNumber: recalls.recallNumber,
       title: recalls.title,
       description: recalls.description,
       productIdentifiers: recalls.productIdentifiers,
@@ -37,6 +38,7 @@ export async function findNonChildRecalls(db: LibSQLDatabase): Promise<NonChildR
     .filter(
       row =>
         !isChildProduct({
+          RecallNumber: row.recallNumber,
           Title: row.title,
           Description: row.description ?? undefined,
           Products: row.productIdentifiers.map(product => ({ Name: product.name ?? undefined })),
