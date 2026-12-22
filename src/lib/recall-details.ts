@@ -7,6 +7,7 @@ import type {
 } from '../db/schema';
 import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
+import { TITLE_FIXES } from './recall-decisions';
 import { recallImages } from './recall-images';
 import { hazardLabel, hazardTags, productTypeLabel, productTypes } from './recalls';
 import { safeHttpUrl } from './urls';
@@ -85,10 +86,12 @@ export function assembleRecallDetails(
     dropDuplicateRecalls(recallRows).map(row => {
       // The first photo the recall page shows, so the list row's thumbnail is the same one.
       const hero = recallImages(row)[0];
+      const title = TITLE_FIXES[row.recallNumber ?? ''] ?? row.title;
       return [
         row.recallId,
         {
           ...row,
+          title,
           url: safeHttpUrl(row.url),
           imageUrl: hero?.url ?? null,
           imageCaption: hero ? hero.caption : row.imageCaption,
@@ -98,7 +101,7 @@ export function assembleRecallDetails(
           // Derived here rather than stored at ingest: recomputed on every build, so a change
           // to PRODUCT_TYPES reaches every recall without a migration or a wide re-ingest.
           productTypes: productTypes({
-            title: row.title,
+            title,
             productNames: row.productIdentifiers.map(product => product.name),
             description: row.description,
           }).map(slug => ({ slug, label: productTypeLabel(slug) })),
