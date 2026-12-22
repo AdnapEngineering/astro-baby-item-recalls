@@ -122,6 +122,16 @@ const contrast = (locator: Locator, pseudo?: string) =>
     return (Math.max(behind, text) + 0.05) / (Math.min(behind, text) + 0.05);
   }, pseudo);
 
+// The fixture's other CPSC recall is of January 2024, too long before to count as covered.
+const COVERAGE = 'CPSC recalls since September 2026 and car seat recalls since 2021';
+
+test('pages that check for recalls say how far back they go', async ({ page }) => {
+  for (const route of ['recalls/', 'my-gear/', 'about/']) {
+    await page.goto(route);
+    await expect(page.getByRole('main').getByText(COVERAGE)).toBeVisible();
+  }
+});
+
 for (const route of routes) {
   test(`accessible landmarks, contrast and reflow: /${route}`, async ({ page }) => {
     await page.goto(route);
@@ -399,7 +409,8 @@ test('search is keyboard operable and announces results without moving focus', a
   await search.focus();
   await search.fill('no-such-product');
   await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match.');
-  await expect(page.getByText('No stored recalls match')).toBeVisible();
+  // Finding nothing says how far back the recalls go.
+  await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
   await expect(search).toBeFocused();
   expect((await scan(page)).violations).toEqual([]);
   await search.fill('');
@@ -1344,5 +1355,6 @@ test.describe('my gear', () => {
     await expect(page.getByRole('status')).toContainText('No matches found for these searches.');
     await expect(page.getByRole('link', { name: '2 other recalls mentioning Acme' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'what this site covers' })).toHaveCount(2);
+    await expect(page.getByText(`No matches in ${COVERAGE}.`)).toHaveCount(2);
   });
 });

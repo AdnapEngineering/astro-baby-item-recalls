@@ -16,6 +16,8 @@ interface Props {
   pageSize: number;
   /** URL of the static JSON search index (every recall, with its search text). */
   indexUrl: string;
+  /** How far back the recalls go; see coverageText. */
+  coverage: string;
   hazards: { slug: string; label: string }[];
   types: { slug: string; label: string }[];
 }
@@ -31,6 +33,7 @@ export default function RecallSearch({
   total,
   pageSize,
   indexUrl,
+  coverage,
   hazards,
   types,
 }: Props) {
@@ -384,8 +387,8 @@ export default function RecallSearch({
         {waiting || (loadFailed && filtered) ? null : shown.length === 0 ? (
           <div className="alert">
             <span>
-              No stored recalls match. Try fewer or different words — and remember this list only
-              covers children's products the site has collected, so also check{' '}
+              No stored recalls match. This site covers {coverage}, so an older recall would not
+              show here. Try fewer or different words, and check{' '}
               <a
                 href="https://www.cpsc.gov/Recalls"
                 target="_blank"

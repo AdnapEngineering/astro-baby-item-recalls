@@ -63,7 +63,14 @@ function writeAddress(items: GearItem[]) {
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-export default function GearList({ indexUrl }: { indexUrl: string }) {
+export default function GearList({
+  indexUrl,
+  coverage,
+}: {
+  indexUrl: string;
+  /** How far back the recalls go; see coverageText. */
+  coverage: string;
+}) {
   const [items, setItems] = useState<GearItem[]>([]);
   // The list saved on this device, while a link with a different one is open. Until the visitor
   // chooses, the saved list is left alone: a co-parent's link must not overwrite it.
@@ -316,6 +323,7 @@ export default function GearList({ indexUrl }: { indexUrl: string }) {
               <GearRow
                 key={gearKey(item)}
                 item={item}
+                coverage={coverage}
                 matches={results?.[i]?.matches ?? null}
                 isNew={isNew}
                 onRemove={() => remove(item)}
@@ -342,11 +350,13 @@ function dayLabel(day: string): string {
 
 function GearRow({
   item,
+  coverage,
   matches,
   isNew,
   onRemove,
 }: {
   item: GearItem;
+  coverage: string;
   matches: GearMatches | null;
   isNew: (recall: SearchEntry) => boolean;
   onRemove: () => void;
@@ -383,7 +393,7 @@ function GearRow({
           />
           {matches.likely.length + matches.possible.length === 0 && (
             <p className="mt-2 text-sm">
-              No matches found for this search. That does not mean it has never been recalled: see{' '}
+              No matches in {coverage}. That does not mean it has never been recalled: see{' '}
               <a href={withBase('/about/')} className="link link-primary">
                 what this site covers
               </a>

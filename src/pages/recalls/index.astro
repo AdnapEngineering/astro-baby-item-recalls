@@ -1,6 +1,7 @@
 ---
 import RecallSearch from '../../components/RecallSearch.tsx';
 import Layout from '../../layouts/Layout.astro';
+import { coverageText } from '../../lib/coverage';
 import { withBase } from '../../lib/nav';
 import { LIST_PAGE_SIZE } from '../../lib/pagination';
 import { getRecallDetails, getSearchIndex } from '../../lib/recall-data';
@@ -10,6 +11,7 @@ import { HAZARD_TAGS, PRODUCT_TYPES } from '../../lib/recalls';
 // Build-time query, so the deployed page has no database behind it. The island gets only
 // the first page of rows as props; the full index is the static search-index.<hash>.json beside it.
 const details = await getRecallDetails();
+const coverage = coverageText(details);
 const initial = details.slice(0, LIST_PAGE_SIZE).map(toRecallSummary);
 // Only offer hazards that at least one stored recall carries, in the canonical order.
 const hazards = HAZARD_TAGS.filter(h =>
@@ -45,7 +47,7 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <h1 class="mb-2 text-2xl font-bold">Search recalls</h1>
     <p class="mb-6 text-base-content/80">
-      Type a product, brand, or store to check whether something you own has been recalled.
+      Type a product, brand, or store to check something you own. Covers {coverage}.
     </p>
     {details.length === 0 ? (
       <div class="alert alert-info">
@@ -57,6 +59,7 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
         total={details.length}
         pageSize={LIST_PAGE_SIZE}
         indexUrl={indexUrl}
+        coverage={coverage}
         hazards={hazards}
         types={types}
         client:load

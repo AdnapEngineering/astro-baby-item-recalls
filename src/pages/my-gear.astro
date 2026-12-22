@@ -1,12 +1,14 @@
 ---
 import GearList from '../components/GearList.tsx';
 import Layout from '../layouts/Layout.astro';
+import { coverageText } from '../lib/coverage';
 import { withBase } from '../lib/nav';
-import { getSearchIndex } from '../lib/recall-data';
+import { getRecallDetails, getSearchIndex } from '../lib/recall-data';
 
 // The list lives in the visitor's address bar and browser; this page only knows where the
 // recalls to compare it with are.
 const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
+const coverage = coverageText(await getRecallDetails());
 ---
 
 <Layout
@@ -16,9 +18,9 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <h1 class="mb-2 text-2xl font-bold">My gear</h1>
     <p class="mb-6 text-base-content/80">
-      List what you own and check it all against the recalls on this site at once. Come back now and
-      then to see what is new. Leave out names, birthdays and serial numbers.
+      List what you own and check it all at once against {coverage}. Come back now and then to see
+      what is new. Leave out names, birthdays and serial numbers.
     </p>
-    <GearList indexUrl={indexUrl} client:load />
+    <GearList indexUrl={indexUrl} coverage={coverage} client:load />
   </main>
 </Layout>
