@@ -266,9 +266,9 @@ describe('filterRecalls', () => {
   });
 
   it('filters by product type, alone and with a hazard', () => {
-    expect(filterRecalls(entries, '', null, 'sleep').map(e => e.recallId)).toEqual([1]);
-    expect(filterRecalls(entries, '', 'fall', 'stroller').map(e => e.recallId)).toEqual([2]);
-    expect(filterRecalls(entries, '', 'fall', 'sleep')).toEqual([]);
+    expect(filterRecalls(entries, '', null, ['cribs']).map(e => e.recallId)).toEqual([1]);
+    expect(filterRecalls(entries, '', 'fall', ['stroller']).map(e => e.recallId)).toEqual([2]);
+    expect(filterRecalls(entries, '', 'fall', ['cribs'])).toEqual([]);
   });
 
   it('searches product type labels', () => {
@@ -277,11 +277,11 @@ describe('filterRecalls', () => {
 
   it('combines remedy with text, type, and hazard filters', () => {
     expect(filterRecalls(entries, '', null, null, 'Refund').map(e => e.recallId)).toEqual([1]);
-    expect(filterRecalls(entries, 'crib', null, 'sleep', 'Replace').map(e => e.recallId)).toEqual([
-      1,
-    ]);
+    expect(filterRecalls(entries, 'crib', null, ['cribs'], 'Replace').map(e => e.recallId)).toEqual(
+      [1]
+    );
     expect(
-      filterRecalls(entries, 'stroller', 'fall', 'stroller', 'Repair').map(e => e.recallId)
+      filterRecalls(entries, 'stroller', 'fall', ['stroller'], 'Repair').map(e => e.recallId)
     ).toEqual([2]);
     expect(filterRecalls(entries, '', 'fall', null, 'Refund')).toEqual([]);
     expect(filterRecalls(entries, '', null, null, 'Unknown')).toEqual([]);
@@ -386,10 +386,11 @@ describe('filterRecalls', () => {
         'pack and play',
         'pack & play',
       ])
-        expect(ids(rows, query)).toEqual([0]);
+        // Then the crib, through its category: "Cribs, bassinets & play yards".
+        expect(ids(rows, query)).toEqual([0, 2]);
       for (const query of ['pram', 'pushchairs', 'buggy', 'buggies'])
         expect(ids(rows, query)).toEqual([1]);
-      // Then the play yard, through its category: "Cribs, bassinets & sleep".
+      // And the other way round.
       expect(ids(rows, 'cot')).toEqual([2, 0]);
       // Only that way round: a dune buggy is no stroller.
       expect(ids(titled('Acme Recalls Dune Buggy Toys'), 'stroller')).toEqual([]);

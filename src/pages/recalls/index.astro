@@ -6,7 +6,7 @@ import { withBase } from '../../lib/nav';
 import { LIST_PAGE_SIZE } from '../../lib/pagination';
 import { getRecallDetails, getSearchIndex } from '../../lib/recall-data';
 import { toRecallSummary } from '../../lib/recall-details';
-import { HAZARD_TAGS, PRODUCT_TYPES } from '../../lib/recalls';
+import { HAZARD_TAGS, PRODUCT_GROUPS } from '../../lib/recalls';
 
 // Build-time query, so the deployed page has no database behind it. The island gets only
 // the first page of rows as props; the full index is the static search-index.<hash>.json beside it.
@@ -17,10 +17,14 @@ const initial = details.slice(0, LIST_PAGE_SIZE).map(toRecallSummary);
 const hazards = HAZARD_TAGS.filter(h =>
   details.some(e => e.hazardTags.some(t => t.slug === h.tag))
 ).map(({ tag, label }) => ({ slug: tag, label }));
-// Likewise for product types.
-const types = PRODUCT_TYPES.filter(p =>
-  details.some(e => e.productTypes.some(t => t.slug === p.tag))
-).map(({ tag, label }) => ({ slug: tag, label }));
+// Likewise for product types, under the families the products page shows.
+const productGroups = PRODUCT_GROUPS.map(({ tag, label, types }) => ({
+  slug: tag,
+  label,
+  types: types
+    .filter(type => details.some(e => e.productTypes.some(t => t.slug === type.tag)))
+    .map(type => ({ slug: type.tag, label: type.label })),
+})).filter(group => group.types.length > 0);
 // Named by a hash of the entries' shape; see searchIndexName.
 const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
 ---
@@ -61,7 +65,7 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
         indexUrl={indexUrl}
         coverage={coverage}
         hazards={hazards}
-        types={types}
+        productGroups={productGroups}
         client:load
       />
     )}

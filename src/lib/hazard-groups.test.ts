@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { groupByHazard, groupByTag, type HazardJoinRow } from './hazard-groups';
+import {
+  groupByHazard,
+  groupByTag,
+  LONG_GROUP,
+  longGroups,
+  type HazardJoinRow,
+} from './hazard-groups';
 
 type Recall = { recallId: number; title: string; recallDate: string };
 
@@ -50,5 +56,17 @@ describe('groupByHazard', () => {
     const [group] = groupByHazard([row('tip-over', 1, '2026-01-01T00:00:00')]);
     expect(group).toMatchObject({ slug: 'tip-over', name: 'Tip-over' });
     expect(group.recalls[0]).not.toHaveProperty('tag');
+  });
+});
+
+describe('longGroups', () => {
+  it('picks the groups that have reached the limit', () => {
+    const group = (slug: string, size: number) => ({
+      slug,
+      name: slug,
+      recalls: Array.from({ length: size }, (_, i) => ({ recallId: i, recallDate: '2026-01-01' })),
+    });
+    const groups = [group('toys', LONG_GROUP), group('bath', LONG_GROUP - 1)];
+    expect(longGroups(groups).map(g => g.slug)).toEqual(['toys']);
   });
 });

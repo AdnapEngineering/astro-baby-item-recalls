@@ -7,25 +7,29 @@ import Layout from '../../../layouts/Layout.astro';
 import { feedPath } from '../../../lib/feed';
 import { withBase } from '../../../lib/nav';
 import { LIST_PAGE_SIZE } from '../../../lib/pagination';
-import { getProductTypeGroups, type ProductTypeRecallGroup } from '../../../lib/product-types';
+import { getProductFamilies, type ProductTypeRecallGroup } from '../../../lib/product-types';
 import type { RecallSummary } from '../../../lib/recall-details';
 
 // Data → routes: one or more static pages per product type that at least one recall carries.
 // Page 1 stays at /products/<type>/, so links from badges and the index never change; later
 // pages are /products/<type>/2/ and so on. The group rides along so no page needs a second query.
 export const getStaticPaths = (async ({ paginate }) => {
-  const groups = await getProductTypeGroups();
-  return groups.flatMap(group =>
-    paginate(group.recalls, {
-      params: { type: group.slug },
-      props: { group },
-      pageSize: LIST_PAGE_SIZE,
-    })
+  const families = await getProductFamilies();
+  return families.flatMap(({ slug, name, split, types }) =>
+    types.flatMap(group =>
+      paginate(group.recalls, {
+        params: { type: group.slug },
+        props: { group, parent: split ? { slug, name } : null },
+        pageSize: LIST_PAGE_SIZE,
+      })
+    )
   );
 }) satisfies GetStaticPaths;
 
-const { group, page } = Astro.props as {
+const { group, parent, page } = Astro.props as {
   group: ProductTypeRecallGroup;
+  /** The split family this type is one of, whose page lists the others. */
+  parent: { slug: string; name: string } | null;
   page: Page<RecallSummary>;
 };
 const count = page.total;
@@ -45,8 +49,11 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
     href={feedPath(group.slug)}
   />
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <a href={withBase('/products/')} class="link link-primary mb-4 inline-block text-sm">
-      ← All product types
+    <a
+      href={withBase(parent ? `/products/${parent.slug}/` : '/products/')}
+      class="link link-primary mb-4 inline-block text-sm"
+    >
+      ← {parent ? parent.name : 'All product types'}
     </a>
     <h1 class="mb-2 text-2xl font-bold">{group.name}</h1>
     <p class="mb-6 text-base-content/80">

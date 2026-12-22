@@ -12,8 +12,10 @@ const routes = [
   'hazards/entrapment/',
   'hazards/fall/2/',
   'products/',
+  // A family split into types, then one of its types.
   'products/sleep/',
-  'products/sleep/2/',
+  'products/cribs/',
+  'products/cribs/2/',
   'products/stroller/',
   'products/car-seat/',
   'products/feeding/',
@@ -523,10 +525,10 @@ test('a recall links back to the search or list it was opened from', async ({ pa
   await expect(page).toHaveURL(/\/recalls\/\?q=acme&hazard=entrapment$/);
   await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
 
-  await page.goto('products/sleep/2/');
+  await page.goto('products/cribs/2/');
   await page.getByRole('link', { name: /^Bobo recalls/ }).click();
   await back.click();
-  await expect(page).toHaveURL(/\/products\/sleep\/2\/$/);
+  await expect(page).toHaveURL(/\/products\/cribs\/2\/$/);
 
   // From anywhere else, or straight from a link, it goes to every recall.
   for (const from of ['', 'recalls/']) {
@@ -548,6 +550,10 @@ test('product type filter reads from and writes to the URL', async ({ page }) =>
   await type.selectOption('sleep');
   await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');
   await expect(page).toHaveURL(/[?&]type=sleep\b/);
+  // One type of that family, which here holds both.
+  await type.selectOption({ label: 'Cribs, bassinets & play yards' });
+  await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');
+  await expect(page).toHaveURL(/[?&]type=cribs\b/);
   await type.selectOption('');
   await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
   await expect(page).not.toHaveURL(/type=/);
@@ -663,7 +669,7 @@ test('active filters show as chips that can be removed one at a time or all at o
   expect((await scan(page)).violations).toEqual([]);
 });
 
-for (const section of ['products/sleep', 'hazards/fall']) {
+for (const section of ['products/cribs', 'hazards/fall']) {
   test(`${section} pages link to each other in order`, async ({ page }) => {
     await page.goto(`${section}/`);
     const pages = page.getByRole('navigation', { name: 'Pages' });
@@ -852,7 +858,7 @@ test('the sitemap lists the pages, without the 404 page or the search index', as
   expect(index.ok()).toBe(true);
   const sitemap = await (await request.get('sitemap-0.xml')).text();
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  for (const route of ['', 'recalls/1/', 'recalls/nhtsa-24c001000/', 'products/sleep/2/']) {
+  for (const route of ['', 'recalls/1/', 'recalls/nhtsa-24c001000/', 'products/cribs/2/']) {
     expect(urls).toContain(`https://adnapengineering.github.io/astro-baby-item-recalls/${route}`);
   }
   expect(urls.filter(url => /\/404\/?$|\.json$/.test(url))).toEqual([]);
@@ -1239,6 +1245,23 @@ test('the Feeding page says food and formula recalls are elsewhere, and other ty
   await expect(notice).toBeVisible();
   await page.goto('products/stroller/');
   await expect(notice).toHaveCount(0);
+});
+
+test('a split product family leads to its types and back', async ({ page, request }) => {
+  await page.goto('products/');
+  await page.getByRole('main').getByRole('link', { name: 'Cribs & sleep' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cribs & sleep');
+  // Its feed covers every type in it.
+  const feed = await page
+    .getByRole('link', { name: 'follow them by RSS' })
+    .evaluate(link => (link as HTMLAnchorElement).href);
+  expect((await (await request.get(feed)).text()).match(/<item>/g)).toHaveLength(2);
+  await page.getByRole('link', { name: 'Cribs, bassinets & play yards' }).click();
+  await expect(page).toHaveURL(/\/products\/cribs\/$/);
+  await page.getByRole('link', { name: '← Cribs & sleep' }).click();
+  await page.getByRole('link', { name: 'Search all of them' }).click();
+  await expect(page.getByRole('combobox', { name: 'Product type' })).toHaveValue('sleep');
+  await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');
 });
 
 test('RSS feeds are linked from their pages and hold the matching recalls', async ({

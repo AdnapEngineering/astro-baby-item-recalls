@@ -197,13 +197,14 @@ function entryTexts(entry: SearchEntry): [Text, Text, Text] {
 /**
  * The entries matching every word typed, in any order, and the filters given. Entries that say it
  * in their name come first, then those that say it elsewhere, then those only in a category named
- * for it, each in the order of `entries`. Without a query that order is unchanged.
+ * for it, each in the order of `entries`. Without a query that order is unchanged. `types` are the
+ * product types to keep: one, or all of a family's.
  */
 export function filterRecalls(
   entries: SearchEntry[],
   query: string,
   hazard: string | null = null,
-  type: string | null = null,
+  types: string[] | null = null,
   remedy: string | null = null
 ): SearchEntry[] {
   const tests = queryTests(query, test => entries.some(entry => entryTexts(entry).some(test)));
@@ -211,7 +212,7 @@ export function filterRecalls(
   for (const entry of entries) {
     if (
       (hazard && !entry.hazardTags.some(tag => tag.slug === hazard)) ||
-      (type && !entry.productTypes.some(t => t.slug === type)) ||
+      (types && !entry.productTypes.some(t => types.includes(t.slug))) ||
       (remedy && !entry.remedyOptions.includes(remedy))
     )
       continue;
