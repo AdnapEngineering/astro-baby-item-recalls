@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RECALL_DECISIONS } from './recall-decisions';
 
 // The CPSC response is external input, so the schema — not a hand-written type — is the
 // source of truth. Unknown keys are stripped rather than rejected (no `.strict()`): the
@@ -424,12 +425,15 @@ export function productTypeLabel(tag: string): string {
  * Whether a recall is for a children's product: it names a product type, is novelty candy,
  * cites a rule that covers only children's products, comes from a children's brand, or its
  * title, product names or description name a child audience. Adult bed rails are rejected
- * first, as they would otherwise match a product type. Takes only fields the database
+ * first, as they would otherwise match a product type. A recall settled by hand in
+ * recall-decisions.ts skips all of that. Takes only fields the database
  * also stores, so scripts/prune-non-child.ts can re-run it over recalls already stored.
  */
 export function isChildProduct(
-  item: Pick<RecallItem, 'Title' | 'Description' | 'Products' | 'Hazards'>
+  item: Pick<RecallItem, 'RecallNumber' | 'Title' | 'Description' | 'Products' | 'Hazards'>
 ): boolean {
+  const decision = RECALL_DECISIONS[item.RecallNumber ?? ''];
+  if (decision) return decision.forChildren;
   const productNames = (item.Products ?? []).map(p => p.Name ?? null);
   const text = [item.Title, ...productNames, item.Description].filter(Boolean).join(' ');
   const hazardText = (item.Hazards ?? []).map(h => h.Name).join(' ');

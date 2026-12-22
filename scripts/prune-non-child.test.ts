@@ -31,6 +31,13 @@ const storedIds = async () =>
   (await db.select({ id: recalls.recallId }).from(recalls)).map(r => r.id).sort();
 
 describe('findNonChildRecalls', () => {
+  it('finds a recall settled by hand as not for children', async () => {
+    const title = 'H&M Recalls Bracelets for Children';
+    await upsertRecall(db, item(1, { Title: title, RecallNumber: '23293' }), '2026-09-11');
+    await upsertRecall(db, item(2, { Title: title }), '2026-09-11');
+    expect(await findNonChildRecalls(db)).toEqual([{ recallId: 1, title }]);
+  });
+
   it('finds stored recalls the current filter rejects, judged on stored fields', async () => {
     for (const i of [
       item(1, { Title: 'Acme Recalls Cribs' }),
