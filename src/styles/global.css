@@ -140,9 +140,14 @@
   --btn-color: var(--color-base-300);
 }
 
+/* A long label wraps on a phone, so a badge grows with its text; daisyUI fixes the height. */
+.badge {
+  height: auto;
+  min-height: var(--size);
+}
+
 a.badge {
   min-height: 2rem;
-  height: auto;
   white-space: normal;
 }
 

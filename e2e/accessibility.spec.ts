@@ -140,6 +140,15 @@ test('pages that check for recalls say how far back they go', async ({ page }) =
   await expect(sources.filter({ hasText: 'Car seats and boosters' })).toContainText('since 2021.');
 });
 
+/** Badges whose text runs outside their outline, as a wrapped one does at a fixed height. */
+const spilledBadges = (page: Page) =>
+  page
+    .locator('.badge')
+    .filter({ visible: true })
+    .evaluateAll(badges =>
+      badges.filter(b => b.scrollHeight > b.clientHeight).map(b => b.textContent)
+    );
+
 for (const route of routes) {
   test(`accessible landmarks, contrast and reflow: /${route}`, async ({ page }) => {
     await page.goto(route);
@@ -174,6 +183,7 @@ for (const route of routes) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
+    expect(await spilledBadges(page)).toEqual([]);
     expect((await scan(page)).violations).toEqual([]);
 
     await page.addStyleTag({
@@ -183,6 +193,7 @@ for (const route of routes) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
+    expect(await spilledBadges(page)).toEqual([]);
   });
 }
 
