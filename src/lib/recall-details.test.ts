@@ -319,6 +319,111 @@ describe('filterRecalls', () => {
     expect(filterRecalls(entries, 'strolxr')).toEqual([]);
     expect(filterRecalls(entries, 'crab')).toEqual([]);
   });
+
+  describe('on wording from real recalls', () => {
+    // Newest first, as the site passes them; the ID is the position.
+    const titled = (...rows: (string | Partial<RecallRow>)[]) =>
+      rows.map((row, i) => {
+        const overrides = typeof row === 'string' ? { title: row } : row;
+        const [entry] = assembleRecallDetails([recallRow(i, overrides)], [], []);
+        return toSearchEntry(entry!);
+      });
+    const ids = (rows: ReturnType<typeof titled>, query: string) =>
+      filterRecalls(rows, query).map(entry => entry.recallId);
+
+    it('matches from the start of a word, not inside one', () => {
+      const rows = titled(
+        { title: 'Acme Recalls Coolers', description: 'The lid that is described as gray' },
+        'Bobo Recalls Sun Hats',
+        'Kikea Store Recalls Cribs'
+      );
+      expect(ids(rows, 'hat')).toEqual([1]);
+      expect(ids(rows, 'crib')).toEqual([2]);
+      expect(ids(rows, 'ikea')).toEqual([]);
+      expect(ids(rows, 'kik')).toEqual([2]);
+    });
+
+    it('takes a short word whole, or as the start of one still being typed', () => {
+      const rows = titled('Acme Recalls Cartoon Lamps', 'Bobo Recalls Car Seats');
+      expect(ids(rows, 'car')).toEqual([1]);
+      expect(ids(rows, 'cars')).toEqual([1]);
+      expect(ids(rows, 'cart')).toEqual([0]);
+      expect(ids(rows, 'lam')).toEqual([0]);
+    });
+
+    it('treats singular and plural alike', () => {
+      const rows = titled('Acme Recalls Toddler Bed', 'Acme Recalls Batteries', 'A Red Dress');
+      expect(ids(rows, 'beds')).toEqual([0]);
+      expect(ids(rows, 'battery')).toEqual([1]);
+      expect(ids(rows, 'dresses')).toEqual([2]);
+      expect(ids(titled('Acme Recalls Dressers', 'Two Dresses'), 'dresses')).toEqual([1]);
+    });
+
+    it('ignores how compound words are spaced', () => {
+      const rows = titled('Acme Recalls Car Seats', 'Acme Recalls Highchairs');
+      expect(ids(rows, 'carseat')).toEqual([0]);
+      expect(ids(rows, 'car-seats')).toEqual([0]);
+      expect(ids(rows, 'high chair')).toEqual([1]);
+      expect(ids(titled('BabyBjörn Recalls Carriers'), 'baby bjorn')).toEqual([0]);
+      const model = { productIdentifiers: [{ name: 'Lamp', model: 'AC123' }] };
+      // The adapter's "AC" is a whole word, so "AC" alone no longer finds the start of "AC123".
+      expect(ids(titled(model, 'AC Adapter'), 'ac 123')).toEqual([0]);
+    });
+
+    it('finds products by other names for them', () => {
+      const rows = titled(
+        'Acme Recalls Play Yards',
+        'Acme Recalls Strollers',
+        'Acme Recalls Cribs',
+        'Acme Recalls Safety Gates in Packages for Play'
+      );
+      for (const query of [
+        'playpen',
+        'play pens',
+        'playard',
+        'pack n play',
+        "Pack 'n Play",
+        'pack and play',
+        'pack & play',
+      ])
+        expect(ids(rows, query)).toEqual([0]);
+      for (const query of ['pram', 'pushchairs', 'buggy', 'buggies'])
+        expect(ids(rows, query)).toEqual([1]);
+      // Then the play yard, through its category: "Cribs, bassinets & sleep".
+      expect(ids(rows, 'cot')).toEqual([2, 0]);
+      // Only that way round: a dune buggy is no stroller.
+      expect(ids(titled('Acme Recalls Dune Buggy Toys'), 'stroller')).toEqual([]);
+    });
+
+    it('does not take a known name for a typo of something else', () => {
+      const rows = titled('Acme Recalls Swings', 'Acme Recalls Infant Carriers');
+      expect(ids(rows, 'sling')).toEqual([1]);
+      expect(ids(rows, 'swimg')).toEqual([0]);
+    });
+
+    it('does not require filler, or words for who a product is for', () => {
+      const rows = titled('Acme Recalls Safety Gates', 'Bobo Recalls Baby Bottles');
+      expect(ids(rows, 'baby gate')).toEqual([0]);
+      expect(ids(rows, 'a gate for the kids')).toEqual([0]);
+      expect(ids(rows, 'baby')).toEqual([1]);
+    });
+
+    it('lists names first, then other text, then category names, newest first in each', () => {
+      const rows = titled(
+        'Acme Recalls Infant Bouncers',
+        { title: 'Acme Recalls Toys', description: 'Clips on to walkers' },
+        'Bobo Recalls Infant Walkers',
+        {
+          title: 'Cozy Recalls Seats',
+          productIdentifiers: [{ name: 'Cozy Walker', model: null }],
+        }
+      );
+      // Found by its category, "Bouncers, swings & walkers".
+      expect(rows[0]!.title).not.toMatch(/walker/i);
+      expect(ids(rows, 'walker')).toEqual([2, 3, 1, 0]);
+      expect(ids(rows, '')).toEqual([0, 1, 2, 3]);
+    });
+  });
 });
 
 describe('product types on assembled recalls', () => {
