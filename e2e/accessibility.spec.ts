@@ -130,6 +130,12 @@ test('pages that check for recalls say how far back they go', async ({ page }) =
     await page.goto(route);
     await expect(page.getByRole('main').getByText(COVERAGE)).toBeVisible();
   }
+  // About, last of them, also dates each agency's data where it describes it.
+  const sources = page.getByRole('main').getByRole('listitem');
+  await expect(sources.filter({ hasText: 'Most products' })).toContainText(
+    'by keyword. It covers recalls since September 2026.'
+  );
+  await expect(sources.filter({ hasText: 'Car seats and boosters' })).toContainText('since 2021.');
 });
 
 for (const route of routes) {

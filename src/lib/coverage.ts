@@ -8,27 +8,35 @@ import type { RecallDetail } from './recall-details';
 const MAX_GAP_DAYS = 75;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+type Dated = Pick<RecallDetail, 'source' | 'recallDate'>;
+
 /**
- * How far back the site's recalls go: "CPSC recalls since April 2025 and car seat recalls since
- * 2021". Shown wherever finding nothing could be read as "never recalled", so it must not claim
- * too much. The CPSC date is the oldest one reached from the newest without a gap: older years are
- * loaded a slice at a time, and one loaded ahead of its neighbours does not count yet. NHTSA's is
- * the ingest's cutoff, as every campaign since then is loaded at once.
+ * The month the site's CPSC recalls start, "April 2025", or null without any. It is the oldest one
+ * reached from the newest without a gap: older years are loaded a slice at a time, and one loaded
+ * ahead of its neighbours does not count yet.
  */
-export function coverageText(details: Pick<RecallDetail, 'source' | 'recallDate'>[]): string {
-  const carSeats = `car seat recalls since ${NHTSA_MIN_RECALL_DATE.slice(0, 4)}`;
+export function cpscSince(details: Dated[]): string | null {
   // The date alone, as UTC: with its midnight time a build west of UTC would name the month before.
   const days = details
     .filter(({ source }) => source === 'cpsc')
     .map(({ recallDate }) => Date.parse(`${recallDate.slice(0, 10)}T00:00:00Z`))
     .sort((a, b) => b - a);
-  if (!days.length) return carSeats;
+  if (!days.length) return null;
   const gap = days.findIndex((day, i) => day - days[i + 1]! > MAX_GAP_DAYS * DAY_MS);
   const oldest = new Date(days.at(gap)!);
-  const month = oldest.toLocaleDateString('en-US', {
-    timeZone: 'UTC',
-    month: 'long',
-    year: 'numeric',
-  });
-  return `CPSC recalls since ${month} and ${carSeats}`;
+  return oldest.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+}
+
+/** The year the site's car seat recalls start: the ingest's cutoff, as it loads them all at once. */
+export const CAR_SEATS_SINCE = NHTSA_MIN_RECALL_DATE.slice(0, 4);
+
+/**
+ * How far back the site's recalls go: "CPSC recalls since April 2025 and car seat recalls since
+ * 2021". Shown wherever finding nothing could be read as "never recalled", so it must not claim
+ * too much.
+ */
+export function coverageText(details: Dated[]): string {
+  const carSeats = `car seat recalls since ${CAR_SEATS_SINCE}`;
+  const month = cpscSince(details);
+  return month ? `CPSC recalls since ${month} and ${carSeats}` : carSeats;
 }
