@@ -1,6 +1,8 @@
 ---
 import CategoryIcon from '../components/CategoryIcon.astro';
 import Layout from '../layouts/Layout.astro';
+import { coverageText } from '../lib/coverage';
+import { getRecallDetails } from '../lib/recall-data';
 
 // Line-art icons (24x24, stroked) for the section headings, drawn like CategoryIcon's.
 const ICONS = {
@@ -18,6 +20,8 @@ const UPDATE_STEPS = [
   'Site republished straight after',
   'Here by tomorrow',
 ];
+
+const coverage = coverageText(await getRecallDetails());
 
 const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
 ---
@@ -242,6 +246,19 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
           </span>
           What it does not cover
         </h2>
+        <p class="mb-3">
+          Older recalls. This site covers {coverage}. If something you own is older, or second-hand,
+          also search{' '}
+          <a
+            href="https://www.cpsc.gov/Recalls"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link link-primary"
+          >
+            cpsc.gov<span class="sr-only"> (opens in a new tab)</span>
+          </a>
+          .
+        </p>
         <p>
           Baby food and infant formula recalls are announced by the{' '}
           <a
