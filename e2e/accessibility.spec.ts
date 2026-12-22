@@ -122,7 +122,8 @@ const contrast = (locator: Locator, pseudo?: string) =>
     return (Math.max(behind, text) + 0.05) / (Math.min(behind, text) + 0.05);
   }, pseudo);
 
-const COVERAGE = 'CPSC recalls since January 2024 and car seat recalls since 2021';
+// The fixture's other CPSC recall is of January 2024, too long before to count as covered.
+const COVERAGE = 'CPSC recalls since September 2026 and car seat recalls since 2021';
 
 test('pages that check for recalls say how far back they go', async ({ page }) => {
   for (const route of ['recalls/', 'my-gear/', 'about/']) {
@@ -408,7 +409,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await search.focus();
   await search.fill('no-such-product');
   await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match.');
-  // Finding nothing says how far back the recalls go; the fixture's oldest CPSC one is of 2024.
+  // Finding nothing says how far back the recalls go.
   await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
   await expect(search).toBeFocused();
   expect((await scan(page)).violations).toEqual([]);

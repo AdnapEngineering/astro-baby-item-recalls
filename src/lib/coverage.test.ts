@@ -7,8 +7,15 @@ const nhtsa = (recallDate: string) => ({ source: 'nhtsa' as const, recallDate })
 describe('coverageText', () => {
   it('names the month of the oldest CPSC recall, whatever the order', () => {
     expect(
-      coverageText([cpsc('2026-12-17T00:00:00'), cpsc('2025-04-24T00:00:00'), cpsc('2025-05-01')])
+      coverageText([cpsc('2025-06-20T00:00:00'), cpsc('2025-04-24T00:00:00'), cpsc('2025-05-01')])
     ).toBe('CPSC recalls since April 2025 and car seat recalls since 2021');
+  });
+
+  it('stops at a gap, so recalls loaded ahead of the years between do not count', () => {
+    const loaded = [cpsc('2025-06-20'), cpsc('2025-04-24'), cpsc('2018-03-01'), cpsc('2018-02-01')];
+    expect(coverageText(loaded)).toContain('CPSC recalls since April 2025');
+    // As long as CPSC itself has gone without one.
+    expect(coverageText([cpsc('2020-10-21'), cpsc('2020-08-27')])).toContain('since August 2020');
   });
 
   it('does not slip into the month before for a recall dated the first', () => {

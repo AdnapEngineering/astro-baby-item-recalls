@@ -2,21 +2,30 @@ import { NHTSA_MIN_RECALL_DATE } from './nhtsa';
 import type { RecallDetail } from './recall-details';
 
 /**
+ * Longer than CPSC goes without recalling a children's product (55 days at most from 2018 to
+ * 2020, 21 since April 2025), so a longer gap means recalls that have not been loaded.
+ */
+const MAX_GAP_DAYS = 75;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
  * How far back the site's recalls go: "CPSC recalls since April 2025 and car seat recalls since
- * 2021". Shown wherever finding nothing could be read as "never recalled". The CPSC date is that
- * of the oldest recall stored, so it follows a backfill by itself; NHTSA's is the ingest's cutoff.
+ * 2021". Shown wherever finding nothing could be read as "never recalled", so it must not claim
+ * too much. The CPSC date is the oldest one reached from the newest without a gap: older years are
+ * loaded a slice at a time, and one loaded ahead of its neighbours does not count yet. NHTSA's is
+ * the ingest's cutoff, as every campaign since then is loaded at once.
  */
 export function coverageText(details: Pick<RecallDetail, 'source' | 'recallDate'>[]): string {
   const carSeats = `car seat recalls since ${NHTSA_MIN_RECALL_DATE.slice(0, 4)}`;
-  const oldest = details
-    .filter(({ source }) => source === 'cpsc')
-    .reduce<string | null>(
-      (min, { recallDate }) => (min === null || recallDate < min ? recallDate : min),
-      null
-    );
-  if (!oldest) return carSeats;
   // The date alone, as UTC: with its midnight time a build west of UTC would name the month before.
-  const month = new Date(`${oldest.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
+  const days = details
+    .filter(({ source }) => source === 'cpsc')
+    .map(({ recallDate }) => Date.parse(`${recallDate.slice(0, 10)}T00:00:00Z`))
+    .sort((a, b) => b - a);
+  if (!days.length) return carSeats;
+  const gap = days.findIndex((day, i) => day - days[i + 1]! > MAX_GAP_DAYS * DAY_MS);
+  const oldest = new Date(days.at(gap)!);
+  const month = oldest.toLocaleDateString('en-US', {
     timeZone: 'UTC',
     month: 'long',
     year: 'numeric',
