@@ -23,8 +23,9 @@
   --lift-tint: oklch(40.723% 0.161 17.53 / 0.45);
 }
 
-/* The dark theme. Not in use yet: nothing sets data-theme, and without prefersdark it does not
-   follow the device. What it leaves out comes from autumn above, which stays the default.
+/* The dark theme: for visitors who pick Dark in the header's menu (data-theme), and, through
+   prefersdark, those who have not picked one and whose device is set to dark. What it leaves out
+   comes from autumn above, which stays the default.
    - Cards are lighter than the page, as in autumn, since shadows hardly show on a dark one.
    - Text is off-white and the page not quite black: pure white on black seems to glow and blur
      for many people with astigmatism.
@@ -32,6 +33,7 @@
      dark card, where a link needs 4.5:1. */
 @plugin "daisyui/theme" {
   name: 'autumn-dark';
+  prefersdark: true;
   color-scheme: dark;
   --color-base-100: oklch(25% 0 0);
   --color-base-200: oklch(19% 0 0);
@@ -68,8 +70,10 @@
   --root-bg: var(--color-base-200);
 }
 
-/* Without scripting the search form never appears, so neither does its placeholder. */
+/* Without scripting the search form never appears, so neither does its placeholder, and the theme
+   menu could not do anything. */
 @media (scripting: none) {
+  .theme-menu,
   .search-skeleton {
     display: none;
   }

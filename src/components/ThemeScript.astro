@@ -1,0 +1,59 @@
+---
+// In <head>, ahead of the styles: the page has to know its theme before it is first painted, or a
+// dark page would flash white. That is why the script is inline and not a module. Its comments are
+// here because inline scripts are sent as written.
+//
+// - The choice is saved as "light" or "dark". Auto saves nothing, so global.css follows the device,
+//   as it does without JavaScript. The key is prefixed because every GitHub Pages project of this
+//   account shares one localStorage.
+// - applyTheme() with no argument reads what is saved. ThemeMenu calls it once more as soon as the
+//   menu exists, so the menu never shows the wrong choice first.
+// - Browsers can block storage. The choice then lasts for the page it was made on.
+// - "storage" fires in the visitor's other tabs, and "pageshow" when Back brings a page back as it
+//   was left, which may be before the theme was changed.
+// - The theme-color tags colour the browser's own bar to match the header (base-100).
+---
+
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)" />
+<script is:inline>
+  {
+    const KEY = 'baby-safety:theme';
+    const THEMES = { light: 'autumn', dark: 'autumn-dark' };
+    window.applyTheme = choice => {
+      if (choice === undefined) {
+        try {
+          choice = localStorage.getItem(KEY);
+        } catch {
+          return;
+        }
+      }
+      if (!Object.hasOwn(THEMES, choice)) choice = 'auto';
+      const root = document.documentElement;
+      if (choice === 'auto') delete root.dataset.theme;
+      else root.dataset.theme = THEMES[choice];
+      for (const tag of document.querySelectorAll('meta[name="theme-color"]')) {
+        const dark = choice === 'auto' ? tag.media.includes('dark') : choice === 'dark';
+        tag.content = dark ? '#222222' : '#ffffff';
+      }
+      const menu = document.getElementById('theme-menu');
+      if (menu) menu.value = choice;
+    };
+    window.applyTheme();
+    addEventListener('change', event => {
+      if (event.target.id !== 'theme-menu') return;
+      const choice = event.target.value;
+      window.applyTheme(choice);
+      try {
+        if (choice === 'auto') localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, choice);
+      } catch {}
+    });
+    addEventListener('storage', event => {
+      if (event.key === KEY || event.key === null) window.applyTheme();
+    });
+    addEventListener('pageshow', event => {
+      if (event.persisted) window.applyTheme();
+    });
+  }
+</script>
