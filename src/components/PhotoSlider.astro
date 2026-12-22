@@ -90,7 +90,7 @@ const many = photos.length > 1;
         {photos.map((photo, index) => (
           <button
             type="button"
-            class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-base-100 p-1 transition-colors hover:border-primary"
+            class="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 border-base-300 bg-white p-1 transition-colors hover:border-primary"
             aria-label={`Show photo ${index + 1} of ${photos.length}`}
             aria-current={index === 0 ? 'true' : undefined}
             data-thumb={index}
@@ -138,7 +138,7 @@ const many = photos.length > 1;
           </form>
         </div>
         <div
-          class="photo-stage relative flex min-h-48 flex-1 overflow-auto overscroll-contain rounded-box bg-base-300"
+          class="photo-stage flex min-h-48 flex-1 overflow-hidden overscroll-contain rounded-box bg-base-300"
           data-lightbox-stage
         >
           <img src="" alt="" data-lightbox-img />
@@ -172,27 +172,24 @@ const many = photos.length > 1;
   .photo-track [data-slide-img].is-zoomable {
     cursor: zoom-in;
   }
-  /* Fitted to the box, enlarging a small photo to fill it. */
+  /* The script sets the width, fitted or zoomed. Auto margins centre the photo without cutting off
+     its top left when zoomed. White, as some of CPSC's originals have a see-through background. */
   .photo-stage img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    cursor: zoom-in;
-  }
-  /* Zoomed: the script sets the width. Auto margins centre it without cutting off its top left. */
-  .photo-stage[data-zoomed] img {
-    position: static;
     flex: none;
     margin: auto;
     max-width: none;
     height: auto;
+    background: white;
+    cursor: zoom-in;
+  }
+  .photo-stage[data-zoomed] {
+    overflow: auto;
+  }
+  .photo-stage[data-zoomed] img {
     cursor: zoom-out;
   }
   button[aria-disabled='true'] {
     cursor: default;
-    opacity: 0.5;
   }
   button[data-thumb][aria-current='true'] {
     border-color: var(--color-primary);
@@ -277,11 +274,17 @@ const many = photos.length > 1;
     const draw = (zoomed: boolean, at = { x: 0.5, y: 0.5 }) => {
       if (!lightboxImg || !lightboxStage || !lightboxZoom) return;
       const { naturalWidth, naturalHeight } = lightboxImg;
-      if (zoomed && !naturalWidth) return;
+      if (!naturalWidth) return;
+      const fitted = Math.min(
+        lightboxStage.offsetWidth / naturalWidth,
+        lightboxStage.offsetHeight / naturalHeight
+      );
+      // Fitted fills the box, enlarging a small photo. Zoomed is twice that, or the photo's own
+      // size if that is larger still.
+      lightboxImg.style.width = `${naturalWidth * (zoomed ? Math.max(1, fitted * 2) : fitted)}px`;
       lightboxStage.toggleAttribute('data-zoomed', zoomed);
       lightboxZoom.textContent = zoomed ? 'Zoom out' : 'Zoom in';
       if (!zoomed) {
-        lightboxImg.style.width = '';
         // Only a box that scrolls needs to be reachable from the keyboard.
         for (const name of ['tabindex', 'role', 'aria-label']) lightboxStage.removeAttribute(name);
         return;
@@ -289,12 +292,6 @@ const many = photos.length > 1;
       lightboxStage.tabIndex = 0;
       lightboxStage.setAttribute('role', 'group');
       lightboxStage.setAttribute('aria-label', 'Zoomed photo; scroll to see the rest');
-      const fitted = Math.min(
-        lightboxStage.offsetWidth / naturalWidth,
-        lightboxStage.offsetHeight / naturalHeight
-      );
-      // Twice the fitted size, or the photo's own size if that is larger still.
-      lightboxImg.style.width = `${naturalWidth * Math.max(1, fitted * 2)}px`;
       lightboxStage.scrollTo({
         left: at.x * lightboxImg.offsetWidth - lightboxStage.clientWidth / 2,
         top: at.y * lightboxImg.offsetHeight - lightboxStage.clientHeight / 2,
@@ -358,19 +355,14 @@ const many = photos.length > 1;
     // Tapping the photo zooms in on that spot, such as the label in a corner.
     lightboxImg?.addEventListener('click', event => {
       if (isZoomed()) return draw(false);
-      const { clientWidth, clientHeight, naturalWidth, naturalHeight } = lightboxImg;
-      const fitted = Math.min(clientWidth / naturalWidth, clientHeight / naturalHeight);
-      const along = (offset: number, box: number, size: number) =>
-        Math.min(1, Math.max(0, (offset - (box - size) / 2) / size));
-      draw(true, {
-        x: along(event.offsetX, clientWidth, naturalWidth * fitted),
-        y: along(event.offsetY, clientHeight, naturalHeight * fitted),
-      });
+      const { offsetWidth, offsetHeight } = lightboxImg;
+      draw(true, { x: event.offsetX / offsetWidth, y: event.offsetY / offsetHeight });
     });
-    // The original may arrive, or the screen turn, while the photo is zoomed.
-    const redraw = () => isZoomed() && draw(true, middle());
+    // Again when the box gets its size as the viewer opens, when the screen turns, and when the
+    // original replaces the copy.
+    const redraw = () => (isZoomed() ? draw(true, middle()) : draw(false));
     lightboxImg?.addEventListener('load', redraw);
-    window.addEventListener('resize', redraw);
+    if (lightboxStage) new ResizeObserver(redraw).observe(lightboxStage);
 
     if (count > 1) {
       track.addEventListener(

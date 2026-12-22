@@ -22,7 +22,7 @@ export default function RecallListItem({
         <img
           src={recall.imageUrl}
           alt={recall.imageAlt}
-          className="h-20 w-20 shrink-0 rounded-md bg-base-100 object-contain sm:h-24 sm:w-24"
+          className="h-20 w-20 shrink-0 rounded-md bg-white object-contain text-black sm:h-24 sm:w-24"
           loading="lazy"
           decoding="async"
           width={96}

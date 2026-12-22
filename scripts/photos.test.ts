@@ -79,6 +79,22 @@ describe('buildPhotos', () => {
     await expect(size('thumbs', url)).rejects.toThrow(); // still the untouched placeholder
   });
 
+  it('puts a see-through photo on white', async () => {
+    const url = 'https://www.cpsc.gov/cutout.png';
+    const body = await sharp({
+      create: { width: 40, height: 40, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const fetchFn = (async () => new Response(body)) as unknown as typeof fetch;
+
+    await buildPhotos([url], { publicDir, fetchFn });
+    for (const copy of ['thumbs', 'photos']) {
+      const { channels } = await sharp(join(publicDir, copy, photoFileName(url)!)).stats();
+      expect(channels.map(channel => channel.min)).toEqual([255, 255, 255]);
+    }
+  });
+
   it('turns a photo the way its orientation tag says, as browsers do', async () => {
     const url = 'https://www.cpsc.gov/sideways.jpg';
     const body = await picture(400, 200).jpeg().withMetadata({ orientation: 6 }).toBuffer();
