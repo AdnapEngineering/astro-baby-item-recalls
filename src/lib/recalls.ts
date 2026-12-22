@@ -314,6 +314,21 @@ export function hazardLabel(tag: string): string {
   return HAZARD_TAGS.find(h => h.tag === tag)?.label ?? tag;
 }
 
+type ProductType = { tag: string; label: string };
+type ProductFamily = ProductType & {
+  /** Names a children's product by itself, so it also decides what isChildProduct keeps. */
+  pattern: RegExp;
+  /**
+   * Names that say what a recall is only once it is known to be for children: "bicycles", "cups".
+   * They sort recalls already kept and never let one in. Not looked for in descriptions.
+   */
+  sorts?: RegExp;
+  /** Narrower types a family too long to scan is split into. */
+  kinds?: readonly (ProductType & { pattern?: RegExp })[];
+  /** The kind that takes what matches none of them. */
+  rest?: string;
+};
+
 // What kind of item a recall covers, so parents can browse by the thing they own rather
 // than by hazard. Same reason as HAZARD_TAGS: CPSC's Products[].CategoryID is always empty.
 // Unlike hazard tags these are NOT stored — they are derived at build time from fields the
@@ -326,10 +341,38 @@ export function hazardLabel(tag: string): string {
 // a car seat or a dining seat, a bare "jumper" can be a dress, a bare "gate" or "cabinet"
 // says nothing about safety, and a bare "helmet" can be a novelty popcorn bucket. The tag
 // doubles as the /products/<tag>/ URL slug, so it must stay lowercase and hyphenated. Table order is the order the products page lists.
-export const PRODUCT_TYPES = [
+//
+// A family too long to scan is split into `kinds`. The family still decides what belongs to it, so
+// a kind only sorts what is already there and its pattern can be loose ("LED" is any light, but an
+// LED toy is a light-up toy). A recall is listed under every kind it matches, or under `rest`. The
+// products page shows the families; a split one opens onto its kinds, whose tags are slugs too.
+const PRODUCT_FAMILIES: readonly ProductFamily[] = [
   {
     tag: 'sleep',
-    label: 'Cribs, bassinets & sleep',
+    label: 'Cribs & sleep',
+    rest: 'cribs',
+    kinds: [
+      {
+        tag: 'cribs',
+        label: 'Cribs, bassinets & play yards',
+        pattern:
+          /\bcribs?\b(?! (?:mattress(?:es)?|bumpers?|mobiles?)\b)|\bbassinets?\b|\bbedside sleepers?\b|\bplaypens?\b|\bplay ?yards?\b(?! (?:and crib )?mattress(?:es)?\b)/i,
+      },
+      {
+        tag: 'loungers',
+        label: 'Baby loungers & inclined sleepers',
+        pattern:
+          /(?<!\bsling )\bloungers?\b|\b(?:baby|infant) nests?\b|\binclined?\b|\bnappers?\b|(?<!\b(?:blanket|bedside|perfect) )\bsleepers?\b(?! chairs?)/i,
+      },
+      {
+        tag: 'bedding',
+        label: 'Crib mattresses, bumpers & blankets',
+        pattern:
+          /\bmattress(?:es)?\b|\bbumpers?\b|\bbed ?rails?\b|\bblankets?\b|\bsleep(?:ing)? (?:sacks?|bags?)\b|\bswaddl|\bnap mats?\b|\bcrib mobiles?\b|\bbed canop(?:y|ies)\b/i,
+      },
+    ],
+    sorts:
+      /(?<!\bsling )\bloungers?\b|\bpack (?:and|n|['’]n['’]?) play\b|\b(?:weighted|baby|infant|children['’]?s|security) (?:\w+ )?blankets?\b|\bbed canop(?:y|ies)\b/i,
     pattern:
       /\bcribs?\b|bassinets?|\bplay ?yards?\b|\bplaypens?\b|\bsleepers?\b|\bsleep(?:ing)? (?:sacks?|bags?|pods?|positioners?)\b|\bswaddl|\b(?:infant|baby) (?:loungers?|nests?)\b|\bsupport cushions?\b|\bbed rails?\b|\bnap mats?\b/i,
   },
@@ -341,12 +384,15 @@ export const PRODUCT_TYPES = [
   {
     tag: 'stroller',
     label: 'Strollers & carriers',
+    sorts: /(?<!\b(?:bicycle|bike) )\bchild carriers?\b/i,
     pattern:
       /\bstrollers?\b|\bprams?\b|\btravel systems?\b|\b(?:baby|infant|soft|backpack|frame|hip ?seat) carriers?\b|\bbaby wraps?\b|\bslings?\b|\bwagons?\b/i,
   },
   {
     tag: 'feeding',
     label: 'Feeding',
+    sorts:
+      /\b(?:steel|drinking|children['’]?s|kids['’]?) cups?\b|\b(?:sipper|water) bottles?\b|\btumblers?\b|\bsoother clips?\b|\bbaby food\b|\bchildren['’]?s (?:\w+ )?plates?\b/i,
     pattern:
       /\bhigh ?chairs?\b|\bhook-on (?:high )?chairs?\b|\bdining boosters?\b|\b(?:baby|infant|feeding|nursing) bottles?\b|\bsippy\b|\bpacifiers?\b|\bteethers?\b|\bteething\b|\bbibs?\b|\bbreast ?pumps?\b|\b(?:baby|infant) formula\b|\bformula (?:makers?|mixers?|pitchers?|dispensers?|prep)\b|\bspoons?\b|\bstraw cups?\b|\bsnack (?:cups?|catchers?)\b|\bfeeding\b|\bnursing pillows?\b/i,
   },
@@ -358,41 +404,166 @@ export const PRODUCT_TYPES = [
   },
   {
     tag: 'furniture',
-    label: 'Dressers & furniture',
+    label: 'Furniture',
+    rest: 'beds-stools',
+    sorts:
+      /\bdesks? and chairs?\b|\bbed frames?\b|\bfloor beds?\b|\bswivel gliders?\b|\bbean bags?\b|\bcabinets\b|\b\w+-drawer\b|\bclassroom (?:\w+ )?chairs?\b/i,
+    kinds: [
+      {
+        tag: 'beds-stools',
+        label: 'Bunk beds, step stools & other furniture',
+        pattern:
+          /\b(?:bunk|loft|toddler|floor) beds?\b|\bbookcases?\b|\bbookshel(?:f|ves)\b|\bstools?\b|\btowers?\b|\bchanging (?:tables?|stations?)\b|\bchairs?\b|\bnightstands?\b|\bbean bags?\b/i,
+      },
+      {
+        tag: 'dressers',
+        label: 'Dressers & drawer furniture',
+        pattern:
+          /\bdressers?\b|\bchests?\b(?<!\btoy chests?)|\bdrawers?\b|\bwardrobes?\b|\barmoires?\b|\bclothing storage\b|\bcabinets\b/i,
+      },
+    ],
     pattern:
       /\bdressers?\b|\bchests? of drawers\b|\bdrawer chests?\b|\bwardrobes?\b|\barmoires?\b|\bbookcases?\b|\bbookshel(?:f|ves)\b(?! decorations?)|\b(?:bunk|loft|toddler|kids'?|children'?s) beds?\b|\bchanging (?:tables?|stations?)\b|\brocking chairs?\b|\b(?:glider|nursery) (?:rockers?|gliders?)\b|\bnightstands?\b|\b(?:kids'?|children'?s|toddler) (?:tables?|chairs?)\b|\btoy (?:chests?|boxes|storage)\b|\bstorage cabinets?\b|\b(?:tower|step) stools?\b|\b(?:learning|standing|toddler) towers?\b/i,
   },
   {
     tag: 'gear',
     label: 'Bouncers, swings & walkers',
+    sorts: /\bbaby gyms?\b/i,
     pattern:
-      /\bbouncers?\b|\bbouncy seats?\b|\bswings?\b(?![-\w])|\bwalkers?\b|\bactivity (?:cent(?:er|re)s?|tables?|gyms?)\b|\bplay gyms?\b|\b(?:baby|infant|door(?:way)?|activity) jumpers?\b|\bjumperoos?\b|\bexersaucers?\b|\b(?:infant|baby) (?:seats?|rockers?)\b|\bfloor seats?\b/i,
+      /\bbouncers?\b|\bbouncy seats?\b|\bswings?\b(?![-\w]| sets?\b)|\bwalkers?\b|\bactivity (?:cent(?:er|re)s?|tables?|gyms?)\b|\bplay gyms?\b|\b(?:baby|infant|door(?:way)?|activity) jumpers?\b|\bjumperoos?\b|\bexersaucers?\b|\b(?:infant|baby) (?:seats?|rockers?)\b|\bfloor seats?\b/i,
   },
   {
     tag: 'home-safety',
     label: 'Home safety',
+    sorts: /\bblinds\b|\bwindow opening control\b|\btip-?over restraint\b/i,
     pattern:
       /\b(?:baby|safety|pet|stair|security|pressure.?mounted|hardware.?mounted) gates?\b|\b(?:baby|video|audio) monitors?\b|\boutlet (?:covers?|plugs?)\b|\b(?:cabinet|drawer) (?:locks?|latches?)\b|\b(?:corner|edge) (?:guards?|protectors?)\b|\bwindow (?:guards?|stops?)\b|\banti.?tip (?:kits?|straps?|devices?)\b|\bfurniture (?:anchors?|straps?)\b|\btip restraints?\b|\bdoor ?knob covers?\b|\bwindow (?:coverings?|shades?|blinds?)\b|\b(?:roller|roll-?up|blackout|bamboo|zebra|cellular|roman|vertical|mini) (?:window )?(?:shades?|blinds?)\b/i,
   },
   {
     tag: 'toys',
     label: 'Toys',
+    rest: 'other-toys',
+    sorts:
+      /\bfidget\b|\bwater blasters?\b|\b(?:play|outdoor) kitchens?\b|\bplay kits?\b|\bwooden railway\b|\bcrafts?\b|\bcreativity street\b|\bminiverse\b|\bhighlighters?\b|\bgarden sets?\b|\bglobes?\b|\bflashlights?\b|\bparty favors?\b|\bfigur(?:es|ines?)\b|\brefrigerator magnets?\b|\bchildren['’]?s tents?\b|\bcroquet\b|\btummy time\b|\b(?:yoto|tonies)\b|\bcand(?:y|ies)\b(?! (?:makers?|machines?|canes?|apple))|\bpottery\b|\bspin art\b|\bpens\b|\bmagic wands?\b|\bneoballs?\b|\bmagnetic balls?\b|\bslot cars?\b|\bmicrophones?\b|\bmagic (?:\w+ )?staffs?\b|\bfishing games?\b/i,
+    kinds: [
+      {
+        tag: 'baby-toys',
+        label: 'Rattles, teethers & baby toys',
+        pattern:
+          /\brattles?\b|\bteeth(?:ers?|ing)\b|\bmontessori\b|\b(?:baby|infants?)\b(?! (?:dolls?|shark))|\bbusy\b|\bsensory boards?\b|\bactivity (?!kits?\b)|\b(?:stack(?:ing|able|ers?)|grasping|pounding|push|learning|bath) (?:toys?|games?)\b|\bshape sorters?\b|\bpeg (?:dolls?|sorters?)\b|\bbead maze\b|\bcrib mobiles?\b|\btummy time\b/i,
+      },
+      {
+        tag: 'magnetic-toys',
+        label: 'Magnetic toys & ball sets',
+        pattern: /\bmagnet(?:s|ic|ism)?\b/i,
+      },
+      {
+        tag: 'squishy-toys',
+        label: 'Squishy, slime & fidget toys',
+        pattern:
+          /\bsquish|\bsqueez|\bdumplings?\b|\bfidget\b|\bpopping\b|\bputty\b|\bslime\b(?! licker)|\bwater beads?\b/i,
+      },
+      {
+        tag: 'light-up-toys',
+        label: 'Light-up toys & party favors',
+        pattern:
+          /\blight.?up\b|\bLED\b|\bfinger (?:beam )?lights?\b|\bglow\b|\bluminous\b|\blasers?\b|\bflashlights?\b|\bparty (?:favors?|suppl(?:y|ies)|packs?)\b/i,
+      },
+      {
+        tag: 'plush-dolls',
+        label: 'Dolls, figures & plush toys',
+        pattern:
+          /\bplush|\bstuffed\b|(?<!\bpeg )\bdolls?\b|\baction figures?\b|\bfigur(?:es|ines?)\b|\bbears?\b/i,
+      },
+      {
+        tag: 'crafts-games',
+        label: 'Books, crafts, puzzles & games',
+        pattern:
+          /\bbooks?\b|\bcrafts?\b|\bcrayons?\b|\bcoloring\b|\b(?:finger ?)?painting\b|\bhandwriting\b|\bwriting tablets?\b|\bflashcards?\b|\bpuzzles?\b|\bchess\b|\bgames?\b(?<!\b(?:video|pounding) games?)(?! hunters)|\bscience kits?\b|\bcreativity street\b|\bminiverse\b|\bhighlighters?\b|\bpottery\b|\bspin art\b|\bpens\b/i,
+      },
+      { tag: 'other-toys', label: 'Other toys' },
+    ],
     pattern:
       /\btoys?\b|\bdolls?\b|\bplush|\bstuffed animals?\b|\brattles?\b|\bbuilding (?:blocks?|sets?|bricks?|cubes?)\b|\bmagnetic (?:cubes?|blocks?|tiles?)\b|\bpuzzles?\b|\bslime\b|\bsquish(?:y|ies)\b|\bputty\b|\bplay ?sets?\b|\bplayhouses?\b|\bcrayons?\b|\baction figures?\b|\bkites?\b|\bplay tents?\b|\b(?:busy|story|picture|board) books?\b|\b(?:finger ?painting|painting|craft|science|handwriting practice) kits?\b|\bwater balloons?\b|\bxylophones?\b|\bpounding (?:benches?|games?|toys?)\b/i,
   },
   {
     tag: 'outdoor',
     label: 'Bikes, helmets & outdoor play',
+    rest: 'playground',
+    sorts:
+      /\b(?:bikes?|bicycles?)\b(?! locks?)|\bhelmets?\b(?! containers?)|\bskates?\b|\bgo-?karts?\b|\boff-road vehicles?\b|\bteeter\b|\bmotorcycles?\b/i,
+    kinds: [
+      {
+        tag: 'playground',
+        label: 'Playgrounds, pools & outdoor play',
+        pattern: /\bplaygrounds?\b|\bswing sets?\b|\btrampolines?\b|\bziplines?\b|\bpools?\b/i,
+      },
+      {
+        tag: 'bikes',
+        label: 'Bikes, scooters & skates',
+        pattern:
+          /\b(?:e-?)?(?:bikes?|bicycles?)\b(?! helmets?)|\b(?:e-?)?trikes?\b|\btricycles?\b|\bscooters?\b|\bhoverboards?\b|\bskates\b/i,
+      },
+      { tag: 'helmets', label: 'Helmets', pattern: /\bhelmets?\b/i },
+      {
+        tag: 'ride-ons',
+        label: 'Youth ATVs, motorcycles & ride-ons',
+        pattern:
+          /\ball-terrain vehicles?\b|\bATVs?\b|\bride-?ons?\b|\bpower wheels\b|\bgo-?karts?\b|\boff-road vehicles?\b|\bmotorcycles?\b/i,
+      },
+    ],
     pattern:
       /\b(?:bicycle|bike|youth|multi-purpose|children'?s|kids'?|toddler|ski|skate(?:board)?) helmets?\b|\btricycles?\b|\bscooters?\b|\b(?:balance|kids'?|children'?s|youth) bikes?\b|\bcargo (?:e-?)?bikes?\b|\bbicycle child (?:seats?|carriers?)\b|\bbike (?:seats?|trailers?)\b|\b(?:bike|bicycle|handlebar|lighted) (?:tassels?|streamers?)\b|\bride-?ons?\b|\ball-terrain vehicles?\b|\bATVs?\b|\btrampolines?\b|\bswing sets?\b|\bplaygrounds?\b|\bziplines?\b|\b(?:above-ground|kiddie|inflatable) pools?\b/i,
   },
   {
     tag: 'clothing',
     label: 'Clothing, shoes & jewelry',
+    rest: 'clothes',
+    sorts:
+      /\bbathrobes?\b|\bloungewear\b|\bsweaters?\b|\bcardigans?\b|\bjeans\b|\bshorts\b|\bsnowsuits?\b|\bcoveralls?\b|\bwiggle sets?\b|\bhair ?clips?\b|\bhandbags?\b|\btiaras?\b|\bchildren['’]?s rings?\b|\bslap watch(?:es)?\b|\bneckerchief\b/i,
+    kinds: [
+      {
+        tag: 'clothes',
+        label: 'Clothing & shoes',
+        pattern:
+          /\bhoodies?\b|\bsweatshirts?\b|\bjackets?\b|\bcoats?\b|\bonesies?\b|\bbodysuits?\b|\brompers?\b|\bdresses\b|\bleggings\b|\bsocks?\b|\bshoes?\b|\bsneakers?\b|\bsandals?\b|\bboots?\b|\bhats?\b|\bmittens?\b|\bswim(?:suits?|wear)\b|\bcostumes?\b|\bskirts?\b/i,
+      },
+      {
+        tag: 'pajamas',
+        label: 'Pajamas & sleepwear',
+        pattern:
+          /\bpajamas?\b|\bpyjamas?\b|\bsleepwear\b|\bloungewear\b|\blounge (?:pants|sets?)\b|\b(?:sleep ?|slumber )suits?\b|\bsleepers?\b/i,
+      },
+      {
+        tag: 'robes',
+        label: 'Robes & nightgowns',
+        pattern: /\b(?:bath)?robes?\b|\bnight(?:gowns?|dress(?:es)?)\b/i,
+      },
+      {
+        tag: 'jewelry',
+        label: 'Jewelry & accessories',
+        pattern:
+          /\bjewelry\b|\bnecklaces?\b|\bbracelets?\b|\bearrings?\b|\brings?\b|\bheadbands?\b|\bpurses?\b|\bhandbags?\b|\bhair ?clips?\b|\btiaras?\b|\bwatch(?:es)?\b|\bneckerchief\b/i,
+      },
+    ],
     pattern:
-      /\bpajamas?\b|\bpyjamas?\b|\bsleepwear\b|\bnightgowns?\b|\brobes?\b|\bhoodies?\b|\bsweatshirts?\b|\bjackets?\b|\bcoats?\b|\bdrawstrings?\b|\b(?:t-)?shirts?\b|\bonesies?\b|\bbodysuits?\b|\brompers?\b|\bdresses\b|\bleggings\b|\bpants\b|\bsocks?\b|\bshoes?\b|\bsneakers?\b|\bsandals?\b|\bboots?\b|\bfootwear\b|\bhats?\b|\bbeanies?\b|\bmittens?\b|\bjewelry\b|\bnecklaces?\b|\bbracelets?\b|\bearrings?\b|\bclothing\b|\bapparel\b|\bgarments?\b|\bswim(?:suits?|wear)\b|\bcostumes?\b|\bskirts?\b|\bheadbands?\b|\bpurses?\b/i,
+      /\bpajamas?\b|\bpyjamas?\b|\bsleepwear\b|\bnightgowns?\b|\brobes?\b|\bhoodies?\b|\bsweatshirts?\b|\bjackets?\b|\bcoats?\b|\bdrawstrings?\b|\b(?:t-)?shirts?\b|\bonesies?\b|\bbodysuits?\b|\brompers?\b|\bdresses\b|\bleggings\b|\bpants\b|\bsocks?\b|\bshoes?\b|\bsneakers?\b|\bsandals?\b|\bboots?\b|\bfootwear\b|\bhats?\b|\bbeanies?\b|\bmittens?\b|\bjewelry\b|\bnecklaces?\b|\bbracelets?\b|\bearrings?\b|\bclothing\b(?! storage\b)|\bapparel\b|\bgarments?\b|\bswim(?:suits?|wear)\b|\bcostumes?\b|\bskirts?\b|\bheadbands?\b|\bpurses?\b/i,
   },
-] as const satisfies readonly { tag: string; label: string; pattern: RegExp }[];
+];
+
+/**
+ * The families as the products page and the search filter show them, each with its types: its kinds,
+ * or just itself when it is not split.
+ */
+export const PRODUCT_GROUPS: readonly (ProductType & { types: readonly ProductType[] })[] =
+  PRODUCT_FAMILIES.map(({ tag, label, kinds }) => ({
+    tag,
+    label,
+    types: (kinds ?? [{ tag, label }]).map(({ tag, label }) => ({ tag, label })),
+  }));
+
+/** Every type a recall can be listed under, in the order they are shown. */
+export const PRODUCT_TYPES: readonly ProductType[] = PRODUCT_GROUPS.flatMap(({ types }) => types);
 
 /**
  * Every product type a recall covers, in PRODUCT_TYPES order. Empty when nothing matches.
@@ -408,13 +579,47 @@ export function productTypes(recall: {
   productNames: (string | null)[];
   description: string | null;
 }): string[] {
-  const named = typesIn([recall.title, ...recall.productNames].filter(Boolean).join(' '));
-  return named.length || !recall.description ? named : typesIn(recall.description);
+  const product = [titleProduct(recall.title), ...recall.productNames].filter(Boolean).join(' ');
+  const isToy = TOY_STANDARD.test(recall.title);
+  const named = PRODUCT_FAMILIES.filter(
+    ({ tag, pattern, sorts }) =>
+      pattern.test(product) || sorts?.test(product) || (isToy && tag === 'toys')
+  );
+  if (named.length) return named.flatMap(family => kindsIn(family, product));
+  return [recall.title, recall.description ?? '']
+    .map(text => familiesIn(text).flatMap(family => kindsIn(family, text)))
+    .reduce((title, description) => (title.length ? title : description));
 }
 
-/** The product types a text names, in PRODUCT_TYPES order. */
-const typesIn = (text: string): string[] =>
-  PRODUCT_TYPES.filter(({ pattern }) => pattern.test(text)).map(({ tag }) => tag);
+/**
+ * The part of a title that names the product, without the company before it or the hazard and rule
+ * after it: "The T-Shirt Guys" recalled a toy, and dresser titles end by citing the "Standard for
+ * Clothing Storage Units".
+ */
+const titleProduct = (title: string): string =>
+  title.replace(/^.*?\bRecalls\s+/i, '').replace(/\b(?:due|because of|violat\w*)\b.*$/is, '');
+
+// The one rule in a title that does say what the product is: only a toy can break it.
+const TOY_STANDARD = /\bstandards? for toys\b|\btoy (?:safety )?standard\b/i;
+
+/** The product families a text names, in PRODUCT_FAMILIES order. */
+const familiesIn = (text: string): ProductFamily[] =>
+  PRODUCT_FAMILIES.filter(({ pattern }) => pattern.test(text));
+
+/** The types to list a family's recall under: every kind the text names, or the one for the rest. */
+function kindsIn({ tag, kinds = [], rest = tag }: ProductFamily, text: string): string[] {
+  const named = kinds.filter(({ pattern }) => pattern?.test(text)).map(kind => kind.tag);
+  return named.length ? named : [rest];
+}
+
+/**
+ * Whether nothing but a catch-all fits these types: none at all, or only "Other toys", the one
+ * type that names no product. Such a recall may need a term added to PRODUCT_FAMILIES; the ingest
+ * lists new ones for review.
+ */
+export function isUnsorted(types: string[]): boolean {
+  return types.every(tag => tag === 'other-toys');
+}
 
 /** Heading for a product type; an unknown slug falls back to itself, like hazardLabel. */
 export function productTypeLabel(tag: string): string {
@@ -450,8 +655,8 @@ export function isChildProduct(
   // Nothing says who it is for, so it takes a product that is a child's by itself: a crib, a
   // rattle, or a dresser, which is here for its tip-over recalls.
   if (ADULT_PRODUCT.test(named)) return false;
-  if (typesIn(named).length) return typesIn(named.replace(ADULTS_TOO, ' ')).length > 0;
-  return typesIn(item.Description ?? '').some(type => !NOT_FROM_DESCRIPTION.has(type));
+  if (familiesIn(named).length) return familiesIn(named.replace(ADULTS_TOO, ' ')).length > 0;
+  return familiesIn(item.Description ?? '').some(({ tag }) => !NOT_FROM_DESCRIPTION.has(tag));
 }
 
 /**

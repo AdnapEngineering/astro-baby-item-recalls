@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { db } from '../src/db/client';
 import { findNonChildRecalls, pruneRecalls } from './prune-non-child';
 
-// Run after tightening isChildProduct or PRODUCT_TYPES: lists the stored recalls the new
+// Run after tightening isChildProduct or a pattern in PRODUCT_FAMILIES: lists the stored recalls the new
 // rule rejects and, with --apply, deletes them. A dry run by default, because unlike the
 // daily stale-recall cleanup this has no removal cap: read the list before applying it.
 //   npm run prune             # list only

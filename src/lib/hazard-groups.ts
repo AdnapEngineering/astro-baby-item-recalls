@@ -55,3 +55,11 @@ export function groupByHazard<R extends GroupableRecall>(
 ): HazardGroup<R>[] {
   return groupByTag(rows, hazardLabel);
 }
+
+/** A list this long is slow to scan for one product, and is due to be split into narrower types. */
+export const LONG_GROUP = 100;
+
+/** The groups that have grown to LONG_GROUP recalls or more. */
+export function longGroups<R extends GroupableRecall>(groups: TagGroup<R>[]): TagGroup<R>[] {
+  return groups.filter(group => group.recalls.length >= LONG_GROUP);
+}

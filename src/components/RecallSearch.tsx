@@ -19,7 +19,12 @@ interface Props {
   /** How far back the recalls go; see coverageText. */
   coverage: string;
   hazards: { slug: string; label: string }[];
-  types: { slug: string; label: string }[];
+  /** Product families, each with its types: only itself when it is not split. */
+  productGroups: {
+    slug: string;
+    label: string;
+    types: { slug: string; label: string }[];
+  }[];
 }
 
 type Filters = { query: string; hazard: string; type: string; remedy: string };
@@ -35,8 +40,17 @@ export default function RecallSearch({
   indexUrl,
   coverage,
   hazards,
-  types,
+  productGroups,
 }: Props) {
+  // What the product filter can be set to: a whole family, or one type in it.
+  const types = useMemo(
+    () =>
+      productGroups.flatMap(({ slug, label, types }) => [
+        { slug, label, covers: types.map(t => t.slug) },
+        ...types.filter(t => t.slug !== slug).map(t => ({ ...t, covers: [t.slug] })),
+      ]),
+    [productGroups]
+  );
   const [query, setQuery] = useState('');
   const [hazard, setHazard] = useState('');
   const [type, setType] = useState('');
@@ -113,8 +127,14 @@ export default function RecallSearch({
   const results = useMemo(
     () =>
       entries &&
-      filterRecalls(entries, deferredQuery, hazard || null, type || null, remedy || null),
-    [entries, deferredQuery, hazard, type, remedy]
+      filterRecalls(
+        entries,
+        deferredQuery,
+        hazard || null,
+        types.find(t => t.slug === type)?.covers ?? null,
+        remedy || null
+      ),
+    [entries, deferredQuery, hazard, type, types, remedy]
   );
   const filtered = deferredQuery.trim() !== '' || hazard !== '' || type !== '' || remedy !== '';
   // Until the index arrives, an unfiltered view shows the server-rendered rows; a filtered
@@ -254,11 +274,22 @@ export default function RecallSearch({
                 onChange={e => update({ type: e.target.value })}
               >
                 <option value="">All products</option>
-                {types.map(t => (
-                  <option key={t.slug} value={t.slug}>
-                    {t.label}
-                  </option>
-                ))}
+                {productGroups.map(group =>
+                  group.types.some(t => t.slug !== group.slug) ? (
+                    <optgroup key={group.slug} label={group.label}>
+                      <option value={group.slug}>All {group.label.toLowerCase()}</option>
+                      {group.types.map(t => (
+                        <option key={t.slug} value={t.slug}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    <option key={group.slug} value={group.slug}>
+                      {group.label}
+                    </option>
+                  )
+                )}
               </select>
             </label>
             <label className="block">

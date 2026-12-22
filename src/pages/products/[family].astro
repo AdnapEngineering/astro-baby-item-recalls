@@ -1,0 +1,54 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ProductTiles from '../../components/ProductTiles.astro';
+import Layout from '../../layouts/Layout.astro';
+import { feedPath } from '../../lib/feed';
+import { withBase } from '../../lib/nav';
+import { getProductFamilies, type ProductFamilyGroup } from '../../lib/product-types';
+
+// Only the families split into narrower types: /products/toys/ leads to /products/magnetic-toys/
+// and the rest. A family of one type has its list at this address ([type]/[...page].astro).
+export const getStaticPaths = (async () =>
+  (await getProductFamilies())
+    .filter(family => family.split)
+    .map(family => ({
+      params: { family: family.slug },
+      props: { family },
+    }))) satisfies GetStaticPaths;
+
+const { family } = Astro.props as { family: ProductFamilyGroup };
+---
+
+<Layout
+  title={`${family.name} recalls — Baby Safety Site`}
+  description={`Children's product recalls for ${family.name.toLowerCase()}, by the kind of item.`}
+>
+  <link
+    slot="head"
+    rel="alternate"
+    type="application/rss+xml"
+    title={`${family.name} recalls`}
+    href={feedPath(family.slug)}
+  />
+  <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
+    <a href={withBase('/products/')} class="link link-primary mb-4 inline-block text-sm">
+      ← All product types
+    </a>
+    <h1 class="mb-2 text-2xl font-bold">{family.name}</h1>
+    <p class="mb-6 text-base-content/80">
+      {family.count} recall{family.count === 1 ? '' : 's'}, grouped by the kind of item. Not sure
+      which to pick?{' '}
+      <a href={withBase(`/recalls/?type=${family.slug}`)} class="link link-primary">
+        Search all of them
+      </a>
+      . To hear about new ones,{' '}
+      <a href={feedPath(family.slug)} class="link link-primary" data-astro-prefetch="false">
+        follow them by RSS
+      </a>
+      .
+    </p>
+    <ProductTiles
+      tiles={family.types.map(({ slug, name, recalls }) => ({ slug, name, count: recalls.length }))}
+    />
+  </main>
+</Layout>

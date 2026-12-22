@@ -10,6 +10,7 @@ import {
   hazardTag,
   isChildProduct,
   parseRecallResponse,
+  PRODUCT_GROUPS,
   PRODUCT_TYPES,
   productTypeLabel,
   productTypes,
@@ -107,8 +108,8 @@ describe('productTypes', () => {
     productTypes({ title, productNames, description });
 
   it.each([
-    ['Acme Recalls Convertible Cribs Due to Entrapment Hazard', 'sleep'],
-    ['Bobo Recalls Infant Loungers', 'sleep'],
+    ['Acme Recalls Convertible Cribs Due to Entrapment Hazard', 'cribs'],
+    ['Bobo Recalls Infant Loungers', 'loungers'],
     ['Graco Recalls Infant Car Seats', 'car-seat'],
     ['Evenflo Recalls Belt-Positioning Boosters', 'car-seat'],
     ['Bugaboo Recalls Strollers Due to Fall Hazard', 'stroller'],
@@ -117,49 +118,98 @@ describe('productTypes', () => {
     ['Philips Recalls Breast Pumps', 'feeding'],
     ['Summer Recalls Infant Bath Seats', 'bath'],
     ['Acme Recalls Potty Training Seats', 'bath'],
-    ['IKEA Recalls Chests of Drawers Due to Tip-Over Hazard', 'furniture'],
-    ['Delta Recalls Toddler Beds', 'furniture'],
+    ['IKEA Recalls Chests of Drawers Due to Tip-Over Hazard', 'dressers'],
+    ['Delta Recalls Toddler Beds', 'beds-stools'],
     ['Fisher-Price Recalls Infant Swings', 'gear'],
     ['Acme Recalls Baby Walkers', 'gear'],
     ['Regalo Recalls Baby Gates', 'home-safety'],
     ['Acme Recalls Video Baby Monitors', 'home-safety'],
     ['Safety 1st Recalls Cabinet Locks', 'home-safety'],
-    ['Melissa & Doug Recalls Wooden Toys', 'toys'],
-    ['Acme Recalls Plush Rattles', 'toys'],
-    ["Carter's Recalls Children's Pajamas", 'clothing'],
-    ['Acme Recalls Hoodies with Drawstrings', 'clothing'],
-    ["Acme Children's LED Tutu Skirts Recalled", 'clothing'],
+    ['Melissa & Doug Recalls Wooden Toys', 'other-toys'],
+    ['Acme Recalls Plush Rattles', 'baby-toys'],
+    ["Carter's Recalls Children's Pajamas", 'pajamas'],
+    ['Acme Recalls Hoodies with Drawstrings', 'clothes'],
+    ["Acme Children's LED Tutu Skirts Recalled", 'clothes'],
     ['Pillani Recalls Nursing Pillows', 'feeding'],
-    ["Wiifo Children's Tower Stools Recalled", 'furniture'],
-    ['Woodure Toddler Kitchen Step Stools Recalled', 'furniture'],
-    ["Little Partners Recalls Children's Grow 'N Stow Folding Learning Towers", 'furniture'],
-    ['Goody King Magnetic Building Cubes and Blocks Recalled', 'toys'],
-    ["Tiny Land Children's Play Tents Recalled", 'toys'],
-    ['Cobelae Busy Books Recalled', 'toys'],
-    ['Favoto Bicycle Helmets Recalled', 'outdoor'],
-    ["Semfri Children's Helmets Recalled", 'outdoor'],
-    ['Yamazuki Recalls Youth All-Terrain Vehicles (ATVs)', 'outdoor'],
-    ['Pacific Cycle Recalls Schwinn Bicycle Child Carriers', 'outdoor'],
-    ['Gazelle Recalls Urban Arrow Cargo E-Bikes', 'outdoor'],
-    ['Acme Recalls Balance Bikes', 'outdoor'],
-    ['SereneLife Recalls Above-Ground Pools', 'outdoor'],
+    ["Wiifo Children's Tower Stools Recalled", 'beds-stools'],
+    ['Woodure Toddler Kitchen Step Stools Recalled', 'beds-stools'],
+    ["Little Partners Recalls Children's Grow 'N Stow Folding Learning Towers", 'beds-stools'],
+    ['Goody King Magnetic Building Cubes and Blocks Recalled', 'magnetic-toys'],
+    ["Tiny Land Children's Play Tents Recalled", 'other-toys'],
+    ['Cobelae Busy Books Recalled', 'crafts-games'],
+    ['Favoto Bicycle Helmets Recalled', 'helmets'],
+    ["Semfri Children's Helmets Recalled", 'helmets'],
+    ['Yamazuki Recalls Youth All-Terrain Vehicles (ATVs)', 'ride-ons'],
+    ['Pacific Cycle Recalls Schwinn Bicycle Child Carriers', 'bikes'],
+    ['Gazelle Recalls Urban Arrow Cargo E-Bikes', 'bikes'],
+    ['Acme Recalls Balance Bikes', 'bikes'],
+    ['SereneLife Recalls Above-Ground Pools', 'playground'],
     ['Acme Recalls Baby Bottles', 'feeding'],
     ['4our Kiddies Tip Restraint Kits Recalled Due to Tip-Over Hazard', 'home-safety'],
     ['ChrisDowa Roller Window Shades Recalled Due to Strangulation Hazards', 'home-safety'],
     ['Thy Trading Company Recalls Roll Up Window Blinds', 'home-safety'],
     ['Persilux Brand Zebra Blinds Recalled', 'home-safety'],
     ['Autoez Brand Bamboo Shades Recalled', 'home-safety'],
-    ['6-in-1 Pounding Games Recalled Due to Ingestion Hazard', 'toys'],
+    ['6-in-1 Pounding Games Recalled Due to Ingestion Hazard', 'baby-toys'],
   ])('types %j as %s', (title, type) => {
     expect(typesOf(title)).toContain(type);
   });
 
   it('applies every matching type, in table order', () => {
-    expect(typesOf('Acme Recalls Crib and Dresser Combos')).toEqual(['sleep', 'furniture']);
+    expect(typesOf('Acme Recalls Crib and Dresser Combos')).toEqual(['cribs', 'dressers']);
   });
 
   it('matches product names as well as the title', () => {
     expect(typesOf('Acme Recalls Nursery Items', ['Acme Glider Stroller'])).toEqual(['stroller']);
+  });
+
+  it.each([
+    // Without the company's name, or the hazard and rule at the end.
+    ['The T-Shirt Guys Recalls Squishy Toys Due to Ingestion Hazard', ['squishy-toys']],
+    [
+      'SOOWERY 6-Drawer Dressers Recalled Due to Tip-Over Hazard; Violation of Federal Regulation for Clothing Storage Units',
+      ['dressers'],
+    ],
+    [
+      'AMASKY Nursing Pillows Recalled Due to Suffocation; Violate Standards for Infant Support Cushions',
+      ['feeding'],
+    ],
+    // The rule is still used when the product alone says nothing, or when only a toy can break it.
+    [
+      'Forias Portable Pads Recalled Due to Suffocation; Violates Regulation for Crib Mattresses',
+      ['bedding'],
+    ],
+    [
+      'CIYTI Light-Up Princess Costumes Recalled Due to Battery Ingestion; Violate Mandatory Standard for Toys',
+      ['light-up-toys', 'clothes'],
+    ],
+  ])('types %j by the product it names', (title, types) => {
+    expect(typesOf(title)).toEqual(types);
+  });
+
+  it('lists a recall under every kind it names, or the one for the rest', () => {
+    expect(typesOf('Joules Recalls Pajamas and Robes')).toEqual(['pajamas', 'robes']);
+    expect(typesOf('Acme Recalls Pajamas and Hats')).toEqual(['clothes', 'pajamas']);
+    expect(typesOf('Acme Recalls Loungers and Bassinets')).toEqual(['cribs', 'loungers']);
+    expect(typesOf('Acme Recalls Crib Bumpers')).toEqual(['bedding']);
+    expect(typesOf('Acme Recalls Toy Trucks')).toEqual(['other-toys']);
+  });
+
+  it.each([
+    ['SPPTTY Kids Bicycles Recalled', 'bikes'],
+    ["Tiblue Stainless Steel Children's Cups Recalled", 'feeding'],
+    ["Target Recalls Children's Pillowfort Weighted Blankets", 'bedding'],
+    ['Ricky Joy Recalls Sour Crush Candy Bottles', 'other-toys'],
+    ['KTM and Husqvarna Motorcycles Recall Motorcycles Due to Crash Hazard', 'ride-ons'],
+    ['Home Depot Recalls 4-Drawer Whitewash Chests Due to Tip-Over', 'dressers'],
+    ['Michaels Recalls Spin Art Kits Due to Fire and Burn Hazards', 'crafts-games'],
+  ])('sorts %j by a word that does not make a product a child’s', (title, type) => {
+    expect(typesOf(title)).toEqual([type]);
+    // The word alone must not let an adult's product onto the site; candy is let in on its own.
+    if (type !== 'other-toys') {
+      const adults = title.replace(/Kids |Children's |Target Recalls|Pillowfort /g, '');
+      expect(isChildProduct(recall({ Title: adults }))).toBe(false);
+    }
   });
 
   it('falls back to the description only when the title and names match nothing', () => {
@@ -167,7 +217,7 @@ describe('productTypes', () => {
       'feeding',
     ]);
     expect(typesOf('Acme Recalls Cribs', [], 'Fits most strollers and car seats.')).toEqual([
-      'sleep',
+      'cribs',
     ]);
   });
 
@@ -203,7 +253,7 @@ describe('productTypes', () => {
 
   it('does not read a dining booster as a car seat, or a jumper dress as gear', () => {
     expect(typesOf('Acme Recalls Dining Boosters')).toEqual(['feeding']);
-    expect(typesOf("Acme Recalls Girls' Jumper Dresses")).toEqual(['clothing']);
+    expect(typesOf("Acme Recalls Girls' Jumper Dresses")).toEqual(['clothes']);
   });
 });
 
@@ -212,6 +262,21 @@ describe('PRODUCT_TYPES', () => {
     const tags = PRODUCT_TYPES.map(p => p.tag);
     expect(new Set(tags).size).toBe(tags.length);
     for (const tag of tags) expect(tag).toMatch(/^[a-z]+(-[a-z]+)*$/);
+  });
+});
+
+describe('PRODUCT_GROUPS', () => {
+  it('gives a split family its kinds, and any other just itself', () => {
+    const tagsOf = (tag: string) =>
+      PRODUCT_GROUPS.find(group => group.tag === tag)?.types.map(type => type.tag);
+    expect(tagsOf('furniture')).toEqual(['beds-stools', 'dressers']);
+    expect(tagsOf('bath')).toEqual(['bath']);
+  });
+
+  it('never uses a split family as the slug of a type, since both have a page', () => {
+    const types = PRODUCT_TYPES.map(type => type.tag);
+    for (const { tag, types: own } of PRODUCT_GROUPS)
+      if (own.length > 1) expect(types).not.toContain(tag);
   });
 });
 
@@ -417,7 +482,7 @@ describe('isChildProduct', () => {
     };
     expect(isChildProduct(recall(fields))).toBe(true);
     expect(productTypes({ title: fields.Title, productNames: [], description: null })).toEqual([
-      'outdoor',
+      'playground',
     ]);
   });
 

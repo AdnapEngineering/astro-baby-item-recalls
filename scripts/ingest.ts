@@ -11,7 +11,12 @@ import {
 } from '../src/lib/recalls';
 import { fetchWindowWithRetry } from './fetch-recalls';
 import { removeStaleRecalls } from './remove-stale';
-import { reportRejects, rejectsForReview } from './review-rejects';
+import {
+  reportRejects,
+  reportUnsorted,
+  rejectsForReview,
+  unsortedForReview,
+} from './review-rejects';
 import { upsertRecall } from './upsert-recall';
 
 // How far back to ask the CPSC API for. The default covers the daily schedule with a
@@ -82,6 +87,8 @@ async function main() {
   // The filter's blind spot: rejected recalls whose hazard names children. Listed every run
   // for a week so a missed children's product shows up on the run page, not never.
   reportRejects(rejectsForReview(all));
+  // And the product types' blind spot: kept recalls that cannot be found by browsing.
+  reportUnsorted(unsortedForReview(all));
 
   // The daily run also goes over one slice of the older recalls. New ones matter more, so an
   // outage here is reported but does not hold back the rebuild that publishes them.
