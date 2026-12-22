@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecallSummary } from '../lib/recall-details';
 import { mentionsFood } from '../lib/food';
 import { withBase } from '../lib/nav';
-import { filterRecalls, REMEDIES } from '../lib/search';
+import { filterRecalls, prepareSearch, REMEDIES } from '../lib/search';
 import FoodNotice from './FoodNotice';
 import RecallListItem from './RecallListItem';
 import { useSearchIndex } from './useSearchIndex';
@@ -60,6 +60,7 @@ export default function RecallSearch({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const { entries, loadFailed, retrying, retry } = useSearchIndex(indexUrl);
+  useEffect(() => (entries ? prepareSearch(entries) : undefined), [entries]);
   const retried = useRef(false);
   const [visible, setVisible] = useState(pageSize);
   // The first rows rise in like the home page's; once someone searches or shows more, rows

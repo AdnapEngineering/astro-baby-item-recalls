@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { SearchEntry } from '../lib/search';
 
 /**
- * Fetches the static search index once `enabled`; `entries` is null until it has arrived.
+ * Fetches the static search index once `enabled`, and only once; `entries` is null until it has
+ * arrived.
  * After a failure `retry` fetches it again. `loadFailed` stays true until that succeeds, so the
  * message holding the retry button, and keyboard focus with it, does not come and go.
  */
@@ -13,7 +14,7 @@ export function useSearchIndex(indexUrl: string, enabled = true) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || entries) return;
     let cancelled = false;
     fetch(indexUrl)
       .then(response => {
