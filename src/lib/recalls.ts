@@ -138,7 +138,8 @@ export function recallWindow(days: number, today = new Date()): RecallWindow {
 /**
  * The earliest CPSC recall the site keeps. Older products are still handed down, but every year
  * further back makes the search file larger for everyone. Moving it earlier needs a backfill (see
- * the README); moving it later leaves the older rows in the database until they are deleted.
+ * docs/recall-data.md); moving it later leaves the older rows in the database until they are
+ * deleted.
  */
 export const CPSC_MIN_RECALL_DATE = '2018-01-01';
 

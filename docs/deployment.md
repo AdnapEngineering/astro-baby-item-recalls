@@ -1,0 +1,44 @@
+# Deployment
+
+The site deploys to GitHub Pages at the `site`/`base` configured in [`astro.config.mjs`](../astro.config.mjs), driven by two workflows.
+
+## `Ingest recalls`
+
+Defined in [`.github/workflows/ingest.yml`](../.github/workflows/ingest.yml).
+
+Runs `npm run ingest`, then `npm run ingest:nhtsa`, against Turso. The NHTSA step has `continue-on-error`, so an NHTSA outage shows as a failed step and a warning on the run, but still lets the run succeed and the rebuild publish the CPSC update. The home page then dates the two sources separately.
+
+- **Daily** at 12:00 UTC (`0 12 * * *`)
+- **Manually**, via Actions → _Ingest recalls_ → _Run workflow_, or `gh workflow run "Ingest recalls" -f days=200`
+
+Manual runs take a `days` input (default `200`) that becomes `INGEST_DAYS`. Scheduled runs leave it empty and use the script's 30-day default — a deliberately wide margin over the 1-day gap, because CPSC sometimes publishes recalls with a backdated `RecallDate` that a tighter window would miss.
+
+## `Deploy Astro site to GitHub Pages`
+
+Defined in [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
+
+Runs the checks below, then builds and publishes. Triggered by pushes to `main`, manual dispatch, and — via `workflow_run` — the completion of `Ingest recalls`. That last trigger is what gets fresh data onto the site: the build reads Turso, so ingested rows are invisible until a rebuild.
+
+A few things about this workflow that are easy to trip over:
+
+- `workflow_run` fires on _any_ conclusion, so the `checks` job is guarded on `conclusion == 'success'` and the build job needs it. A failed ingest produces a deploy run that skips everything rather than republishing against a half-written database.
+- The `workflows: ['Ingest recalls']` trigger matches the ingest workflow's `name:` **as a string**. Rename one without the other and the chain silently stops — no error, deploys just stop happening after ingests.
+- `concurrency: pages` with `cancel-in-progress: false` queues overlapping deploys instead of racing them, so the live site is never left half-published.
+
+## `Checks`
+
+Defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+
+Formatting, type check, unit tests, the accessibility checks and, on pull requests only, `npm audit`, which fails on a high or critical vulnerability in a dependency. Runs on every pull request, and the deploy workflow calls the same file before building, so a change is checked before it merges and again before it ships. When a vulnerable package has no fixed release from the package that uses it, an entry under `overrides` in `package.json` asks for the fixed version. Take an entry out once its parent asks for that version itself: `svgo` for `css-select` 7. None of it needs the database or any secret.
+
+## Required secrets
+
+The ingest and deploy workflows need these as **repository** secrets (Settings → Secrets and variables → Actions):
+
+| Secret                  | Value                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `TURSO_DATABASE_URL`    | The `libsql://...` URL for your database                                                             |
+| `TURSO_AUTH_TOKEN`      | A Turso auth token with write access, used by the ingest                                             |
+| `TURSO_READ_ONLY_TOKEN` | A read-only token (`turso db tokens create <db> --read-only`) for the deploy build, which only reads |
+
+They must be repository secrets, not environment secrets. Only the `deploy` job is scoped to the `github-pages` environment; the `build` and `ingest` jobs run unscoped, so environment-scoped secrets would be invisible to exactly the two jobs that need database access.
