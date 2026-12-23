@@ -1,5 +1,6 @@
 ---
 import CategoryIcon from '../components/CategoryIcon.astro';
+import WarningsNotice from '../components/WarningsNotice.tsx';
 import Layout from '../layouts/Layout.astro';
 import { CAR_SEATS_SINCE, coverageText, cpscSince } from '../lib/coverage';
 import { getRecallDetails } from '../lib/recall-data';
@@ -274,6 +275,9 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
           </a>{' '}
           for car seats.
         </p>
+        <div class="mb-3">
+          <WarningsNotice />
+        </div>
         <p>
           Baby food and infant formula recalls are announced by the{' '}
           <a
