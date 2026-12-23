@@ -186,7 +186,7 @@ A few things about this workflow that are easy to trip over:
 
 ### `Checks` — [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
-Formatting, type check, unit tests, the accessibility checks and, on pull requests only, `npm audit`, which fails on a high or critical vulnerability in a dependency. Runs on every pull request, and the deploy workflow calls the same file before building, so a change is checked before it merges and again before it ships. None of it needs the database or any secret.
+Formatting, type check, unit tests, the accessibility checks and, on pull requests only, `npm audit`, which fails on a high or critical vulnerability in a dependency. Runs on every pull request, and the deploy workflow calls the same file before building, so a change is checked before it merges and again before it ships. When a vulnerable package has no fixed release from the package that uses it, an entry under `overrides` in `package.json` asks for the fixed version. Take an entry out once its parent asks for that version itself: `svgo` for `css-select` 7. None of it needs the database or any secret.
 
 ### Required secrets
 
