@@ -143,7 +143,9 @@ const many = photos.length > 1;
         >
           <img src="" alt="" data-lightbox-img />
         </div>
-        <div class="text-center text-sm" aria-live="polite" aria-atomic="true">
+        {/* Filled for a moment after Previous or Next; see announce below. */}
+        <p class="sr-only" aria-live="polite" aria-atomic="true" data-lightbox-announce></p>
+        <div class="text-center text-sm">
           <p class="font-medium" data-lightbox-title></p>
           <p class="text-base-content/80" data-lightbox-caption hidden></p>
         </div>
@@ -224,6 +226,7 @@ const many = photos.length > 1;
     const lightboxNext = slider.querySelector<HTMLButtonElement>('[data-lightbox-next]');
     const lightboxTitle = slider.querySelector<HTMLElement>('[data-lightbox-title]');
     const lightboxCaption = slider.querySelector<HTMLElement>('[data-lightbox-caption]');
+    const lightboxAnnounce = slider.querySelector<HTMLElement>('[data-lightbox-announce]');
 
     if (!track || !controls) continue;
 
@@ -328,8 +331,27 @@ const many = photos.length > 1;
       lightboxNext?.setAttribute('aria-disabled', String(index === count - 1));
     };
 
+    let announcing: number | undefined;
+    /**
+     * Reads out the photo now shown, as one message a moment after the visible text changes: Orca
+     * drops a change that comes within 0.1 s of another, so a caption changing along with its
+     * number went unread. Cleared afterwards, or reading through the viewer would find it twice.
+     */
+    const announce = (message: string) => {
+      if (!lightboxAnnounce) return;
+      window.clearTimeout(announcing);
+      lightboxAnnounce.textContent = '';
+      if (!message) return;
+      announcing = window.setTimeout(() => {
+        lightboxAnnounce.textContent = message;
+        announcing = window.setTimeout(() => (lightboxAnnounce.textContent = ''), 4000);
+      }, 250);
+    };
+
     const openLightbox = (index: number) => {
       if (!slideImages[index]) return;
+      // Opening needs no message: a screen reader reads out the text of a dialog that opens.
+      announce('');
       showInLightbox(index);
       lightbox?.showModal();
     };
@@ -338,7 +360,13 @@ const many = photos.length > 1;
     const stepLightbox = (step: number) => {
       const from = target;
       goTo(target + step, 'instant');
-      if (target !== from) showInLightbox(target);
+      if (target === from) return;
+      showInLightbox(target);
+      announce(
+        [lightboxTitle?.textContent, slideImages[target]?.dataset.caption]
+          .filter(Boolean)
+          .join('. ')
+      );
     };
 
     prev?.addEventListener('click', () => goTo(target - 1));

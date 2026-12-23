@@ -1123,7 +1123,7 @@ for (const viewport of [
       await page.locator('.modal-box').evaluate(box => box.scrollWidth <= box.clientWidth)
     ).toBe(true);
     await dialog.getByRole('button', { name: 'Next photo' }).click();
-    await expect(dialog.getByText('Photo 2 of 2')).toBeVisible();
+    await expect(dialog.getByText('Photo 2 of 2', { exact: true })).toBeVisible();
     expect((await scan(page)).violations).toEqual([]);
   });
 }
@@ -1159,7 +1159,7 @@ test('full size steps through the photos and closes on the one last viewed', asy
   await open.click();
   const dialog = page.getByRole('dialog');
   const next = dialog.getByRole('button', { name: 'Next photo' });
-  await expect(dialog.getByText('Photo 1 of 3')).toBeVisible();
+  await expect(dialog.getByText('Photo 1 of 3', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Previous photo' })).toHaveAttribute(
     'aria-disabled',
     'true'
@@ -1167,16 +1167,16 @@ test('full size steps through the photos and closes on the one last viewed', asy
   await dialog.getByRole('button', { name: 'Zoom in' }).click();
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 2 of 3')).toBeVisible();
-  await expect(dialog.getByText('Label on the crib headboard')).toBeVisible();
+  await expect(dialog.getByText('Photo 2 of 3', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/^Label on the crib headboard/)).toBeVisible();
   // Each photo starts whole, so nobody lands in the corner of one they have not seen.
   await expect(dialog.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 3 of 3')).toBeVisible();
+  await expect(dialog.getByText('Photo 3 of 3', { exact: true })).toBeVisible();
   await expect(next).toHaveAttribute('aria-disabled', 'true');
   await expect(next).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 3 of 3')).toBeVisible();
+  await expect(dialog.getByText('Photo 3 of 3', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Photo 3 of 3').filter({ visible: true })).toHaveCount(1);
@@ -1208,6 +1208,41 @@ test('the photo viewer has one Close button and reads each caption once', async 
   // A click beside the viewer still closes it.
   await page.mouse.click(2, 2);
   await expect(dialog).toBeHidden();
+});
+
+test('the photo viewer announces a new photo in one message, and nothing on opening', async ({
+  page,
+}) => {
+  await smallOriginals(page);
+  await page.goto('recalls/1/');
+  const dialog = page.locator('dialog');
+  type Change = { live: boolean; text: string; at: number };
+  // When each text changed. Orca drops a change within 0.1 s of another one.
+  await dialog.evaluate(viewer => {
+    const changes: Change[] = [];
+    Object.assign(window, { changes });
+    new MutationObserver(records => {
+      for (const { target } of records) {
+        const live = (target as Element).closest('[aria-live]') !== null;
+        if (target.textContent) changes.push({ live, text: target.textContent, at: Date.now() });
+      }
+    }).observe(viewer, { childList: true, subtree: true });
+  });
+  const changes = () => page.evaluate(() => (window as unknown as { changes: Change[] }).changes);
+  await page.getByRole('button', { name: 'View full size' }).click();
+  // Longer than an announcement waits.
+  await page.waitForTimeout(500);
+  expect((await changes()).filter(({ live }) => live)).toEqual([]);
+
+  await dialog.getByRole('button', { name: 'Next photo' }).click();
+  await expect.poll(async () => (await changes()).filter(({ live }) => live).length).toBe(1);
+  const all = await changes();
+  const heard = all.find(({ live }) => live)!;
+  expect(heard.text).toBe('Photo 2 of 3. Label on the crib headboard showing the model number');
+  const shown = all.filter(({ live }) => !live).at(-1)!;
+  expect(heard.at - shown.at).toBeGreaterThan(100);
+  // Gone again, so reading through the viewer finds the caption once.
+  await expect(dialog.locator('[aria-live]')).toBeEmpty();
 });
 
 test('quick presses on Next each move one photo', async ({ page }) => {
