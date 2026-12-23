@@ -1440,6 +1440,43 @@ test.describe('my gear', () => {
     await expect(page.getByLabel('Brand')).toBeFocused();
   });
 
+  test('an added item is announced clear of the address changing', async ({ page }) => {
+    await page.goto('my-gear/');
+    const status = page.getByRole('status');
+    const add = async (brand: string) => {
+      await page.getByLabel('Brand').fill(brand);
+      await page.keyboard.press('Enter');
+    };
+    await add('Acme');
+    await expect(status).toContainText('Added Acme. 1 of 1 item');
+    // Orca drops a change that comes within 0.1 s of the address bar's.
+    await status.evaluate(region => {
+      const times = { address: 0, heard: [] as { text: string; at: number }[] };
+      Object.assign(window, { times });
+      const replace = history.replaceState.bind(history);
+      history.replaceState = (...args) => {
+        times.address = performance.now();
+        replace(...args);
+      };
+      new MutationObserver(() =>
+        times.heard.push({ text: region.textContent!, at: performance.now() })
+      ).observe(region, { childList: true, characterData: true, subtree: true });
+    });
+    await add('Bobo');
+    await expect(status).toHaveText(/^Added Bobo\. 2 of 2 items may match a recall\./);
+    const { address, heard } = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            times: { address: number; heard: { text: string; at: number }[] };
+          }
+        ).times
+    );
+    expect(heard).toHaveLength(1);
+    expect(address).toBeGreaterThan(0);
+    expect(heard[0].at - address).toBeGreaterThan(200);
+  });
+
   test('a list opens from its link alone, and the skip link does not lose it', async ({ page }) => {
     await page.goto('my-gear/');
     await page.evaluate(() => localStorage.clear());
