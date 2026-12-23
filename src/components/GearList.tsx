@@ -209,6 +209,15 @@ export default function GearList({
     status = 'Checking recalls…';
   }
 
+  // Read aloud a moment after it shows. Adding an item changes the address too, and Orca drops a
+  // change that comes within 0.1 s of the address bar's own.
+  const shown = [message, status].filter(Boolean).join(' ');
+  const [announced, setAnnounced] = useState('');
+  useEffect(() => {
+    const pause = setTimeout(() => setAnnounced(shown), 300);
+    return () => clearTimeout(pause);
+  }, [shown]);
+
   return (
     <div>
       <noscript>
@@ -279,8 +288,11 @@ export default function GearList({
       </form>
 
       {/* Always present, so each change is announced. */}
-      <p role="status" aria-atomic="true" className="mb-4 min-h-6 text-sm">
-        {[message, status].filter(Boolean).join(' ')}
+      <p className="sr-only" role="status" aria-atomic="true">
+        {announced}
+      </p>
+      <p className="mb-4 min-h-6 text-sm" aria-hidden="true">
+        {shown}
       </p>
 
       {loadFailed && (
