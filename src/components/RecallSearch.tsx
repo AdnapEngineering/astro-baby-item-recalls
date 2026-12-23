@@ -167,12 +167,18 @@ export default function RecallSearch({
   } else status = `${total} recalls, newest first.`;
 
   // The count on screen keeps up with every letter; read aloud, that many would talk over each
-  // other, so a screen reader hears it once typing pauses.
-  const [announced, setAnnounced] = useState(status);
+  // other, so a screen reader hears it once typing pauses. Every letter restarts the wait, even
+  // one that leaves the count alone: the next key cuts speech off, and Orca drops a change that
+  // lands within 0.1 s of a keystroke's own. The words searched for are included because a live
+  // region is only read when its text changes, and "stroll" and "stroller" can match as many.
+  const searched = deferredQuery.trim();
+  const spoken =
+    results && searched ? `${results.length} of ${total} recalls match ${searched}.` : status;
+  const [announced, setAnnounced] = useState(spoken);
   useEffect(() => {
-    const pause = setTimeout(() => setAnnounced(status), 600);
+    const pause = setTimeout(() => setAnnounced(spoken), 1000);
     return () => clearTimeout(pause);
-  }, [status]);
+  }, [spoken, query]);
 
   // One chip per active filter, so a filter that arrived in a shared link is visible
   // and removable without hunting through the form.

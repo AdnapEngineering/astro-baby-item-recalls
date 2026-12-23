@@ -129,13 +129,13 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
               Search all {details.length} recalls
             </a>
             <a href={withBase('/products/')} class="link link-primary">
-              Browse by product →
+              Browse by product <span aria-hidden="true">→</span>
             </a>
             <a href={withBase('/hazards/')} class="link link-primary">
-              Browse by hazard →
+              Browse by hazard <span aria-hidden="true">→</span>
             </a>
             <a href={withBase('/my-gear/')} class="link link-primary">
-              Check everything you own →
+              Check everything you own <span aria-hidden="true">→</span>
             </a>
           </div>
         </>

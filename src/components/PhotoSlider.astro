@@ -158,8 +158,12 @@ const many = photos.length > 1;
           </div>
         )}
       </div>
-      <form method="dialog" class="modal-backdrop">
-        <button type="submit">Close</button>
+      {/* Lets a click outside the viewer close it. From the keyboard or a screen reader it would
+          be a second Close that nobody can see, so it is for pointers only. */}
+      <form method="dialog" class="modal-backdrop" aria-hidden="true">
+        <button type="submit" tabindex="-1">
+          Close
+        </button>
       </form>
     </dialog>
   </section>
@@ -310,11 +314,12 @@ const many = photos.length > 1;
       if (!img) return;
       draw(false);
       showOriginal(img);
-      lightboxImg.alt = img.alt;
       if (lightboxTitle) {
         lightboxTitle.textContent = count > 1 ? `Photo ${index + 1} of ${count}` : 'Product photo';
       }
       const caption = img.dataset.caption ?? '';
+      // The caption below describes the photo, so the alt text does not say it a second time.
+      lightboxImg.alt = caption ? 'Full size photo' : img.alt;
       if (lightboxCaption) {
         lightboxCaption.textContent = caption;
         lightboxCaption.hidden = !caption;
