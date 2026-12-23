@@ -54,5 +54,10 @@
     "esbuild@0.15.18": true,
     "esbuild@0.28.1": true,
     "es5-ext@0.10.64": true
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0"
+    }
   }
 }
