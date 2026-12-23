@@ -429,10 +429,10 @@ test('search is keyboard operable and announces results without moving focus', a
   await page.goto('recalls/?q=AC-123');
   const search = page.getByRole('searchbox');
   await expect(search).toHaveValue('AC-123');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
   await search.focus();
   await search.fill('no-such-product');
-  await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match no-such-product.');
   // Finding nothing says how far back the recalls go.
   await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
   // Warnings are not collected yet, so finding nothing must not pass for "no known danger".
@@ -470,10 +470,36 @@ test('typing shows each count at once but announces only the last', async ({ pag
   await expect(page.getByText('0 of 4 recalls match.').filter({ visible: true })).not.toHaveCount(
     0
   );
-  await expect(status).toHaveText('0 of 4 recalls match.');
+  await expect(status).toHaveText('0 of 4 recalls match no-such-product.');
   expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([
-    '0 of 4 recalls match.',
+    '0 of 4 recalls match no-such-product.',
   ]);
+});
+
+test('slow typing is not talked over, and the finished search is always announced', async ({
+  page,
+}) => {
+  await page.goto('recalls/');
+  const search = page.getByRole('searchbox');
+  const status = page.getByRole('status');
+  await expect(search).toBeEnabled();
+  await expect(status).toHaveText('4 recalls, newest first.');
+  await page.clock.install();
+  // The count is the same after every one of these letters, and each wait is a slow typist's.
+  for (const letter of 'zzzz') {
+    await search.press(letter);
+    await expect(
+      page.getByText('0 of 4 recalls match.', { exact: true }).filter({ visible: true })
+    ).not.toHaveCount(0);
+    await page.clock.runFor(700);
+    await expect(status).toHaveText('4 recalls, newest first.');
+  }
+  await page.clock.runFor(400);
+  await expect(status).toHaveText('0 of 4 recalls match zzzz.');
+  // Same count, longer search: still a new message, or a live region would stay silent.
+  await search.press('z');
+  await page.clock.runFor(1100);
+  await expect(status).toHaveText('0 of 4 recalls match zzzzz.');
 });
 
 test('search shows the first page and reveals more on request, moving focus to the new rows', async ({
@@ -502,7 +528,7 @@ const filterFields = (page: Page) =>
 test('on a phone the filters fold away, so results start on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('recalls/?q=AC-123');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
   const result = page.getByRole('link', { name: 'Acme Convertible Crib' });
   expect((await result.boundingBox())!.y).toBeLessThan(600);
   await expect(filterFields(page)).toHaveCount(0);
@@ -534,14 +560,15 @@ test('on a phone the filters fold away, so results start on the first screen', a
 });
 
 test('a recall links back to the search or list it was opened from', async ({ page }) => {
-  const back = page.getByRole('link', { name: 'Back to results' });
+  // Exact: the arrow is decoration, and a screen reader should not read it out.
+  const back = page.getByRole('link', { name: 'Back to results', exact: true });
   await page.goto('recalls/');
   await page.getByRole('searchbox').fill('acme');
   await page.getByRole('combobox', { name: 'Hazard' }).selectOption('entrapment');
   await page.getByRole('link', { name: 'Acme Convertible Crib' }).click();
   await back.click();
   await expect(page).toHaveURL(/\/recalls\/\?q=acme&hazard=entrapment$/);
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match acme.');
 
   await page.goto('products/cribs/2/');
   await page.getByRole('link', { name: /^Bobo recalls/ }).click();
@@ -581,14 +608,14 @@ test('remedy filter is shareable, combinable, and removable', async ({ page }) =
   await page.goto('recalls/?remedy=refund&q=AC123');
   const remedy = page.getByRole('combobox', { name: 'Remedy' });
   await expect(remedy).toHaveValue('Refund');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC123.');
   await remedy.selectOption('Repair');
-  await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match AC123.');
   await expect(page).toHaveURL(/[?&]remedy=repair\b/);
   await page.getByRole('button', { name: 'Remove filter Remedy: Repair' }).click();
   await expect(page).not.toHaveURL(/remedy=/);
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC123.');
   await remedy.selectOption('Refund');
   await page.getByRole('button', { name: 'Clear all filters' }).click();
   await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
@@ -651,9 +678,9 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
   await page.keyboard.press('Enter');
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(status).toHaveText('0 of 4 recalls match.');
+  await expect(status).toHaveText('0 of 4 recalls match Bobo.');
   await page.getByRole('button', { name: 'Remove filter Remedy: Refund' }).click();
-  await expect(status).toHaveText('1 of 4 recalls match.');
+  await expect(status).toHaveText('1 of 4 recalls match Bobo.');
   await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
 });
 
@@ -673,7 +700,7 @@ test('active filters show as chips that can be removed one at a time or all at o
 }) => {
   await page.goto('recalls/?q=acme&hazard=entrapment');
   const chips = page.getByRole('group', { name: 'Active filters' });
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match acme.');
   await chips.getByRole('button', { name: 'Remove filter Hazard: Entrapment' }).click();
   await expect(page).not.toHaveURL(/hazard=/);
   await expect(page.getByRole('searchbox')).toBeFocused();
@@ -695,11 +722,11 @@ for (const section of ['products/cribs', 'hazards/fall']) {
       'aria-current',
       'page'
     );
-    await pages.getByRole('link', { name: 'Next →' }).click();
+    await pages.getByRole('link', { name: 'Next', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${section}/2/$`));
     await expect(page.getByText('showing 2–2')).toBeVisible();
-    await expect(pages.getByRole('link', { name: 'Next →' })).toHaveCount(0);
-    await pages.getByRole('link', { name: '← Previous' }).click();
+    await expect(pages.getByRole('link', { name: 'Next', exact: true })).toHaveCount(0);
+    await pages.getByRole('link', { name: 'Previous', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${section}/$`));
   });
 }
@@ -716,7 +743,7 @@ test('the search page preloads its index and downloads it once', async ({ page }
     'href',
     /^\/astro-baby-item-recalls\/recalls\/search-index\.[0-9a-f]{12}\.json$/
   );
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
   // A preload whose credentials mode differs from the fetch() is discarded, and the index
   // is downloaded a second time.
   expect(requests).toHaveLength(1);
@@ -783,7 +810,7 @@ test('a search opened from a link shows no unfiltered rows and does not shift', 
   hydrate();
   await expect(page.getByRole('status')).toHaveText('Loading recalls…');
   release();
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match Bobo.');
   await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
   expect(
     await page.evaluate(() => (window as unknown as { seen: Record<string, unknown> }).seen)
@@ -843,7 +870,7 @@ test('hovering a recall prefetches its page, on static lists and in search resul
   // so recall 2's row is new.
   await page.goto('recalls/');
   await page.getByRole('searchbox').fill('Bobo');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match Bobo.');
   prefetched = page.waitForRequest(request => request.url().endsWith('/recalls/2/'));
   await page.getByRole('link', { name: /^Bobo recalls/ }).hover();
   await prefetched;
@@ -866,7 +893,7 @@ test('a missing page answers 404 and hands its search off to the search page', a
   await page.getByRole('searchbox').fill('AC-123');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/\/recalls\/\?q=AC-123$/);
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
 });
 
 test('the sitemap lists the pages, without the 404 page or the search index', async ({
@@ -1016,7 +1043,7 @@ test('recall pages draw the smaller copies, and full size opens the original', a
   // opened the first must not replace it.
   const dialog = page.getByRole('dialog');
   const enlarged = dialog.getByRole('img');
-  const close = dialog.getByRole('button', { name: 'Close' }).first();
+  const close = dialog.getByRole('button', { name: 'Close' });
   await page.getByRole('button', { name: 'View full size' }).click();
   await expect(enlarged).toHaveAttribute('src', /\/photos\/\w+\.webp$/);
   await close.click();
@@ -1096,7 +1123,7 @@ for (const viewport of [
       await page.locator('.modal-box').evaluate(box => box.scrollWidth <= box.clientWidth)
     ).toBe(true);
     await dialog.getByRole('button', { name: 'Next photo' }).click();
-    await expect(dialog.getByText('Photo 2 of 2')).toBeVisible();
+    await expect(dialog.getByText('Photo 2 of 2', { exact: true })).toBeVisible();
     expect((await scan(page)).violations).toEqual([]);
   });
 }
@@ -1132,7 +1159,7 @@ test('full size steps through the photos and closes on the one last viewed', asy
   await open.click();
   const dialog = page.getByRole('dialog');
   const next = dialog.getByRole('button', { name: 'Next photo' });
-  await expect(dialog.getByText('Photo 1 of 3')).toBeVisible();
+  await expect(dialog.getByText('Photo 1 of 3', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Previous photo' })).toHaveAttribute(
     'aria-disabled',
     'true'
@@ -1140,20 +1167,82 @@ test('full size steps through the photos and closes on the one last viewed', asy
   await dialog.getByRole('button', { name: 'Zoom in' }).click();
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 2 of 3')).toBeVisible();
-  await expect(dialog.getByText('Label on the crib headboard')).toBeVisible();
+  await expect(dialog.getByText('Photo 2 of 3', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/^Label on the crib headboard/)).toBeVisible();
   // Each photo starts whole, so nobody lands in the corner of one they have not seen.
   await expect(dialog.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 3 of 3')).toBeVisible();
+  await expect(dialog.getByText('Photo 3 of 3', { exact: true })).toBeVisible();
   await expect(next).toHaveAttribute('aria-disabled', 'true');
   await expect(next).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 3 of 3')).toBeVisible();
+  await expect(dialog.getByText('Photo 3 of 3', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Photo 3 of 3').filter({ visible: true })).toHaveCount(1);
   await expect(open).toBeFocused();
+});
+
+test('the photo viewer has one Close button and reads each caption once', async ({ page }) => {
+  await smallOriginals(page);
+  await page.goto('recalls/1/');
+  await page.getByRole('button', { name: 'View full size' }).click();
+  const dialog = page.getByRole('dialog');
+  const caption = 'Front view of the recalled crib';
+  await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(1);
+  await expect(dialog.getByText(caption)).toBeVisible();
+  await expect(dialog.getByRole('img')).toHaveAccessibleName('Full size photo');
+  expect((await scan(page)).violations).toEqual([]);
+
+  // A photo CPSC gave no caption has only its alt text to say what it is.
+  const next = dialog.getByRole('button', { name: 'Next photo' });
+  await next.click();
+  await next.click();
+  await expect(dialog.getByRole('img')).toHaveAccessibleName(/photo 3$/);
+
+  // Next is the last stop: Tab must not go on to the backdrop's hidden button.
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.locator('.modal-backdrop button')).not.toBeFocused();
+
+  // A click beside the viewer still closes it.
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeHidden();
+});
+
+test('the photo viewer announces a new photo in one message, and nothing on opening', async ({
+  page,
+}) => {
+  await smallOriginals(page);
+  await page.goto('recalls/1/');
+  const dialog = page.locator('dialog');
+  type Change = { live: boolean; text: string; at: number };
+  // When each text changed. Orca drops a change within 0.1 s of another one.
+  await dialog.evaluate(viewer => {
+    const changes: Change[] = [];
+    Object.assign(window, { changes });
+    new MutationObserver(records => {
+      for (const { target } of records) {
+        const live = (target as Element).closest('[aria-live]') !== null;
+        if (target.textContent) changes.push({ live, text: target.textContent, at: Date.now() });
+      }
+    }).observe(viewer, { childList: true, subtree: true });
+  });
+  const changes = () => page.evaluate(() => (window as unknown as { changes: Change[] }).changes);
+  await page.getByRole('button', { name: 'View full size' }).click();
+  // Longer than an announcement waits.
+  await page.waitForTimeout(500);
+  expect((await changes()).filter(({ live }) => live)).toEqual([]);
+
+  await dialog.getByRole('button', { name: 'Next photo' }).click();
+  await expect.poll(async () => (await changes()).filter(({ live }) => live).length).toBe(1);
+  const all = await changes();
+  const heard = all.find(({ live }) => live)!;
+  expect(heard.text).toBe('Photo 2 of 3. Label on the crib headboard showing the model number');
+  const shown = all.filter(({ live }) => !live).at(-1)!;
+  expect(heard.at - shown.at).toBeGreaterThan(100);
+  // Gone again, so reading through the viewer finds the caption once.
+  await expect(dialog.locator('[aria-live]')).toBeEmpty();
 });
 
 test('quick presses on Next each move one photo', async ({ page }) => {
@@ -1293,7 +1382,7 @@ test('a split product family leads to its types and back', async ({ page, reques
   expect((await (await request.get(feed)).text()).match(/<item>/g)).toHaveLength(2);
   await page.getByRole('link', { name: 'Cribs, bassinets & play yards' }).click();
   await expect(page).toHaveURL(/\/products\/cribs\/$/);
-  await page.getByRole('link', { name: '← Cribs & sleep' }).click();
+  await page.getByRole('link', { name: 'Cribs & sleep', exact: true }).click();
   await page.getByRole('link', { name: 'Search all of them' }).click();
   await expect(page.getByRole('combobox', { name: 'Product type' })).toHaveValue('sleep');
   await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');

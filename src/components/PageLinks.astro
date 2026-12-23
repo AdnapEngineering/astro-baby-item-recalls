@@ -19,7 +19,7 @@ const tokens = pageWindow(page.currentPage, page.lastPage);
   <nav aria-label="Pages" class="mt-8 flex flex-wrap items-center justify-center gap-2">
     {page.currentPage > 1 && (
       <a href={pageHref(page.currentPage - 1)} class="btn btn-sm" rel="prev">
-        ← Previous
+        <span aria-hidden="true">←</span> Previous
       </a>
     )}
     {/* The numbers sit in one daisyUI join (at most seven of them, so it fits at 320px);
@@ -47,7 +47,7 @@ const tokens = pageWindow(page.currentPage, page.lastPage);
     </div>
     {page.currentPage < page.lastPage && (
       <a href={pageHref(page.currentPage + 1)} class="btn btn-sm" rel="next">
-        Next →
+        Next <span aria-hidden="true">→</span>
       </a>
     )}
   </nav>

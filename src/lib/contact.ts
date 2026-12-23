@@ -16,13 +16,26 @@ const CONTACT_TOKEN = new RegExp(
   'gi'
 );
 
+/**
+ * Addresses CPSC published with the next word stuck on, which go nowhere. Listed one by one, since
+ * a real address can end in "or" too.
+ */
+const CORRECTIONS: [published: string, meant: string][] = [
+  // Recall 10014
+  [
+    'https://www.besrey.com/pages/product-recalls-safety-alertsor ',
+    'https://www.besrey.com/pages/product-recalls-safety-alerts or ',
+  ],
+];
+
 const TRAILING_PUNCTUATION = /[.,;:!?)]+$/;
 
 /**
  * Splits a CPSC consumer contact paragraph into plain text and clickable phone, email, and
  * website segments without using innerHTML.
  */
-export function parseContactSegments(text: string): ContactSegment[] {
+export function parseContactSegments(published: string): ContactSegment[] {
+  const text = CORRECTIONS.reduce((fixed, [from, to]) => fixed.replace(from, to), published);
   const segments: ContactSegment[] = [];
   let lastIndex = 0;
 

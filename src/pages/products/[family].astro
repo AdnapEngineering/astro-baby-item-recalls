@@ -37,7 +37,7 @@ const photos = await getTilePhotos(family);
   />
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <a href={withBase('/products/')} class="link link-primary mb-4 inline-block text-sm">
-      ← All product types
+      <span aria-hidden="true">←</span> All product types
     </a>
     <h1 class="mb-2 text-2xl font-bold">{family.name}</h1>
     <p class="mb-6 text-base-content/80">

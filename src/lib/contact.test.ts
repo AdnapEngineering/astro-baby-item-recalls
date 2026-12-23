@@ -65,6 +65,28 @@ describe('parseContactSegments', () => {
     expect(links).toEqual([{ type: 'phone', label, href: `tel:${label.replace(/\D/g, '')}` }]);
   });
 
+  it('separates the address of recall 10014 from the word stuck to it', () => {
+    const text =
+      'online at https://www.besrey.com/pages/product-recalls-safety-alertsor www.besrey.com and';
+    const page = 'https://www.besrey.com/pages/product-recalls-safety-alerts';
+    expect(parseContactSegments(text)).toEqual([
+      { type: 'text', value: 'online at ' },
+      { type: 'url', label: page, href: page },
+      { type: 'text', value: ' or ' },
+      { type: 'url', label: 'www.besrey.com', href: 'https://www.besrey.com' },
+      { type: 'text', value: ' and' },
+    ]);
+  });
+
+  it('leaves other addresses that end in "or" alone', () => {
+    const href = 'https://acme.example/baby-monitor';
+    expect(parseContactSegments(`${href} www.acme.example`)[0]).toEqual({
+      type: 'url',
+      label: href,
+      href,
+    });
+  });
+
   it('leaves longer numbers alone', () => {
     const text = 'Lot 1800-555-01422 and item 12345-678-9012.';
     expect(parseContactSegments(text)).toEqual([{ type: 'text', value: text }]);
