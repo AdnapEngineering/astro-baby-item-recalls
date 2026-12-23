@@ -15,7 +15,7 @@ export const NHTSA_FLAT_FILE_URL = 'https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_R
  * The earliest recall date the site keeps. Seats expire 6 to 10 years after manufacture, so
  * older recalls rarely cover a seat still in use. Fixed rather than rolling: move it by hand.
  * Moving it later leaves the older rows in the database, since the ingest's cleanup refuses
- * to delete more than MAX_REMOVALS at once; delete them in SQL (see the README).
+ * to delete more than MAX_REMOVALS at once; delete them in SQL (see docs/recall-data.md).
  */
 export const NHTSA_MIN_RECALL_DATE = '2021-01-01';
 

@@ -6,6 +6,9 @@ public/photos/
 test-results/
 playwright-report/
 
+# local SQLite database
+data/
+
 # generated types
 .astro/
 
