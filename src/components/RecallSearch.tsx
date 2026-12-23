@@ -6,6 +6,7 @@ import { filterRecalls, prepareSearch, REMEDIES } from '../lib/search';
 import FoodNotice from './FoodNotice';
 import RecallListItem from './RecallListItem';
 import { useSearchIndex } from './useSearchIndex';
+import WarningsNotice from './WarningsNotice';
 
 interface Props {
   /** The newest recalls, rendered on the server so the page has content before any fetch. */
@@ -417,29 +418,33 @@ export default function RecallSearch({
         data-awaiting-filter={awaitingFilter ? '' : undefined}
       >
         {waiting || (loadFailed && filtered) ? null : shown.length === 0 ? (
-          <div className="alert">
-            <span>
-              No stored recalls match. This site covers {coverage}, so an older recall would not
-              show here. Try fewer or different words, and check{' '}
-              <a
-                href="https://www.cpsc.gov/Recalls"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link link-primary"
-              >
-                cpsc.gov<span className="sr-only"> (opens in a new tab)</span>
-              </a>
-              , or{' '}
-              <a
-                href="https://www.nhtsa.gov/recalls"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link link-primary"
-              >
-                nhtsa.gov<span className="sr-only"> (opens in a new tab)</span>
-              </a>{' '}
-              for car seats.
-            </span>
+          // On phones the button goes under the text, which is too long to share a row with it.
+          <div className="alert alert-vertical justify-items-start text-start sm:alert-horizontal">
+            <div className="space-y-2">
+              <p>
+                No stored recalls match. This site covers {coverage}, so an older recall would not
+                show here. Try fewer or different words, and check{' '}
+                <a
+                  href="https://www.cpsc.gov/Recalls"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link link-primary"
+                >
+                  cpsc.gov<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+                , or{' '}
+                <a
+                  href="https://www.nhtsa.gov/recalls"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link link-primary"
+                >
+                  nhtsa.gov<span className="sr-only"> (opens in a new tab)</span>
+                </a>{' '}
+                for car seats.
+              </p>
+              <WarningsNotice />
+            </div>
             {filtered && (
               <button type="button" className="btn btn-sm" onClick={clearAll}>
                 Clear filters

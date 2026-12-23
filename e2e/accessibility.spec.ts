@@ -127,6 +127,10 @@ const contrast = (locator: Locator, pseudo?: string) =>
 // The fixture's other CPSC recall is of January 2024, too long before to count as covered.
 const COVERAGE = 'CPSC recalls since September 2026 and car seat recalls since 2021';
 
+/** The way to CPSC's safety warnings, which this site does not have. */
+const warningsLink = (page: Page) =>
+  page.getByRole('main').getByRole('link', { name: "CPSC's safety warnings" });
+
 test('pages that check for recalls say how far back they go', async ({ page }) => {
   for (const route of ['recalls/', 'my-gear/', 'about/']) {
     await page.goto(route);
@@ -138,6 +142,7 @@ test('pages that check for recalls say how far back they go', async ({ page }) =
     'It covers recalls since September 2026.'
   );
   await expect(sources.filter({ hasText: 'Car seats and boosters' })).toContainText('since 2021.');
+  await expect(warningsLink(page)).toBeVisible();
 });
 
 /** Badges whose text runs outside their outline, as a wrapped one does at a fixed height. */
@@ -430,6 +435,8 @@ test('search is keyboard operable and announces results without moving focus', a
   await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match.');
   // Finding nothing says how far back the recalls go.
   await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
+  // Warnings are not collected yet, so finding nothing must not pass for "no known danger".
+  await expect(warningsLink(page)).toBeVisible();
   await expect(search).toBeFocused();
   expect((await scan(page)).violations).toEqual([]);
   await search.fill('');
@@ -1413,5 +1420,6 @@ test.describe('my gear', () => {
     await expect(page.getByRole('link', { name: '2 other recalls mentioning Acme' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'what this site covers' })).toHaveCount(2);
     await expect(page.getByText(`No matches in ${COVERAGE}.`)).toHaveCount(2);
+    await expect(warningsLink(page)).toHaveCount(2);
   });
 });

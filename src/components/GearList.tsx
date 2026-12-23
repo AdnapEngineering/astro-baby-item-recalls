@@ -21,6 +21,7 @@ import type { SearchEntry } from '../lib/search';
 import FoodNotice from './FoodNotice';
 import RecallListItem from './RecallListItem';
 import { useSearchIndex } from './useSearchIndex';
+import { WarningsLink } from './WarningsNotice';
 
 const LIST_KEY = 'my-gear:list';
 const VISITS_KEY = 'my-gear:visits';
@@ -393,7 +394,8 @@ function GearRow({
           />
           {matches.likely.length + matches.possible.length === 0 && (
             <p className="mt-2 text-sm">
-              No matches in {coverage}. That does not mean it has never been recalled: see{' '}
+              No matches in {coverage}. That does not mean it has never been recalled, and{' '}
+              <WarningsLink /> are not on this site yet: see{' '}
               <a href={withBase('/about/')} className="link link-primary">
                 what this site covers
               </a>
