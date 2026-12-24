@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { groupNhtsaCampaigns } from '../src/lib/nhtsa';
 import { buildPhotos } from './photos';
+import { storeRecallList } from './recall-list';
 import { createTestDb } from './test-db';
 import { upsertRecall } from './upsert-recall';
 
@@ -54,6 +55,8 @@ try {
     db,
     {
       RecallID: 2,
+      // One whose refund has ended, by RECALL_NOTES, so its page and rows are checked with the note.
+      RecallNumber: '26181',
       // Also a bassinet, so with LIST_PAGE_SIZE=1 below the sleep type spans two pages.
       Title: 'Bobo recalls stroller and bassinet sets due to fall hazard',
       // Blank, as CPSC sometimes sends it, so the page must fall back to a default description.
@@ -62,6 +65,9 @@ try {
       // Served with the smaller copies made below; the tests answer for the originals.
       Images: ORIGINALS.map(URL => ({ URL })),
       Hazards: [{ Name: 'The frame can collapse, posing a fall hazard.' }],
+      RemedyOptions: [{ Option: 'Refund' }],
+      Remedies: [{ Name: 'Stop using the stroller and contact Bobo for a full refund.' }],
+      ConsumerContact: 'Bobo at 800-555-0199.',
     },
     '2026-10-02T12:00:00.000Z'
   );
@@ -72,11 +78,32 @@ try {
     db,
     {
       RecallID: 3,
+      RecallNumber: '24001',
       Title: 'Cozy recalls high chairs due to laceration hazard',
       RecallDate: '2024-01-01T00:00:00',
       Hazards: [{ Name: 'The tray edge is sharp, posing a laceration hazard.' }],
+      RemedyOptions: [{ Option: 'Refund' }],
+      Remedies: [{ Name: 'Contact Cozy for a full refund.' }],
+      Retailers: [{ Name: 'FidgetThings.com for about $10.' }],
+      ConsumerContact: 'Cozy at 800-555-0123.',
     },
     '2026-10-02T12:00:00.000Z'
+  );
+  // Since then CPSC's own list has caught up with it, where the API above has not.
+  await storeRecallList(
+    db,
+    new Map([
+      [
+        '24001',
+        {
+          remedyOptions: ['Dispose', 'No Remedy Available'],
+          remedy: 'The firm is no longer in business. Dispose of the recalled product.',
+          hazard: null,
+          soldAt: 'Target stores nationwide for about $70.',
+          injuries: null,
+        },
+      ],
+    ])
   );
 
   // An NHTSA car seat recall: no photos, its page at /recalls/nhtsa-24c001000/.
