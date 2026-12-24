@@ -9,6 +9,7 @@ import { formatDay } from '../../lib/freshness';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
 import type { RecallDetail } from '../../lib/recall-details';
+import { splitTitle } from '../../lib/recall-title';
 import { unitCheck } from '../../lib/unit-check';
 import { safeHttpUrl } from '../../lib/urls';
 
@@ -26,6 +27,8 @@ const officialUrl =
   safeHttpUrl(recall.url) ??
   (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallPhotos(recall);
+// The page's own title, its link previews and the lists keep the whole of it.
+const heading = splitTitle(recall.title);
 const { note } = recall;
 const hasWhatToDo = Boolean(
   recall.remedy || recall.remedyOptions.length > 0 || recall.consumerContact
@@ -83,7 +86,10 @@ const facts = [
 
     <article>
       <header class="mb-6">
-        <h1 class="mb-2 text-2xl font-bold">{recall.title}</h1>
+        <hgroup class="mb-2">
+          <h1 class="text-2xl font-bold">{heading.product}</h1>
+          {heading.reason && <p class="mt-1 text-base-content/80">{heading.reason}</p>}
+        </hgroup>
         {/* As tall as the small button, which the script below shows, so nothing moves when it does. */}
         <div class="flex min-h-[2.325rem] flex-wrap items-center justify-between gap-2">
           <p class="text-base-content/70">

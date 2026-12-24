@@ -1056,6 +1056,20 @@ test('recall pages lead with how to tell, then what to do, and jump to the compa
   await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeInViewport();
 });
 
+test('the heading of a recall is what was recalled, and only the page title goes on to why', async ({
+  page,
+}) => {
+  const title = 'Acme recalls infant cribs due to entrapment hazard';
+  await page.goto('recalls/1/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Acme recalls infant cribs');
+  await expect(page.getByText('due to entrapment hazard', { exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(`${title} — Baby Safety Site`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    new RegExp(`^${title}`)
+  );
+});
+
 const unitCheck = (page: Page) => page.getByRole('region', { name: 'Is yours included?' });
 
 test('on a phone the number to compare and the way to what to do are on the first screen', async ({
