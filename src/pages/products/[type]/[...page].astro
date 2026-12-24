@@ -51,7 +51,7 @@ const pageLabel = paged ? ` (page ${page.currentPage} of ${page.lastPage})` : ''
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <a
       href={withBase(parent ? `/products/${parent.slug}/` : '/products/')}
-      class="link link-primary mb-4 inline-block text-sm"
+      class="link link-primary -mt-2 mb-1 inline-flex min-h-11 items-center gap-1 text-sm"
     >
       <span aria-hidden="true">←</span> {parent ? parent.name : 'All product types'}
     </a>

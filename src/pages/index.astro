@@ -30,18 +30,18 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
 
 <Layout title="Baby Safety Site — check children's products for recalls">
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <section class="mb-8 md:grid md:grid-cols-[1fr_18rem] md:items-center md:gap-8">
+    <section class="mb-8 md:grid md:grid-cols-[1fr_20rem] md:items-center md:gap-8">
       {/* Sets the tone and says nothing the text does not, so its alt text is empty. A banner on
           phones, kept short so that search stays on the first screen. */}
       <Image
         src={family}
         alt=""
         widths={[400, 640, 860]}
-        sizes="(width < 48rem) calc(100vw - 2rem), 27rem"
+        sizes="(width < 48rem) calc(100vw - 2rem), 20rem"
         quality={70}
         loading="eager"
         fetchpriority="high"
-        class="mb-4 h-[150px] w-full rounded-box bg-base-300 object-cover object-[50%_25%] md:order-last md:mb-0 md:h-72 md:object-[30%_50%]"
+        class="mb-4 aspect-[12/5] max-h-64 w-full rounded-box bg-base-300 object-cover object-[50%_25%] md:order-last md:mb-0 md:aspect-[3/2] md:max-h-none"
       />
       <div>
         <h1 class="mb-2 text-3xl font-bold">Check your child's gear for recalls</h1>
@@ -70,8 +70,8 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
         {/* Outlined chips, not the filled badges the recall rows use, so they read as links
             rather than tags. */}
         {topProducts.length > 0 && (
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <p id="browse-products" class="text-sm font-medium text-base-content/80 sm:shrink-0">
+          <div class="flex flex-col gap-2">
+            <p id="browse-products" class="text-sm font-medium text-base-content/80">
               Or browse by product
             </p>
             <ul class="flex flex-wrap gap-2" aria-labelledby="browse-products">
@@ -100,6 +100,7 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
         <li>Compare the photo, model number, and dates with yours.</li>
         <li>If it matches, stop using it and follow the steps on the recall page.</li>
       </ol>
+      <p class="mt-3 text-sm text-base-content/80">Finding no recall does not mean it is safe.</p>
     </section>
 
     <section>

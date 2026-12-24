@@ -467,8 +467,11 @@ export default function RecallSearch({
         </p>
         {waiting || (loadFailed && filtered) ? null : shown.length === 0 ? (
           // On phones the button goes under the text, which is too long to share a row with it.
-          <div className="alert alert-vertical justify-items-start text-start sm:alert-horizontal">
+          <div className="card card-border border-base-300 bg-base-100 shadow-xs items-start gap-4 p-4 sm:flex-row sm:items-center">
             <div className="space-y-2">
+              <p className="font-semibold">
+                Finding no recall here does not mean a product is safe.
+              </p>
               <p>
                 No stored recalls match. This site covers {coverage}, so an older recall would not
                 show here. Try fewer or different words, and check{' '}

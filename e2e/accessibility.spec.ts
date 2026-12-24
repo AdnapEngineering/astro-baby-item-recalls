@@ -482,6 +482,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await expect(page.getByRole('status')).toHaveText('0 results for no-such-product.');
   // Finding nothing says how far back the recalls go.
   await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
+  await expect(page.getByText('does not mean a product is safe')).toBeVisible();
   // Warnings are not collected yet, so finding nothing must not pass for "no known danger".
   await expect(warningsLink(page)).toBeVisible();
   await expect(search).toBeFocused();
@@ -1007,7 +1008,7 @@ test('recall pages lead with what to do and jump to the company contact', async 
     .getByRole('main')
     .getByRole('heading', { level: 2 })
     .allTextContents();
-  expect(headings.slice(0, 2)).toEqual(['What to do', 'Products and model numbers']);
+  expect(headings.slice(0, 2)).toEqual(['What to do', 'What was recalled']);
   await page.getByRole('link', { name: 'Company contact details' }).click();
   await expect(page).toHaveURL(/#contact$/);
   await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeInViewport();
