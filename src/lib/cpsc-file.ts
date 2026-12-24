@@ -117,24 +117,30 @@ function soldAt(row: Record<Column, string>): string | null {
   return text && isOnline && !/online|\w\.[a-z]/i.test(text) ? `Online at ${text}` : text;
 }
 
+/**
+ * The rows of one of CPSC's files. All or nothing: it throws on a file that is cut short, lacks a
+ * column or has fewer rows than it should, which would otherwise read as CPSC saying less.
+ */
+export function readCpscFile<Name extends string>(
+  csv: string,
+  columns: readonly Name[],
+  minRows: number
+): Record<Name, string>[] {
+  const rows = parseCsv(csv);
+  const missing = columns.filter(name => !(name in (rows[0] ?? {})));
+  if (missing.length) throw new Error(`the file has no column ${missing.join(', ')}`);
+  if (rows.length < minRows) throw new Error(`the file has only ${rows.length} rows`);
+  return rows as Record<Name, string>[];
+}
+
 /** The list had 10,196 rows on 2026-12-21 and only grows, so far fewer means a broken file. */
 const MIN_ROWS = 9_000;
 
-/**
- * Reads CPSC's list of recalls, by recall number without its dash, as the API gives it.
- *
- * All or nothing: it throws on a file that is cut short, lacks a column or has too few rows, so
- * that the caller keeps what it had.
- */
+/** Reads CPSC's list of recalls, by recall number without its dash, as the API gives it. */
 export function readRecallList(csv: string): Map<string, Listed> {
-  const rows = parseCsv(csv);
-  const missing = COLUMNS.filter(name => !(name in (rows[0] ?? {})));
-  if (missing.length) throw new Error(`the list has no column ${missing.join(', ')}`);
-  if (rows.length < MIN_ROWS) throw new Error(`the list has only ${rows.length} rows`);
-
   const list = new Map<string, Listed>();
   const repeated = new Set<string>();
-  for (const row of rows as Record<Column, string>[]) {
+  for (const row of readCpscFile(csv, COLUMNS, MIN_ROWS)) {
     const number = row['Recall Number'].replace(/\D/g, '');
     if (list.has(number)) repeated.add(number);
     const options = plainText(row['Remedy Type']).split(/,\s*/).filter(Boolean);

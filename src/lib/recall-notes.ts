@@ -2,6 +2,7 @@
  * Recalls whose remedy has ended or narrowed since, by CPSC recall number, where neither the API nor
  * CPSC's own list says so plainly. What is said here wins over both, and never says more than CPSC
  * does. Written by hand from the warning each one links to, or from the list where there is none.
+ * When a note goes, because the list has caught up, its warning moves to SETTLED_WARNINGS.
  */
 export type RecallNote = {
   /** Shown in place of the remedy options: on the page, in lists, search, My gear and the feeds. */
@@ -106,4 +107,21 @@ export const RECALL_NOTES: Record<string, RecallNote> = {
     lead: 'CPSC no longer lists a refund for these pajamas.',
     advice: 'Destroy them and throw them away. Do not sell them or give them away.',
   },
+};
+
+/**
+ * CPSC warnings about children's products that mention a recall and need no note above, by warning
+ * number, with the reason. The weekly check (scripts/check-warnings.ts) fails while a warning has
+ * neither, so each one is read once.
+ */
+export const SETTLED_WARNINGS: Record<string, string> = {
+  '22-049': 'Waupaca elevators; their recall (19022) is not on this site',
+  '22-056': 'Leachco loungers, never recalled; mentions another brand that was',
+  '23-219': "Repeats Boppy's recall (21198), whose refund still stands",
+  '23-241': 'Carolina Milano magnetic balls; the seller never agreed to a recall',
+  '23-300': 'Rocker bassinets; the importer never agreed to a recall',
+  '24-338': "Two sellers' recalls: 24340 has a note, and the refund of 24017 still stands",
+  '25-155': "Announced with Wayfair's recall (25704), whose refund still stands",
+  '26-545': 'Calls the Etetoo toys recalled, but the seller has not agreed to a recall',
+  '27-031': 'Says "this recall", but bblüv has not agreed to one',
 };
