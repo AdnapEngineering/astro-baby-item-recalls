@@ -1335,6 +1335,27 @@ test('a recall whose refund has ended says so on its page and wherever it is lis
   await expect(page.getByRole('status')).toHaveText('1 result.');
 });
 
+test("a recall shows what CPSC's own list says now, not what the API still does", async ({
+  page,
+}) => {
+  await page.goto('recalls/3/');
+  const whatToDo = page.getByRole('region', { name: 'What to do' });
+  await expect(whatToDo.getByText('Remedy: None available · Dispose of it')).toBeVisible();
+  await expect(whatToDo.getByText('The firm is no longer in business.')).toBeVisible();
+  await expect(page.getByText('full refund')).toHaveCount(0);
+  await expect(page.getByText('Target stores nationwide for about $70.')).toBeVisible();
+  await expect(page.getByText('FidgetThings')).toHaveCount(0);
+  // Nothing sends anyone to a company that has closed, though its details stay further down.
+  await expect(page.getByRole('link', { name: 'Company contact details' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeVisible();
+
+  await page.goto('recalls/?q=Cozy');
+  const row = page.getByRole('listitem').filter({ hasText: 'Remedy: None available' });
+  await expect(row).toHaveCount(1);
+  await page.goto('recalls/?q=Cozy&remedy=refund');
+  await expect(page.getByRole('status')).toHaveText('0 results for Cozy.');
+});
+
 test('photo slider moves between photos by button and keeps focus at the ends', async ({
   page,
 }) => {

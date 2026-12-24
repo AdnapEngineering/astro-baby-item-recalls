@@ -107,12 +107,13 @@ describe('upsertRecall and the list', () => {
   });
 });
 
-const HEADER = 'Recall Number,Remedy Type,Remedy,Hazard Description,Sold At,Incidents';
+const HEADER =
+  'Recall Number,Remedy Type,Remedy,Hazard Description,Sold At Label,Sold At,Incidents';
 const csv = (remedy: string) =>
   [
     HEADER,
-    `22-126,Dispose,${remedy},,,`,
-    ...Array.from({ length: 10_000 }, (_, i) => `a${100_000 + i},,,,,`),
+    `22-126,Dispose,${remedy},,,,`,
+    ...Array.from({ length: 10_000 }, (_, i) => `a${100_000 + i},,,,,,`),
   ].join('\n');
 
 /** Answers each request with the next response, the last one from then on. */

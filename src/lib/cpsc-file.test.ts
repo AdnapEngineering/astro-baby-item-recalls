@@ -91,6 +91,29 @@ describe('readRecallList', () => {
     });
   });
 
+  it('says that a shop sold it online, where its name alone would not', () => {
+    const list = readRecallList(
+      file(
+        {
+          'Recall Number': '26-001',
+          'Sold At Label': 'Sold Online At',
+          'Sold At': 'Walmart in 2026.',
+        },
+        {
+          'Recall Number': '26-002',
+          'Sold At Label': 'Sold Exclusively Online',
+          'Sold At': 'Walmart.com in 2026.',
+        },
+        { 'Recall Number': '26-003', 'Sold At Label': 'Sold At', 'Sold At': 'Walmart in 2026.' }
+      )
+    );
+    expect(['26001', '26002', '26003'].map(number => list.get(number)!.soldAt)).toEqual([
+      'Online at Walmart in 2026.',
+      'Walmart.com in 2026.',
+      'Walmart in 2026.',
+    ]);
+  });
+
   it('has nothing to say where a field is empty', () => {
     const list = readRecallList(file({ 'Recall Number': '26-001', Remedy: '&nbsp;' }));
     expect(list.get('26001')).toEqual({

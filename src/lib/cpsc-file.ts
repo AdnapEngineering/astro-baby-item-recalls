@@ -100,9 +100,22 @@ const COLUMNS = [
   'Remedy Type',
   'Remedy',
   'Hazard Description',
+  'Sold At Label',
   'Sold At',
   'Incidents',
 ] as const;
+
+type Column = (typeof COLUMNS)[number];
+
+/**
+ * Where the product was sold. That it was only online is in the label, so a shop named without its
+ * web address ("Walmart") would read as its stores.
+ */
+function soldAt(row: Record<Column, string>): string | null {
+  const text = usable(row['Sold At']);
+  const isOnline = /online/i.test(row['Sold At Label']);
+  return text && isOnline && !/online|\w\.[a-z]/i.test(text) ? `Online at ${text}` : text;
+}
 
 /** The list had 10,196 rows on 2026-12-21 and only grows, so far fewer means a broken file. */
 const MIN_ROWS = 9_000;
@@ -121,7 +134,7 @@ export function readRecallList(csv: string): Map<string, Listed> {
 
   const list = new Map<string, Listed>();
   const repeated = new Set<string>();
-  for (const row of rows as Record<(typeof COLUMNS)[number], string>[]) {
+  for (const row of rows as Record<Column, string>[]) {
     const number = row['Recall Number'].replace(/\D/g, '');
     if (list.has(number)) repeated.add(number);
     const options = plainText(row['Remedy Type']).split(/,\s*/).filter(Boolean);
@@ -129,7 +142,7 @@ export function readRecallList(csv: string): Map<string, Listed> {
       remedyOptions: options.length ? options : null,
       remedy: usable(row['Remedy']),
       hazard: usable(row['Hazard Description']),
-      soldAt: usable(row['Sold At']),
+      soldAt: soldAt(row),
       injuries: usable(row['Incidents']),
     });
   }
