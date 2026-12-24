@@ -39,7 +39,7 @@ Search runs in the browser on one file, so there's no server to look after. [PLA
 
 **Built with** Astro, React, TypeScript, Tailwind, daisyUI, Turso (SQLite), Drizzle and Zod.
 
-**Tested with** almost 500 unit tests (Vitest) and more than 80 browser tests (Playwright), which include accessibility scans with axe. They run on every pull request, and again before new code goes live.
+**Tested with** more than 500 unit tests (Vitest) and more than 80 browser tests (Playwright), which include accessibility scans with axe. They run on every pull request, and again before new code goes live.
 
 ## Run it
 

@@ -513,7 +513,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await search.fill('no-such-product');
   await expect(page.getByRole('status')).toHaveText('0 results for no-such-product.');
   // Finding nothing says how far back the recalls go.
-  await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
+  await expect(page.getByText('This site covers')).toContainText(COVERAGE);
   await expect(page.getByText('does not mean a product is safe')).toBeVisible();
   // Warnings are not collected yet, so finding nothing must not pass for "no known danger".
   await expect(warningsLink(page)).toBeVisible();
@@ -740,7 +740,7 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
   for (const filter of await filters.all()) await expect(filter).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(0);
-  await expect(page.getByText('No stored recalls match')).toHaveCount(0);
+  await expect(page.getByText('This site covers')).toHaveCount(0);
   expect((await scan(page)).violations).toEqual([]);
   await page.setViewportSize({ width: 320, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -805,6 +805,81 @@ test('clearing the filters keeps the search', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
   await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
   await expect(page).toHaveURL(/\/recalls\/\?q=Bobo$/);
+});
+
+test('a search no recall matches in full lists the closest ones, and says what they match', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('recalls/?q=acme+stroller&type=cribs');
+  const status = page.getByRole('status');
+  const heading = (level: number, name: string | RegExp) =>
+    page.getByRole('main').getByRole('heading', { level, name });
+  await expect(status).toHaveText('0 results for acme stroller. 1 recall matches acme.');
+  await page.getByRole('button', { name: 'Remove filter Product:' }).click();
+  await expect(status).toHaveText('0 results for acme stroller. 2 recalls match acme.');
+  await expect(heading(2, '0 results for “acme stroller”')).toBeVisible();
+  await expect(page.getByText('No recall here has all of these words.')).toBeVisible();
+  await expect(page.getByText('That does not mean a product is safe.')).toBeVisible();
+  await expect(heading(3, '2 recalls match “acme”')).toBeVisible();
+  await expect(heading(4, 'Acme Convertible Crib')).toBeVisible();
+  expect((await scan(page)).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
+  await page.getByRole('button', { name: 'Show 1 more' }).click();
+  await expect(heading(4, /ride safe/i).getByRole('link')).toBeFocused();
+
+  // Filters that hide them all are not the reason to look elsewhere.
+  await page.goto('recalls/?q=acme+stroller&type=feeding');
+  await expect(status).toHaveText('0 results for acme stroller.');
+  await expect(page.getByText('Without the filters, 2 recalls match “acme”.')).toBeVisible();
+
+  // The word left out searches for itself, without filters that could hide what it promised.
+  await page.getByRole('button', { name: '1 recall for “stroller”' }).click();
+  await expect(page).toHaveURL(/\/recalls\/\?q=stroller$/);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(status).toHaveText('1 result for stroller.');
+});
+
+test('a typo is searched as the nearest spelling, and a word no recall has is named', async ({
+  page,
+}) => {
+  await page.goto('recalls/?q=Bobbo');
+  const status = page.getByRole('status');
+  await expect(status).toHaveText('No recall mentions Bobbo. 1 result for bobo.');
+  await expect(page.getByRole('heading', { name: '1 result for “bobo”' })).toBeVisible();
+  await expect(
+    page.getByText('No recall mentions “Bobbo”, so this is the nearest spelling.')
+  ).toBeVisible();
+  // What was typed stays in the search box and the address.
+  await expect(page.getByRole('searchbox')).toHaveValue('Bobbo');
+  await expect(page).toHaveURL(/\?q=Bobbo$/);
+
+  await page.getByRole('searchbox').fill('acme xyz-9000');
+  await expect(status).toHaveText('0 results for acme xyz-9000. 2 recalls match acme.');
+  await expect(
+    page.getByText(
+      'No recall here mentions “xyz” or “9000”. Notices do not list every model number.'
+    )
+  ).toBeVisible();
+});
+
+test('a search that finds nothing at all says where else to look', async ({ page }) => {
+  await page.goto('recalls/?q=xyz9000');
+  await expect(page.getByText('does not mean a product is safe')).toBeVisible();
+  await expect(page.getByText('Notices do not list every model number.')).toBeVisible();
+  const places = page.getByRole('main').getByRole('listitem');
+  await expect(places).toHaveCount(4);
+  for (const [name, href] of [
+    ['cpsc.gov', 'https://www.cpsc.gov/Recalls'],
+    ["CPSC's safety warnings", 'https://www.cpsc.gov/Recalls?view=psw'],
+    ['nhtsa.gov', 'https://www.nhtsa.gov/recalls'],
+    ['fda.gov', 'https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts'],
+  ] as const)
+    await expect(
+      places.getByRole('link', { name: `${name} (opens in a new tab)`, exact: true })
+    ).toHaveAttribute('href', href);
 });
 
 test('Search leads to the results, by button or by key', async ({ page }) => {
@@ -971,8 +1046,9 @@ test('the search island script carries no zod or keyword tables', async ({ page,
     }
   }
   expect(seen.size).toBeGreaterThan(1);
-  // Minified names change, so match zod internals and a keyword from the tables.
-  expect(code).not.toMatch(/_zod|ZodError|bassinet/);
+  // Minified names change, so match zod internals and a keyword from the tables, one that search has
+  // no other name for.
+  expect(code).not.toMatch(/_zod|ZodError|positioning/);
 });
 
 test('hovering a recall prefetches its page, on static lists and in search results', async ({
