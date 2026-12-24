@@ -34,6 +34,7 @@ function recallRow(recallId: number, overrides: Partial<RecallRow> = {}): Recall
     unitsText: null,
     soldAt: null,
     country: null,
+    listed: null,
     firstSeen: '2026-01-02T00:00:00.000Z',
     lastSeen: '2026-01-02T00:00:00.000Z',
     ...overrides,

@@ -1,5 +1,5 @@
 import type { BatchItem } from 'drizzle-orm/batch';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { recalls, hazards, remedyOptions, type RecallSource } from '../src/db/schema';
 import { type RecallItem } from '../src/lib/recalls';
@@ -72,7 +72,15 @@ export async function upsertRecall(
   const upsert = db
     .insert(recalls)
     .values({ recallId: item.RecallID, ...fields, firstSeen: now, lastSeen: now })
-    .onConflictDoUpdate({ target: recalls.recallId, set: { ...fields, lastSeen: now } })
+    .onConflictDoUpdate({
+      target: recalls.recallId,
+      set: {
+        ...fields,
+        lastSeen: now,
+        // CPSC sometimes reuses an ID, and the list's words were about the recall it had before.
+        listed: sql`CASE WHEN ${recalls.recallNumber} IS excluded.recall_number THEN ${recalls.listed} END`,
+      },
+    })
     .returning({ firstSeen: recalls.firstSeen });
 
   // Re-sync this recall's child rows: clear then re-insert. These sets are tiny, so this
