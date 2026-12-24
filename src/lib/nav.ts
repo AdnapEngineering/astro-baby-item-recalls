@@ -26,13 +26,18 @@ export function isInSection(pathname: string, href: string) {
   return section !== strip(withBase('/')) && path.startsWith(`${section}/`);
 }
 
-export type NavLink = { href: string; label: string };
+export type NavLink = {
+  href: string;
+  label: string;
+  /** Left out of the phone menu, so the rest fit on one line: the logo and footer lead there too. */
+  wideOnly?: boolean;
+};
 
 export const navLinks: NavLink[] = [
-  { href: withBase('/'), label: 'Home' },
+  { href: withBase('/'), label: 'Home', wideOnly: true },
   { href: withBase('/recalls/'), label: 'Search' },
   { href: withBase('/products/'), label: 'Products' },
   { href: withBase('/hazards/'), label: 'Hazards' },
   { href: withBase('/my-gear/'), label: 'My gear' },
-  { href: withBase('/about/'), label: 'About' },
+  { href: withBase('/about/'), label: 'About', wideOnly: true },
 ];

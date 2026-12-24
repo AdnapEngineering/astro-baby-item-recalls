@@ -13,23 +13,23 @@ import { withBase } from '../lib/nav';
   noindex
 >
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <section class="hero-wash rounded-box p-6">
+    <section>
       <h1 class="mb-3 text-3xl font-bold">Page not found</h1>
       <p class="mb-4">
         There is no page at this address. If you followed a link to a recall, search for the product
         or brand instead.
       </p>
 
-      <form action={withBase('/recalls/')} method="get" role="search" class="mb-5">
+      <form action={withBase('/recalls/')} method="get" role="search" class="mb-5 max-w-2xl">
         <label for="not-found-search" class="mb-1 block font-medium">
           Search by product, brand, or store
         </label>
-        <div class="flex w-full flex-col gap-2 sm:flex-row">
+        <div class="flex gap-2">
           <input
             id="not-found-search"
             name="q"
             type="search"
-            class="input min-w-0 w-full"
+            class="input min-w-0 flex-1"
             placeholder="e.g. crib, stroller, Walmart"
           />
           <button type="submit" class="btn btn-primary">

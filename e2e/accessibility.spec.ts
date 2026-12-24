@@ -61,16 +61,12 @@ async function scan(page: Page) {
   // axe does not judge contrast over a background image, or where something it cannot see through
   // overlaps: it lists the text as "incomplete" and passes the page. daisyUI gives every badge,
   // button and alert a texture (unseen in these themes), so each went unchecked. All that is taken
-  // away here is invisible, but for the hero's gradients, which are replaced by one colour further
-  // from the page's than any spot in them.
+  // away here is invisible.
   const plain = await page.addStyleTag({
     content: `
       .badge, .btn, .alert, .select { background-image: none !important }
       .tile::before { content: none !important }
-      .modal-backdrop { display: none !important }
-      .hero-wash { background: color-mix(in oklab, var(--color-accent) 18%,
-        color-mix(in oklab, var(--color-secondary) 22%,
-        color-mix(in oklab, var(--color-primary) 9%, var(--color-base-200)))) !important }`,
+      .modal-backdrop { display: none !important }`,
   });
   const light = await new AxeBuilder({ page }).withTags(tags).analyze();
   // Only colours change with the theme, so the other rules need no second run.
@@ -143,6 +139,52 @@ test('pages that check for recalls say how far back they go', async ({ page }) =
   );
   await expect(sources.filter({ hasText: 'Car seats and boosters' })).toContainText('since 2021.');
   await expect(warningsLink(page)).toBeVisible();
+});
+
+/** The header's links, apart from the logo. */
+const mainMenu = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
+test('on a phone the menu is one line, and Home and About are still a tap away', async ({
+  page,
+}) => {
+  await page.goto('');
+  await expect(mainMenu(page).getByRole('link')).toHaveText([
+    'Home',
+    'Search',
+    'Products',
+    'Hazards',
+    'My gear',
+    'About',
+  ]);
+  for (const width of [360, 375, 390]) {
+    await page.setViewportSize({ width, height: 664 });
+    const links = mainMenu(page).getByRole('link');
+    await expect(links).toHaveText(['Search', 'Products', 'Hazards', 'My gear']);
+    const tops = await links.evaluateAll(all => all.map(a => a.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+  }
+
+  const home = page.getByRole('link', { name: 'Baby Safety Site' });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'About this site' }).click();
+  await expect(page.getByRole('heading', { name: 'About this site', level: 1 })).toBeVisible();
+  await expect(home).not.toHaveAttribute('aria-current');
+  await home.click();
+  await expect(home).toHaveAttribute('aria-current', 'page');
+});
+
+test('on a phone the home page has search, the steps and the first recall near the top', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('');
+  const top = async (item: Locator) => (await item.boundingBox())!.y;
+  const search = await top(page.getByRole('searchbox'));
+  const steps = await top(page.getByRole('heading', { name: 'How to check a product' }));
+  const latest = await top(page.getByRole('heading', { name: 'Latest recalls' }));
+  expect(search).toBeLessThan(400);
+  expect(steps).toBeGreaterThan(search);
+  expect(latest).toBeGreaterThan(steps);
 });
 
 /** Badges whose text runs outside their outline, as a wrapped one does at a fixed height. */
@@ -272,7 +314,7 @@ test.describe('theme menu', () => {
     await page.reload();
     await expect(menu(page)).toHaveValue('light');
     expect(await isDark(page)).toBe(false);
-    await page.getByRole('link', { name: 'About' }).click();
+    await mainMenu(page).getByRole('link', { name: 'About' }).click();
     await expect(page.getByRole('heading', { name: 'About this site' })).toBeVisible();
     await expect(menu(page)).toHaveValue('light');
     expect(await isDark(page)).toBe(false);

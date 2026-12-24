@@ -13,7 +13,12 @@ const { pathname } = Astro.url;
     {/* The logo, theme menu and links need about 860px side by side. Below that the links go under
         the other two, which fit together on the narrowest phones and wrap if text is larger. */}
     <div class="flex w-full flex-wrap items-center justify-between gap-1 lg:w-auto lg:justify-start">
-      <a href={withBase('/')} class="logo btn btn-ghost gap-2 px-2 text-lg font-bold text-primary">
+      {/* On phones this is the only link home, so it says when you are there. */}
+      <a
+        href={withBase('/')}
+        class="logo btn btn-ghost gap-2 px-2 text-lg font-bold text-primary"
+        aria-current={isActive(pathname, withBase('/')) ? 'page' : undefined}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
@@ -41,7 +46,8 @@ const { pathname } = Astro.url;
     </div>
 
     <nav aria-label="Main">
-      {/* Wraps rather than overflowing the viewport on narrow phones. */}
+      {/* One line on phones, which leave out Home and About. It still wraps rather than overflow,
+          on the very narrowest or with larger text. */}
       <ul class="flex flex-wrap justify-center gap-x-1 sm:gap-x-2">
         {navLinks.map(link => {
           // aria-current="page" on the page itself; "true" marks the section on pages beneath it.
@@ -51,7 +57,7 @@ const { pathname } = Astro.url;
               ? 'true'
               : undefined;
           return (
-            <li>
+            <li class:list={{ 'max-sm:hidden': link.wideOnly }}>
               <a
                 href={link.href}
                 class:list={[
