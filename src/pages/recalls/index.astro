@@ -41,10 +41,15 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
   )}
   {/* A link that arrives with a filter (?q=crib) is about to replace the newest recalls with its
       matches. Marked before the first paint so global.css can hide those rows and hold the
-      page's layout until then. The timer shows them again if the island never loads. */}
+      page's layout until then: "chips" when the link has a filter that will show as one, which
+      the words searched for do not. The timer shows the rows again if the island never loads. */}
   <script slot="head" is:inline>
     if (/[?&](q|type|hazard|remedy)=[^&]/.test(location.search)) {
-      document.documentElement.dataset.filtered = '';
+      document.documentElement.dataset.filtered = /[?&](type|hazard|remedy)=[^&]/.test(
+        location.search
+      )
+        ? 'chips'
+        : '';
       setTimeout(() => delete document.documentElement.dataset.filtered, 8000);
     }
   </script>

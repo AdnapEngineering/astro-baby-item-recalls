@@ -86,7 +86,7 @@
   display: none;
 }
 
-:root[data-filtered] .filter-chips-space {
+:root[data-filtered='chips'] .filter-chips-space {
   display: block;
 }
 

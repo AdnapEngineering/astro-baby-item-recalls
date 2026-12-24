@@ -471,10 +471,10 @@ test('search is keyboard operable and announces results without moving focus', a
   await page.goto('recalls/?q=AC-123');
   const search = page.getByRole('searchbox');
   await expect(search).toHaveValue('AC-123');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
+  await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
   await search.focus();
   await search.fill('no-such-product');
-  await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match no-such-product.');
+  await expect(page.getByRole('status')).toHaveText('0 results for no-such-product.');
   // Finding nothing says how far back the recalls go.
   await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
   // Warnings are not collected yet, so finding nothing must not pass for "no known danger".
@@ -485,12 +485,14 @@ test('search is keyboard operable and announces results without moving focus', a
   const type = page.getByRole('combobox', { name: 'Product type' });
   const hazard = page.getByRole('combobox', { name: 'Hazard' });
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(type).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(hazard).toBeFocused();
   await page.keyboard.press('e');
   await expect(hazard).toHaveValue('entrapment');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 result.');
   await expect(hazard).toBeFocused();
 });
 
@@ -509,12 +511,12 @@ test('typing shows each count at once but announces only the last', async ({ pag
   });
   await page.getByRole('searchbox').pressSequentially('no-such-product', { delay: 80 });
   // On screen before it is announced.
-  await expect(page.getByText('0 of 4 recalls match.').filter({ visible: true })).not.toHaveCount(
-    0
-  );
-  await expect(status).toHaveText('0 of 4 recalls match no-such-product.');
+  await expect(
+    page.getByRole('heading', { name: '0 results for “no-such-product”' })
+  ).toBeVisible();
+  await expect(status).toHaveText('0 results for no-such-product.');
   expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([
-    '0 of 4 recalls match no-such-product.',
+    '0 results for no-such-product.',
   ]);
 });
 
@@ -530,18 +532,16 @@ test('slow typing is not talked over, and the finished search is always announce
   // The count is the same after every one of these letters, and each wait is a slow typist's.
   for (const letter of 'zzzz') {
     await search.press(letter);
-    await expect(
-      page.getByText('0 of 4 recalls match.', { exact: true }).filter({ visible: true })
-    ).not.toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /^0 results for “z+”$/ })).toBeVisible();
     await page.clock.runFor(700);
     await expect(status).toHaveText('4 recalls, newest first.');
   }
   await page.clock.runFor(400);
-  await expect(status).toHaveText('0 of 4 recalls match zzzz.');
+  await expect(status).toHaveText('0 results for zzzz.');
   // Same count, longer search: still a new message, or a live region would stay silent.
   await search.press('z');
   await page.clock.runFor(1100);
-  await expect(status).toHaveText('0 of 4 recalls match zzzzz.');
+  await expect(status).toHaveText('0 results for zzzzz.');
 });
 
 test('search shows the first page and reveals more on request, moving focus to the new rows', async ({
@@ -565,12 +565,12 @@ test('search shows the first page and reveals more on request, moving focus to t
 
 /** The search form's three dropdowns; the header's Theme menu is one as well. */
 const filterFields = (page: Page) =>
-  page.getByRole('search', { name: 'Filter recalls' }).getByRole('combobox');
+  page.getByRole('search', { name: 'Search recalls' }).getByRole('combobox');
 
 test('on a phone the filters fold away, so results start on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('recalls/?q=AC-123');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
+  await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
   const result = page.getByRole('link', { name: 'Acme Convertible Crib' });
   expect((await result.boundingBox())!.y).toBeLessThan(600);
   await expect(filterFields(page)).toHaveCount(0);
@@ -578,6 +578,7 @@ test('on a phone the filters fold away, so results start on the first screen', a
   // At the reflow width, from the keyboard.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.getByRole('searchbox').focus();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   const filters = page.getByRole('button', { name: /^Filters/ });
   await expect(filters).toBeFocused();
@@ -610,7 +611,7 @@ test('a recall links back to the search or list it was opened from', async ({ pa
   await page.getByRole('link', { name: 'Acme Convertible Crib' }).click();
   await back.click();
   await expect(page).toHaveURL(/\/recalls\/\?q=acme&hazard=entrapment$/);
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match acme.');
+  await expect(page.getByRole('status')).toHaveText('1 result for acme.');
 
   await page.goto('products/cribs/2/');
   await page.getByRole('link', { name: /^Bobo recalls/ }).click();
@@ -633,13 +634,13 @@ test('product type filter reads from and writes to the URL', async ({ page }) =>
   await page.goto('recalls/?type=stroller');
   const type = page.getByRole('combobox', { name: 'Product type' });
   await expect(type).toHaveValue('stroller');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 result.');
   await type.selectOption('sleep');
-  await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('2 results.');
   await expect(page).toHaveURL(/[?&]type=sleep\b/);
   // One type of that family, which here holds both.
   await type.selectOption({ label: 'Cribs, bassinets & play yards' });
-  await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('2 results.');
   await expect(page).toHaveURL(/[?&]type=cribs\b/);
   await type.selectOption('');
   await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
@@ -650,24 +651,25 @@ test('remedy filter is shareable, combinable, and removable', async ({ page }) =
   await page.goto('recalls/?remedy=refund&q=AC123');
   const remedy = page.getByRole('combobox', { name: 'Remedy' });
   await expect(remedy).toHaveValue('Refund');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC123.');
+  await expect(page.getByRole('status')).toHaveText('1 result for AC123.');
   await remedy.selectOption('Repair');
-  await expect(page.getByRole('status')).toHaveText('0 of 4 recalls match AC123.');
+  await expect(page.getByRole('status')).toHaveText('0 results for AC123.');
   await expect(page).toHaveURL(/[?&]remedy=repair\b/);
   await page.getByRole('button', { name: 'Remove filter Remedy: Repair' }).click();
   await expect(page).not.toHaveURL(/remedy=/);
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC123.');
+  await expect(page.getByRole('status')).toHaveText('1 result for AC123.');
   await remedy.selectOption('Refund');
+  await page.getByRole('combobox', { name: 'Hazard' }).selectOption('fall');
   await page.getByRole('button', { name: 'Clear all filters' }).click();
-  await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
-  await expect(page).not.toHaveURL(/remedy=/);
+  await expect(page).toHaveURL(/\/recalls\/\?q=AC123$/);
+  await expect(page.getByRole('status')).toHaveText('1 result for AC123.');
 });
 
 test('a remedy in the address matches whatever its case', async ({ page }) => {
   await page.goto('recalls/?remedy=Refund');
   await expect(page.getByRole('combobox', { name: 'Remedy' })).toHaveValue('Refund');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 result.');
 });
 
 /** Fails the search index until the returned function is called. */
@@ -720,9 +722,9 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
   await page.keyboard.press('Enter');
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await expect(status).toHaveText('0 of 4 recalls match Bobo.');
+  await expect(status).toHaveText('0 results for Bobo.');
   await page.getByRole('button', { name: 'Remove filter Remedy: Refund' }).click();
-  await expect(status).toHaveText('1 of 4 recalls match Bobo.');
+  await expect(status).toHaveText('1 result for Bobo.');
   await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
 });
 
@@ -742,17 +744,53 @@ test('active filters show as chips that can be removed one at a time or all at o
 }) => {
   await page.goto('recalls/?q=acme&hazard=entrapment');
   const chips = page.getByRole('group', { name: 'Active filters' });
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match acme.');
+  await expect(page.getByRole('status')).toHaveText('1 result for acme.');
   await chips.getByRole('button', { name: 'Remove filter Hazard: Entrapment' }).click();
   await expect(page).not.toHaveURL(/hazard=/);
   await expect(page.getByRole('searchbox')).toBeFocused();
   await expect(chips.getByRole('button', { name: 'Clear all filters' })).toHaveCount(0);
 
-  await page.getByRole('searchbox').fill('no-such-product');
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
+  // The words searched for are not one of them.
   await expect(chips).toHaveCount(0);
+
+  await page.getByRole('searchbox').fill('no-such-product');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
   await expect(page.getByRole('searchbox')).toBeFocused();
+  expect((await scan(page)).violations).toEqual([]);
+});
+
+test('clearing the filters keeps the search', async ({ page }) => {
+  await page.goto('recalls/?q=Bobo&hazard=entrapment&remedy=refund');
+  await expect(page.getByRole('heading', { name: '0 results for “Bobo”' })).toBeVisible();
+  // The one in the empty results; the other, above them, does the same.
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
+  await expect(page).toHaveURL(/\/recalls\/\?q=Bobo$/);
+});
+
+test('Search leads to the results, by button or by key', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('recalls/');
+  const box = page.getByRole('searchbox');
+  const search = page.getByRole('button', { name: 'Search', exact: true });
+  await expect(page.getByRole('heading', { name: 'Latest recalls' })).toBeVisible();
+  // Nothing to look for yet, so it asks for something.
+  await search.click();
+  await expect(box).toBeFocused();
+
+  await box.fill('acme');
+  await box.press('Enter');
+  const results = page.getByRole('heading', { name: '2 results for “acme”' });
+  await expect(results).toBeFocused();
+  // At the top of the screen, or as near as the page can scroll.
+  await expect.poll(async () => (await results.boundingBox())!.y).toBeLessThan(120);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Acme Convertible Crib' })).toBeFocused();
+
+  await box.fill('Bobo');
+  await search.click();
+  await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeFocused();
   expect((await scan(page)).violations).toEqual([]);
 });
 
@@ -785,7 +823,7 @@ test('the search page preloads its index and downloads it once', async ({ page }
     'href',
     /^\/astro-baby-item-recalls\/recalls\/search-index\.[0-9a-f]{12}\.json$/
   );
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
+  await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
   // A preload whose credentials mode differs from the fetch() is discarded, and the index
   // is downloaded a second time.
   expect(requests).toHaveLength(1);
@@ -852,7 +890,7 @@ test('a search opened from a link shows no unfiltered rows and does not shift', 
   hydrate();
   await expect(page.getByRole('status')).toHaveText('Loading recalls…');
   release();
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match Bobo.');
+  await expect(page.getByRole('status')).toHaveText('1 result for Bobo.');
   await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
   expect(
     await page.evaluate(() => (window as unknown as { seen: Record<string, unknown> }).seen)
@@ -912,7 +950,7 @@ test('hovering a recall prefetches its page, on static lists and in search resul
   // so recall 2's row is new.
   await page.goto('recalls/');
   await page.getByRole('searchbox').fill('Bobo');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match Bobo.');
+  await expect(page.getByRole('status')).toHaveText('1 result for Bobo.');
   prefetched = page.waitForRequest(request => request.url().endsWith('/recalls/2/'));
   await page.getByRole('link', { name: /^Bobo recalls/ }).hover();
   await prefetched;
@@ -935,7 +973,7 @@ test('a missing page answers 404 and hands its search off to the search page', a
   await page.getByRole('searchbox').fill('AC-123');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/\/recalls\/\?q=AC-123$/);
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match AC-123.');
+  await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
 });
 
 test('the sitemap lists the pages, without the 404 page or the search index', async ({
@@ -955,7 +993,7 @@ test('hazard pages link into search filtered to that hazard', async ({ page }) =
   await page.goto('hazards/entrapment/');
   await page.getByRole('link', { name: 'search within these recalls' }).click();
   await expect(page.getByRole('combobox', { name: 'Hazard' })).toHaveValue('entrapment');
-  await expect(page.getByRole('status')).toHaveText('1 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('1 result.');
 });
 
 test('recall pages lead with what to do and jump to the company contact', async ({ page }) => {
@@ -1485,11 +1523,12 @@ test('without JavaScript the newest recalls remain readable and no nonfunctional
     // By role, as getByText does not look inside <noscript>.
     const notice = page
       .getByRole('paragraph')
-      .filter({ hasText: 'Filtering requires JavaScript.' });
+      .filter({ hasText: 'Searching requires JavaScript.' });
     await expect(notice).toBeVisible();
     // The fixture build pages at one recall, so only the newest is in the page.
     await expect(notice).toContainText('The newest 1 of 4 recalls');
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Latest recalls' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveCount(1);
   } finally {
     await context.close();
   }
@@ -1565,7 +1604,7 @@ test('a split product family leads to its types and back', async ({ page, reques
   await page.getByRole('link', { name: 'Cribs & sleep', exact: true }).click();
   await page.getByRole('link', { name: 'Search all of them' }).click();
   await expect(page.getByRole('combobox', { name: 'Product type' })).toHaveValue('sleep');
-  await expect(page.getByRole('status')).toHaveText('2 of 4 recalls match.');
+  await expect(page.getByRole('status')).toHaveText('2 results.');
 });
 
 test('RSS feeds are linked from their pages and hold the matching recalls', async ({
