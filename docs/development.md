@@ -81,6 +81,7 @@ Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows
 | `scripts/fetch-recalls.ts`        | Fetches the window in 7-day chunks, retrying CPSC outages with backoff                                                       |
 | `scripts/recall-list.ts`          | Downloads CPSC's own list of recalls and saves what it says about each stored one                                            |
 | `scripts/upsert-recall.ts`        | One recall's writes, as a single atomic `db.batch`                                                                           |
+| `scripts/check-warnings.ts`       | The weekly check for CPSC warnings that may have ended a recall's refund                                                     |
 | `scripts/remove-stale.ts`         | Removes recalls CPSC has withdrawn or whose RecallID it reused for another recall                                            |
 | `scripts/build-photos.ts`         | Pre-build step: saves two smaller WebP copies of each recall photo in `public/thumbs/` and `public/photos/` (skips failures) |
 | `integrations/preload-islands.ts` | Post-build step: preloads the scripts (and the chunks they import) of pages with a `client:load` island                      |

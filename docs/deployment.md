@@ -1,6 +1,6 @@
 # Deployment
 
-The site deploys to GitHub Pages at the `site`/`base` configured in [`astro.config.mjs`](../astro.config.mjs), driven by two workflows.
+The site deploys to GitHub Pages at the `site`/`base` configured in [`astro.config.mjs`](../astro.config.mjs), driven by two workflows. Two more only check things.
 
 ## `Ingest recalls`
 
@@ -26,6 +26,12 @@ A few things about this workflow that are easy to trip over:
 - `checks / checks` is the name GitHub gives the job in `ci.yml` when `deploy.yml` calls it. Rename either job and the answer is always no: nothing breaks, but every rebuild runs the checks.
 - The `workflows: ['Ingest recalls']` trigger matches the ingest workflow's `name:` **as a string**. Rename one without the other and the chain silently stops — no error, deploys just stop happening after ingests.
 - `concurrency: pages` with `cancel-in-progress: false` queues overlapping deploys instead of racing them, so the live site is never left half-published.
+
+## `Check CPSC warnings`
+
+Defined in [`.github/workflows/warnings.yml`](../.github/workflows/warnings.yml).
+
+Runs every Tuesday, or by hand, and fails while a CPSC warning may have ended a refund that a recall on this site still offers; [Recall data](recall-data.md#when-a-refund-has-ended) says what to do then. The failure is the message: GitHub emails it to whoever last changed the schedule. Nothing waits for this workflow, so the ingest and the deploy go on while it is red. It also fails if CPSC's file cannot be downloaded or read, since then nothing was checked.
 
 ## `Checks`
 
