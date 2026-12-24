@@ -124,10 +124,10 @@ const contrast = (locator: Locator, pseudo?: string) =>
 const COVERAGE =
   'CPSC recalls since September 2026 and car seat recalls since 2021, as of Sep 30, 2026';
 
-// The day of the fixture's last update, and running on from there. By a later clock every page says
-// that its data is old.
+// The day of the fixture's last update. By a later one every page says that its data is old. Only the
+// date stands still: timers run as they do for visitors.
 test.beforeEach(async ({ page }) => {
-  await page.clock.install({ time: '2026-10-02T18:00:00Z' });
+  await page.clock.setFixedTime('2026-10-02T18:00:00Z');
 });
 
 /** The way to CPSC's safety warnings, which this site does not have. */
@@ -573,6 +573,7 @@ test('slow typing is not talked over, and the finished search is always announce
   const status = page.getByRole('status');
   await expect(search).toBeEnabled();
   await expect(status).toHaveText('4 recalls, newest first.');
+  await page.clock.install();
   // The count is the same after every one of these letters, and each wait is a slow typist's.
   for (const letter of 'zzzz') {
     await search.press(letter);
@@ -948,6 +949,7 @@ test('a search opened from a link shows no unfiltered rows and does not shift', 
 test('a filtered page shows its rows after a while if the search script never loads', async ({
   page,
 }) => {
+  await page.clock.install();
   await page.route('**/RecallSearch.*.js', route => route.abort());
   await page.goto('recalls/?q=Bobo', { waitUntil: 'domcontentloaded' });
   const newest = page.getByText('Acme Convertible Crib');
@@ -1578,7 +1580,9 @@ test('the photo viewer announces a new photo in one message, and nothing on open
     new MutationObserver(records => {
       for (const { target } of records) {
         const live = (target as Element).closest('[aria-live]') !== null;
-        if (target.textContent) changes.push({ live, text: target.textContent, at: Date.now() });
+        // Not Date.now(), which stands still here.
+        const at = Number(document.timeline.currentTime);
+        if (target.textContent) changes.push({ live, text: target.textContent, at });
       }
     }).observe(viewer, { childList: true, subtree: true });
   });
