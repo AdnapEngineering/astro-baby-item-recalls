@@ -6,6 +6,7 @@ import { assembleRecallDetails, assertRecallsLoaded, type RecallDetail } from '.
 import { recallImages } from './recall-images';
 import { recallTitle } from './recall-title';
 import { searchIndexName, toSearchEntry } from './search-index';
+import { unitCheck } from './unit-check';
 
 /** The address of a photo's smaller copy, or null if the build has none. */
 function photoCopyUrl(copy: PhotoCopy, url: string | null): string | null {
@@ -26,6 +27,21 @@ export function recallPhotos(recall: RecallDetail): PagePhoto[] {
     const src = photoCopyUrl('photos', photo.url) ?? photo.url;
     return { ...photo, src, thumb: photoCopyUrl('thumbs', photo.url) ?? src };
   });
+}
+
+/**
+ * Says how many recall pages can tell a parent what to compare, by state (see UnitCheck), and names
+ * the notices that came without the list they announce. A jump in either means CPSC writes or sends
+ * its notices differently, and the rules in notice-sentences.ts need another look.
+ */
+function logUnitChecks(details: RecallDetail[]) {
+  if (!details.length) return;
+  const states = Map.groupBy(details, detail => unitCheck(detail).state);
+  const counts = [...states].map(([state, { length }]) => `${length} ${state}`).join(', ');
+  const missing = states.get('missing-list')?.map(detail => detail.recallNumber) ?? [];
+  console.info(
+    `[unit-check] ${counts}${missing.length ? `; list missing from ${missing.join(', ')}` : ''}`
+  );
 }
 
 let cached: Promise<RecallDetail[]> | undefined;
@@ -49,9 +65,9 @@ export function getRecallDetails(): Promise<RecallDetail[]> {
           retitled.map(row => row.recallNumber).join(', ')
       );
     }
-    return assertRecallsLoaded(
-      assembleRecallDetails(recallRows, hazardRows, optionRows).map(withThumbnail)
-    );
+    const details = assembleRecallDetails(recallRows, hazardRows, optionRows).map(withThumbnail);
+    logUnitChecks(details);
+    return assertRecallsLoaded(details);
   });
   return cached;
 }

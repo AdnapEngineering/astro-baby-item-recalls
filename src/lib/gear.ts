@@ -1,4 +1,4 @@
-import { FILLER as UNSEARCHED, withinOneEdit, type SearchEntry } from './search';
+import { FILLER as UNSEARCHED, sameProduct, withinOneEdit, type SearchEntry } from './search';
 
 // The My Gear island imports this, so like search.ts it must not reach recalls.ts or zod.
 
@@ -151,7 +151,9 @@ function findMatches(entries: SearchEntry[], item: GearItem): GearMatches {
   const names = core.length && core.length < brand.length ? [brand, core] : [brand];
   const model = terms(item.model).filter(term => !isNoise(term));
   // Numbers under three digits ("35") turn up in prices and dates, so alone they match nothing.
-  const clues = [...terms(item.product).filter(term => !isNoise(term)), ...model].filter(
+  // "Playard" is also said "play yard".
+  const product = [...terms(item.product), ...sameProduct(item.product)];
+  const clues = [...product.filter(term => !isNoise(term)), ...model].filter(
     term => term.length >= 3
   );
   const matches: GearMatches = { likely: [], possible: [], otherFromBrand: 0 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mentionsFood } from './food';
+import { fdaKind, mentionsFood } from './food';
 
 describe('mentionsFood', () => {
   it.each([
@@ -29,6 +29,34 @@ describe('mentionsFood', () => {
     'ignores %j',
     query => {
       expect(mentionsFood(query)).toBe(false);
+    }
+  );
+});
+
+describe('fdaKind', () => {
+  it.each([
+    'medicine',
+    'Vitamin D drops',
+    'gripe water',
+    'teething gel',
+    'baby sunscreen',
+    'diaper rash cream',
+    'baby oil',
+    'baby wipes',
+    'breast pump',
+    'breastpump',
+  ])('takes %j for something the FDA handles', query => {
+    expect(fdaKind(query)).toBe('health');
+  });
+
+  it('says food where a search is for food', () => {
+    expect(fdaKind('formula with vitamins')).toBe('food');
+  });
+
+  it.each(['', 'crib', 'bath seat', 'oil lamp', 'cream dress', 'rain drops', 'wash cloth'])(
+    'ignores %j',
+    query => {
+      expect(fdaKind(query)).toBeNull();
     }
   );
 });
