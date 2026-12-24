@@ -1115,10 +1115,33 @@ test('a recall page puts what there is to compare first, and leaves no word of t
     await card.getByRole('link', { name: 'Go to the list' }).click();
     await expect(page.getByRole('heading', { name: 'The list in the notice' })).toBeInViewport();
     await card.getByRole('link', { name: 'See all 3 photos' }).click();
-    await expect(page.getByRole('region', { name: 'Product photos' })).toBeInViewport();
+    const slider = page.getByRole('region', { name: 'Product photos' });
+    await expect(slider).toBeInViewport();
+    await card.getByRole('link', { name: 'See the photo of the label' }).click();
+    await expect(slider.getByRole('img', { name: 'Label on the crib headboard' })).toBeInViewport({
+      ratio: 0.9,
+    });
   } finally {
     await context.close();
   }
+});
+
+test('the card leads to the photo of the label, and the slider agrees which one it is', async ({
+  page,
+}) => {
+  await page.goto('recalls/1/');
+  const slider = page.getByRole('region', { name: 'Product photos' });
+  await unitCheck(page).getByRole('link', { name: 'See the photo of the label' }).click();
+  await expect(slider.getByRole('img', { name: 'Label on the crib headboard' })).toBeInViewport({
+    ratio: 0.9,
+  });
+  await expect(slider.getByText('Photo 2 of 3')).toBeVisible();
+  // Next goes on from there.
+  await slider.getByRole('button', { name: 'Next photo' }).click();
+  await expect(slider.getByText('Photo 3 of 3')).toBeVisible();
+  // The same link again, once the visitor has moved on.
+  await unitCheck(page).getByRole('link', { name: 'See the photo of the label' }).click();
+  await expect(slider.getByText('Photo 2 of 3')).toBeVisible();
 });
 
 test('a recall page says where the numbers are when the notice leaves them out', async ({

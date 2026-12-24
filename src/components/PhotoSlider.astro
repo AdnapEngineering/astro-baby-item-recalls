@@ -34,7 +34,7 @@ const many = photos.length > 1;
         data-track
       >
         {photos.map((photo, index) => (
-          <figure class="w-full shrink-0 snap-center p-4" data-slide>
+          <figure id={`photo-${index + 1}`} class="w-full shrink-0 snap-center p-4" data-slide>
             <img
               src={photo.src}
               alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
@@ -395,6 +395,12 @@ const many = photos.length > 1;
     });
     zoomButton?.addEventListener('click', () => openLightbox(target));
     slideImages.forEach((img, index) => {
+      // The browser follows a link to a photo, such as the label's, by itself. This only has Next
+      // count from there at once, before the scrolling has come to rest.
+      const slide = img.closest('[data-slide]');
+      document
+        .querySelector(`a[href="#${slide?.id}"]`)
+        ?.addEventListener('click', () => (target = index));
       img.classList.add('is-zoomable');
       img.addEventListener('click', () => {
         goTo(index);
