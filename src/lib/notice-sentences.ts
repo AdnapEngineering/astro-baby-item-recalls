@@ -82,7 +82,8 @@ const NUMBER_WORD = anyOf(
   'lots?',
   'numbered',
   String.raw`models? (?:include|are|names?)`,
-  String.raw`models?:? (?=\S*\d)\S+`
+  // "model TB-7", "Model:20A-13", "Number 999-9".
+  String.raw`(?:models?|numbers?)(?:: ?| )["“]?(?=\S*\d)\S+`
 );
 /** "model TB-MZWJ" or "models Blade, Elle and Jade": a model without a digit. */
 const NAMED_MODEL = /\b[Mm]odels?:? ["“]?[A-Z][A-Z-]+\b|\b[Mm]odels ["“]?[A-Z]/;

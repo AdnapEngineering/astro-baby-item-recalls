@@ -1682,8 +1682,8 @@ test('the photo viewer announces a new photo in one message, and nothing on open
     new MutationObserver(records => {
       for (const { target } of records) {
         const live = (target as Element).closest('[aria-live]') !== null;
-        // Not Date.now(), which stands still here.
-        const at = Number(document.timeline.currentTime);
+        // Not Date.now(), which stands still here. An event is stamped with the browser's own clock.
+        const at = new Event('now').timeStamp;
         if (target.textContent) changes.push({ live, text: target.textContent, at });
       }
     }).observe(viewer, { childList: true, subtree: true });
