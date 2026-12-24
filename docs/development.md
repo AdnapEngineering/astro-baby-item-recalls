@@ -50,7 +50,7 @@ Automated checks do not establish WCAG conformance, and NVDA and VoiceOver have 
 
 ## Database changes
 
-For an existing database, apply the files in [`src/db/migrations/`](../src/db/migrations/) in order, once each, **before** deploying the code that needs them — the ingest and the build both fail against a database missing a column the schema declares. Then run a wider ingest, such as `INGEST_DAYS=200 npm run ingest`, to fill the new columns (product identifiers, the full photo list, company names) for existing recalls in that date window. Recalls outside the window keep working: they show their single stored photo. `0003_recall_source.sql` adds `source`, defaulting existing rows to `cpsc`; it needs no re-ingest. `0004_drop_hazard_tag.sql` is the exception to the order: it drops a column nothing reads any more, so run it **after** deploying.
+For an existing database, apply the files in [`src/db/migrations/`](../src/db/migrations/) in order, once each, **before** deploying the code that needs them — the ingest and the build both fail against a database missing a column the schema declares. Then run a wider ingest, such as `INGEST_DAYS=200 npm run ingest`, to fill the new columns (product identifiers, the full photo list, company names) for existing recalls in that date window. Recalls outside the window keep working: they show their single stored photo. `0003_recall_source.sql` adds `source`, defaulting existing rows to `cpsc`; it needs no re-ingest. `0005_listed.sql` adds `listed`, what CPSC's own list says about a recall; it is empty until the next ingest, of any window, fills it for every recall at once. Until then pages fall back on the API's words, refunds that have ended included, so run that ingest from the new code before deploying it. The code before it never names the column, so it keeps working once the column is there. `0004_drop_hazard_tag.sql` is the exception to the order: it drops a column nothing reads any more, so run it **after** deploying.
 
 ## Photos
 
@@ -65,6 +65,7 @@ Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows
 | `src/db/schema.ts`                | Drizzle schema: `recalls`, `hazards`, `remedy_options`                                                                       |
 | `src/db/client.ts`                | libSQL client; reads `DATABASE_URL` / `DATABASE_AUTH_TOKEN`                                                                  |
 | `src/lib/recalls.ts`              | CPSC API parsing, child-product matching, hazard tag and product-type tables                                                 |
+| `src/lib/cpsc-file.ts`            | Reads the CSV files CPSC publishes: its list of recalls, and its list of warnings                                            |
 | `src/lib/recall-data.ts`          | The build-time DB load every page shares (memoised per build)                                                                |
 | `src/lib/recall-details.ts`       | Pure reshaping of DB rows into page data; also `hazard-groups.ts`, `search-index.ts`                                         |
 | `src/lib/recall-title.ts`         | Swaps a title CPSC's API took from another recall for the words of its own link                                              |
@@ -78,7 +79,9 @@ Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows
 | `scripts/fetch-nhtsa.ts`          | Downloads the flat file with retries and streams its child-seat rows through `unzip -p`                                      |
 | `src/lib/nhtsa.ts`                | NHTSA row parsing, campaign grouping, and conversion to the CPSC record shape                                                |
 | `scripts/fetch-recalls.ts`        | Fetches the window in 7-day chunks, retrying CPSC outages with backoff                                                       |
+| `scripts/recall-list.ts`          | Downloads CPSC's own list of recalls and saves what it says about each stored one                                            |
 | `scripts/upsert-recall.ts`        | One recall's writes, as a single atomic `db.batch`                                                                           |
+| `scripts/check-warnings.ts`       | The weekly check for CPSC warnings that may have ended a recall's refund                                                     |
 | `scripts/remove-stale.ts`         | Removes recalls CPSC has withdrawn or whose RecallID it reused for another recall                                            |
 | `scripts/build-photos.ts`         | Pre-build step: saves two smaller WebP copies of each recall photo in `public/thumbs/` and `public/photos/` (skips failures) |
 | `integrations/preload-islands.ts` | Post-build step: preloads the scripts (and the chunks they import) of pages with a `client:load` island                      |

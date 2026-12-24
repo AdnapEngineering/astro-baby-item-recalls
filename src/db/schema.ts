@@ -1,5 +1,6 @@
 import { sqliteTable, integer, text, index } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import type { Listed } from '../lib/cpsc-file';
 
 export type ProductIdentifier = { name: string | null; model: string | null };
 export type RecallImage = { url: string; caption: string | null };
@@ -46,6 +47,9 @@ export const recalls = sqliteTable('recalls', {
   unitsText: text('units_text'), // "About 12,800", kept as text since it can carry asides
   soldAt: text('sold_at'), // where/when/price sentence from Retailers[], not a store name
   country: text('country'),
+  // What CPSC's own list says about the recall, which wins over the columns above where it has
+  // something (see assembleRecallDetails). Null until an ingest has found the recall in the list.
+  listed: text('listed', { mode: 'json' }).$type<Listed>(),
   firstSeen: text('first_seen').notNull(),
   lastSeen: text('last_seen').notNull(),
 });
