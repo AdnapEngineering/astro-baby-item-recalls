@@ -192,6 +192,21 @@ test('on a phone the home page fits its photo and search on the first screen', a
   expect(latest).toBeLessThan(941);
 });
 
+test('wider screens show no home page photo, and do not download it', async ({ page }) => {
+  const photos: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('home-family')) photos.push(request.url());
+  });
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.goto('');
+  await expect(page.locator('main img').first()).toBeHidden();
+  expect(photos).toEqual([]);
+  // The same check on a phone, or it would pass with the photo gone from the page.
+  await page.setViewportSize({ width: 639, height: 900 });
+  await expect(page.locator('main img').first()).toBeVisible();
+  await expect.poll(() => photos.length).toBe(1);
+});
+
 /** Badges whose text runs outside their outline, as a wrapped one does at a fixed height. */
 const spilledBadges = (page: Page) =>
   page
