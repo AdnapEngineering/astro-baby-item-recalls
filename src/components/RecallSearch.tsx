@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { RecallSummary } from '../lib/recall-details';
-import { mentionsFood } from '../lib/food';
+import { fdaKind } from '../lib/food';
 import { withBase } from '../lib/nav';
 import { prepareSearch, REMEDIES, searchRecalls, type Search } from '../lib/search';
 import FoodNotice, { FDA_RECALLS } from './FoodNotice';
@@ -77,7 +77,7 @@ export default function RecallSearch({
   // Phones only: the three filters stay folded away so that the results fit on the first screen.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
-  const { entries, loadFailed, retrying, retry } = useSearchIndex(indexUrl);
+  const { entries, loadFailed, slow, retrying, retry } = useSearchIndex(indexUrl);
   useEffect(() => (entries ? prepareSearch(entries) : undefined), [entries]);
   const retried = useRef(false);
   const [visible, setVisible] = useState(pageSize);
@@ -235,6 +235,8 @@ export default function RecallSearch({
         : 'Loading recalls…';
     note = '';
   }
+
+  const fda = fdaKind(deferredQuery);
 
   // One chip per active filter, so a filter that arrived in a shared link is visible
   // and removable without hunting through the form. The words searched for are not one: they are
@@ -461,11 +463,13 @@ export default function RecallSearch({
         </p>
       </noscript>
 
-      {loadFailed && (
+      {(loadFailed || slow) && (
         <div className="alert alert-warning mb-4" role="alert">
           <span>
-            Search is unavailable because the recall list could not be loaded. Try again, or browse
-            recalls{' '}
+            {loadFailed
+              ? 'Search is unavailable because the recall list could not be loaded.'
+              : 'The recall list is taking a long time to load.'}{' '}
+            Try again, or browse recalls{' '}
             <a href={withBase('/products/')} className="link">
               by product
             </a>{' '}
@@ -497,7 +501,7 @@ export default function RecallSearch({
       </p>
 
       {/* Always present, so its content is announced when a food search adds the notice. */}
-      <div aria-live="polite">{mentionsFood(deferredQuery) && <FoodNotice />}</div>
+      <div aria-live="polite">{fda && <FoodNotice kind={fda} />}</div>
 
       {/* At least a screen tall (less what is above it), so the footer does not jump up while
           the matches load and back down when they arrive. */}

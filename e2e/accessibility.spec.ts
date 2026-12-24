@@ -773,6 +773,56 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
   await expect(page.getByRole('link', { name: /Bobo recalls/ })).toBeVisible();
 });
 
+test('a recall list that never arrives can be asked for again', async ({ page }) => {
+  // Only the first request goes unanswered, as when a phone loses its connection for a moment.
+  let requests = 0;
+  await page.route('**/search-index.*.json', route => {
+    if (++requests > 1) return route.continue();
+  });
+  await page.clock.install();
+  await page.goto('recalls/?q=Bobo');
+  const alert = page.getByRole('alert');
+  await expect(page.getByRole('heading', { name: 'Searching for “Bobo”…' })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await expect(alert).toContainText('The recall list is taking a long time to load.');
+  await expect(alert.getByRole('link', { name: 'by product' })).toBeVisible();
+  // It may still arrive, so what is being searched for can be changed meanwhile.
+  await expect(page.getByRole('searchbox')).toBeEnabled();
+  expect((await scan(page)).violations).toEqual([]);
+
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  expect(requests).toBe(2);
+  // Nothing is left waiting that could offer it again.
+  await page.clock.fastForward(20_000);
+  await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test('a recall list that is only slow still arrives, even after asking again', async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>(resolve => (answer = resolve));
+  let requests = 0;
+  await page.route('**/search-index.*.json', async route => {
+    if (++requests > 1) return;
+    await held;
+    await route.continue();
+  });
+  await page.clock.install();
+  await page.goto('recalls/?q=Bobo');
+  await expect(page.getByRole('heading', { name: 'Searching for “Bobo”…' })).toBeVisible();
+  await page.clock.fastForward(10_000);
+  const alert = page.getByRole('alert');
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(alert.getByRole('button', { name: 'Trying again…' })).toBeFocused();
+  answer();
+  await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
 test('an unfiltered list that cannot load the rest says how much it shows', async ({ page }) => {
   await blockIndex(page);
   await page.goto('recalls/');
@@ -1812,6 +1862,12 @@ test('a search for food or formula says the FDA handles those recalls', async ({
   expect((await scan(page)).violations).toEqual([]);
   await page.getByRole('searchbox').fill('crib');
   await expect(notice).toHaveCount(0);
+
+  await page.getByRole('searchbox').fill('breast pump');
+  await expect(
+    page.getByText('Most recalls of medicine, skin products and breast pumps are not on this site.')
+  ).toBeVisible();
+  expect((await scan(page)).violations).toEqual([]);
 });
 
 test('the Feeding page says food and formula recalls are elsewhere, and other types do not', async ({

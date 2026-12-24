@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { mentionsFood } from '../lib/food';
+import { fdaKind } from '../lib/food';
 import {
   FIRST_VISIT_DAYS,
   formatGear,
@@ -82,7 +82,7 @@ export default function GearList({
   const brandInput = useRef<HTMLInputElement>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const current = useRef<GearItem[]>([]);
-  const { entries, loadFailed, retrying, retry } = useSearchIndex(indexUrl, items.length > 0);
+  const { entries, loadFailed, slow, retrying, retry } = useSearchIndex(indexUrl, items.length > 0);
 
   function show(next: GearItem[]) {
     current.current = next;
@@ -295,9 +295,13 @@ export default function GearList({
         {shown}
       </p>
 
-      {loadFailed && (
+      {(loadFailed || slow) && (
         <div className="alert alert-warning mb-4" role="alert">
-          <span>Your items could not be checked because the recall list did not load.</span>
+          <span>
+            {loadFailed
+              ? 'Your items could not be checked because the recall list did not load.'
+              : 'Your items are not checked yet: the recall list is taking a long time to load.'}
+          </span>
           {/* aria-disabled rather than disabled, which would drop keyboard focus. */}
           <button
             type="button"
@@ -375,6 +379,7 @@ function GearRow({
   onRemove: () => void;
 }) {
   const name = itemName(item);
+  const fda = fdaKind(name);
   const brandSearch = withBase(`/recalls/?q=${encodeURIComponent(item.brand)}`);
   const others = matches?.otherFromBrand ?? 0;
   return (
@@ -385,9 +390,9 @@ function GearRow({
           Remove<span className="sr-only"> {name}</span>
         </button>
       </div>
-      {mentionsFood(name) && (
+      {fda && (
         <div className="mt-3">
-          <FoodNotice />
+          <FoodNotice kind={fda} />
         </div>
       )}
       {matches && (
