@@ -54,7 +54,7 @@ const facts = [
     {/* The script below points this back at the list the visitor came from, if there was one. */}
     <a
       href={withBase('/recalls/')}
-      class="link link-primary mb-4 inline-block text-sm"
+      class="link link-primary -mt-2 mb-1 inline-flex min-h-11 items-center gap-1 text-sm"
       data-back-link
     >
       <span aria-hidden="true">←</span> <span data-back-label>All recalls</span>
@@ -81,7 +81,7 @@ const facts = [
                 <li>
                   <a
                     href={withBase(`/products/${type.slug}/`)}
-                    class="badge badge-info hover:underline"
+                    class="chip badge border-base-content/40 bg-base-100 hover:border-primary hover:text-primary"
                   >
                     {type.label}
                   </a>
@@ -109,7 +109,7 @@ const facts = [
       {/* First: a parent who owns the item needs the remedy before the background. */}
       {(recall.remedy || recall.remedyOptions.length > 0 || recall.consumerContact) && (
         <section
-          class="card card-border border-base-300 border-l-4 border-l-primary bg-base-100 shadow-xs mb-6 p-4"
+          class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4"
           aria-labelledby="what-to-do"
         >
           <h2 id="what-to-do" class="mb-2 text-xl font-semibold">
@@ -135,36 +135,41 @@ const facts = [
 
       <PhotoSlider photos={photos} title={recall.title} />
 
-      {/* Next to the photos so the label and the model numbers can be checked together. */}
-      {recall.productIdentifiers.length > 0 && (
+      {/* Next to the photos so the label and the details can be checked together. CPSC names the
+          product here but puts the model numbers, dates and where to find the label in its
+          description, so the two share a card. */}
+      {(recall.productIdentifiers.length > 0 || recall.description) && (
         <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
-          <h2 class="mb-3 text-xl font-semibold">Products and model numbers</h2>
-          <ul class="divide-y divide-base-200">
-            {recall.productIdentifiers.map(product => (
-              <li class="flex flex-wrap items-baseline justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                {product.name && <span class="font-medium">{product.name}</span>}
-                {product.model && (
-                  <span class="text-sm">
-                    <span class="font-semibold">Model:</span>{' '}
-                    <code class="rounded bg-base-300 px-1.5 py-0.5 font-mono text-sm">
-                      {product.model}
-                    </code>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+          <h2 class="mb-2 text-xl font-semibold">What was recalled</h2>
+          {recall.productIdentifiers.length > 0 && (
+            <ul class="divide-y divide-base-200">
+              {recall.productIdentifiers.map(product => (
+                <li class="flex flex-wrap items-baseline justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                  {product.name && <span class="font-medium">{product.name}</span>}
+                  {product.model && (
+                    <span class="text-sm">
+                      <span class="font-semibold">Model:</span>{' '}
+                      <code class="rounded bg-base-300 px-1.5 py-0.5 font-mono text-sm">
+                        {product.model}
+                      </code>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {recall.description && <p class="mt-3">{recall.description}</p>}
         </section>
       )}
 
-      {recall.description && <p class="mb-6">{recall.description}</p>}
-
       {recall.hazardTexts.length > 0 && (
-        <section class="mb-6">
+        <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
           <h2 class="mb-2 text-xl font-semibold">Hazard</h2>
-          {recall.hazardTexts.map(text => (
-            <p class="mb-2">{text}</p>
-          ))}
+          <div class="space-y-2">
+            {recall.hazardTexts.map(text => (
+              <p>{text}</p>
+            ))}
+          </div>
         </section>
       )}
 

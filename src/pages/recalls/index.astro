@@ -55,9 +55,7 @@ const indexUrl = withBase(`/recalls/${(await getSearchIndex()).name}.json`);
   </script>
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <h1 class="mb-2 text-2xl font-bold">Search recalls</h1>
-    <p class="mb-6 text-base-content/80">
-      Type a product, brand, or store to check something you own. Covers {coverage}.
-    </p>
+    <p class="mb-4 text-base-content/80">Covers {coverage}.</p>
     {details.length === 0 ? (
       <div class="alert alert-info">
         <span>No recalls to show yet — the recall database has not been populated.</span>

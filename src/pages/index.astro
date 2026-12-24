@@ -1,4 +1,6 @@
 ---
+import { getImage } from 'astro:assets';
+import familyPhoto from '../assets/home-family.jpg';
 import RecallListItem from '../components/RecallListItem.tsx';
 import Layout from '../layouts/Layout.astro';
 import { feedPath } from '../lib/feed';
@@ -15,7 +17,17 @@ const LATEST_COUNT = 10;
 // showed only the last few weeks and listed recalls with no detail page behind them.
 const details = await getRecallDetails();
 const latest = details.slice(0, LATEST_COUNT).map(toRecallSummary);
-const topProducts = (await getProductFamilies()).sort((a, b) => b.count - a.count).slice(0, 4);
+// What a new parent is likely to own, rather than the groups with the most recalls.
+const families = await getProductFamilies();
+const quickLinks = ['sleep', 'car-seat', 'stroller', 'toys'].flatMap(slug =>
+  families.filter(family => family.slug === slug)
+);
+const photo = await getImage({
+  src: familyPhoto,
+  width: 860,
+  widths: [400, 640, 860],
+  quality: 70,
+});
 const updated = lastUpdatedBySource(details);
 const refreshes = [
   { label: 'CPSC recalls', at: updated.cpsc },
@@ -29,9 +41,27 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
 <Layout title="Baby Safety Site — check children's products for recalls">
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
     <section class="mb-8">
+      {/* Sets the tone and says nothing the text does not, so its alt text is empty. Phones only:
+          beside the text on a wider screen it crowded the search, and above it pushed the search
+          down. The empty picture is what those screens get, so they do not download the photo. */}
+      <picture class="sm:hidden">
+        <source
+          media="(max-width: 639.98px)"
+          srcset={photo.srcSet.attribute}
+          sizes="calc(100vw - 2rem)"
+        />
+        <img
+          src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+          alt=""
+          width={photo.attributes.width}
+          height={photo.attributes.height}
+          fetchpriority="high"
+          class="mb-4 aspect-[12/5] w-full rounded-box bg-base-300 object-cover object-[50%_25%]"
+        />
+      </picture>
       <h1 class="mb-2 text-3xl font-bold">Check your child's gear for recalls</h1>
       <p class="mb-5 text-base-content/80 sm:text-lg">
-        U.S. recalls of cribs, strollers, car seats, toys, and more, updated every day.
+        Recalls from U.S. safety agencies CPSC and NHTSA, updated every day.
       </p>
 
       <form action={withBase('/recalls/')} method="get" role="search" class="mb-5 max-w-2xl">
@@ -54,13 +84,13 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
 
       {/* Outlined chips, not the filled badges the recall rows use, so they read as links
           rather than tags. */}
-      {topProducts.length > 0 && (
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <p id="browse-products" class="text-sm font-medium text-base-content/80 sm:shrink-0">
+      {quickLinks.length > 0 && (
+        <div class="flex flex-col gap-2">
+          <p id="browse-products" class="text-sm font-medium text-base-content/80">
             Or browse by product
           </p>
           <ul class="flex flex-wrap gap-2" aria-labelledby="browse-products">
-            {topProducts.map(({ slug, name }) => (
+            {quickLinks.map(({ slug, name }) => (
               <li>
                 <a
                   href={withBase(`/products/${slug}/`)}
@@ -84,6 +114,7 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
         <li>Compare the photo, model number, and dates with yours.</li>
         <li>If it matches, stop using it and follow the steps on the recall page.</li>
       </ol>
+      <p class="mt-3 text-sm text-base-content/80">Finding no recall does not mean it is safe.</p>
     </section>
 
     <section>
