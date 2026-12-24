@@ -8,7 +8,7 @@ import { formatRecallDate, metaDescription } from '../../lib/format';
 import { formatDay } from '../../lib/freshness';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
-import type { RecallDetail } from '../../lib/recall-details';
+import { NO_REMEDY, type RecallDetail } from '../../lib/recall-details';
 import { unitCheck } from '../../lib/unit-check';
 import { safeHttpUrl } from '../../lib/urls';
 
@@ -27,6 +27,10 @@ const officialUrl =
   (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallPhotos(recall);
 const { note } = recall;
+// Then the page does not send anyone to the company for the remedy.
+const isRemedyGone = note?.closed || recall.remedyOptions.includes(NO_REMEDY);
+// Gone, not being given, or only for some: said in bold at the top, since the rest is further down.
+const isRemedyChanged = Boolean(note) || isRemedyGone;
 const hasWhatToDo = Boolean(
   recall.remedy || recall.remedyOptions.length > 0 || recall.consumerContact
 );
@@ -133,7 +137,7 @@ const facts = [
             {recall.remedyOptions.length > 0 && (
               <p class="pt-2">
                 <span class="font-semibold">Remedy:</span>{' '}
-                <span class={note ? 'font-bold' : undefined}>
+                <span class={isRemedyChanged ? 'font-bold' : undefined}>
                   {recall.remedyOptions.join(' · ')}
                 </span>
               </p>
@@ -146,7 +150,13 @@ const facts = [
       </header>
 
       {check && (
-        <UnitCheck recall={recall} check={check} photos={photos} officialUrl={officialUrl} />
+        <UnitCheck
+          recall={recall}
+          check={check}
+          photos={photos}
+          officialUrl={officialUrl}
+          canAsk={!isRemedyChanged}
+        />
       )}
 
       {hasWhatToDo && (
@@ -188,7 +198,7 @@ const facts = [
               <ContactText text={recall.remedy} />
             </p>
           )}
-          {recall.consumerContact && !note?.closed && (
+          {recall.consumerContact && !isRemedyGone && (
             <a href="#contact" class="btn btn-outline mt-4 self-start">
               Company contact details <span aria-hidden="true">↓</span>
             </a>
