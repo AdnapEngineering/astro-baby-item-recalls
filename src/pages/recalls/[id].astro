@@ -7,7 +7,7 @@ import { formatRecallDate, metaDescription } from '../../lib/format';
 import { formatDay } from '../../lib/freshness';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
-import type { RecallDetail } from '../../lib/recall-details';
+import { NO_REMEDY, type RecallDetail } from '../../lib/recall-details';
 import { safeHttpUrl } from '../../lib/urls';
 
 // One static page per stored recall, so a parent can read everything the CPSC or NHTSA
@@ -25,6 +25,8 @@ const officialUrl =
   (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallPhotos(recall);
 const { note } = recall;
+// Then the page does not send anyone to the company for the remedy.
+const isRemedyGone = note?.closed || recall.remedyOptions.includes(NO_REMEDY);
 
 // Only the facts the agency actually supplied; an empty row reads like "unknown" when it
 // usually means "not applicable".
@@ -155,7 +157,7 @@ const facts = [
               <ContactText text={recall.remedy} />
             </p>
           )}
-          {recall.consumerContact && !note?.closed && (
+          {recall.consumerContact && !isRemedyGone && (
             <a href="#contact" class="btn btn-outline mt-4 self-start">
               Company contact details <span aria-hidden="true">↓</span>
             </a>

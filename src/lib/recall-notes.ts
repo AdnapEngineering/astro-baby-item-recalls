@@ -1,7 +1,7 @@
 /**
- * Recalls whose remedy has ended or narrowed since, by CPSC recall number, where the API still
- * offers it as it first was. What is said here wins, and never says more than CPSC does. Written by
- * hand from the warning each one links to, or from CPSC's own list of recalls where there is none.
+ * Recalls whose remedy has ended or narrowed since, by CPSC recall number, where neither the API nor
+ * CPSC's own list says so plainly. What is said here wins over both, and never says more than CPSC
+ * does. Written by hand from the warning each one links to, or from the list where there is none.
  */
 export type RecallNote = {
   /** Shown in place of the remedy options: on the page, in lists, search, My gear and the feeds. */
@@ -22,13 +22,6 @@ const warning = (number: string, date: string, page: string) => ({
   number,
   date: `${date}T00:00:00`,
   url: `https://www.cpsc.gov/Warnings/${date.slice(0, 4)}/${page}`,
-});
-
-const closed = (company: string, advice = THROW_AWAY): RecallNote => ({
-  remedy: ['Refund no longer available'],
-  lead: `CPSC says ${company} is no longer in business and the refund is not available.`,
-  advice,
-  closed: true,
 });
 
 /** CPSC calls these sellers "uncooperative", which is not quite saying that nobody gets a refund. */
@@ -99,17 +92,8 @@ export const RECALL_NOTES: Record<string, RecallNote> = {
   },
 
   // ---------- Changed in CPSC's list of recalls, as of 2026-12-21 ----------
-  // Infant walkers
-  '22724': closed('Zeno'),
-  // Woven bunny baskets
-  '22126': closed('Bed Bath & Beyond'),
-  // Busy houses
-  '23033': closed('Tangame'),
-  // Hoverboards, whose lithium battery must not go in the trash
-  '23165': closed(
-    'the company',
-    'Stop using and charging it. Take it to a battery recycling facility, not the trash. Do not sell it or give it away.'
-  ),
+  // The list says to dispose of these, but not that there was a refund. Where a company has closed it
+  // says that there is no remedy, and needs no note.
   // Tiblue children's cups
   '24724': uncooperative('FENGM'),
   // Zegoo children's nightgowns

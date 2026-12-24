@@ -21,7 +21,9 @@ Runs the checks below, then builds and publishes. Triggered by pushes to `main`,
 
 A few things about this workflow that are easy to trip over:
 
-- `workflow_run` fires on _any_ conclusion, so the `checks` job is guarded on `conclusion == 'success'` and the build job needs it. A failed ingest produces a deploy run that skips everything rather than republishing against a half-written database.
+- `workflow_run` fires on _any_ conclusion, so the jobs are guarded on `conclusion == 'success'`. A failed ingest produces a deploy run that skips everything rather than republishing against a half-written database.
+- After an ingest only the data is new, so the checks are skipped **if this commit has passed them**: the `checked` job asks GitHub for the latest `checks / checks` result on the commit. If it failed, never ran, or GitHub does not answer, the checks run first, and the build waits for them. So a commit whose checks failed cannot go live with the next day's data, and nor does that data until `main` passes again.
+- `checks / checks` is the name GitHub gives the job in `ci.yml` when `deploy.yml` calls it. Rename either job and the answer is always no: nothing breaks, but every rebuild runs the checks.
 - The `workflows: ['Ingest recalls']` trigger matches the ingest workflow's `name:` **as a string**. Rename one without the other and the chain silently stops — no error, deploys just stop happening after ingests.
 - `concurrency: pages` with `cancel-in-progress: false` queues overlapping deploys instead of racing them, so the live site is never left half-published.
 
