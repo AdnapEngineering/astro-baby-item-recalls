@@ -192,19 +192,36 @@ test('on a phone the home page fits its photo and search on the first screen', a
   expect(latest).toBeLessThan(941);
 });
 
-test('wider screens show no home page photo, and do not download it', async ({ page }) => {
+test('the home page photo sits beside the search on wide screens, and is not downloaded where there is no room', async ({
+  page,
+}) => {
   const photos: string[] = [];
   page.on('request', request => {
     if (request.url().includes('home-family')) photos.push(request.url());
   });
+  const photo = page.locator('main img').first();
   await page.setViewportSize({ width: 640, height: 900 });
   await page.goto('');
-  await expect(page.locator('main img').first()).toBeHidden();
+  await expect(photo).toBeHidden();
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await expect(photo).toBeHidden();
   expect(photos).toEqual([]);
   // The same check on a phone, or it would pass with the photo gone from the page.
   await page.setViewportSize({ width: 639, height: 900 });
-  await expect(page.locator('main img').first()).toBeVisible();
+  await expect(photo).toBeVisible();
   await expect.poll(() => photos.length).toBe(1);
+
+  for (const width of [1024, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(photo).toBeVisible();
+    const picture = (await photo.boundingBox())!;
+    const button = (await page.getByRole('button', { name: 'Search' }).boundingBox())!;
+    expect(picture.x + picture.width).toBe(width);
+    expect(picture.x).toBeGreaterThan(button.x + button.width);
+    expect(picture.y).toBeLessThan(button.y);
+  }
+  // Its own files, not the phone's stretched to fit.
+  await expect.poll(() => new Set(photos).size).toBeGreaterThan(1);
 });
 
 /** Badges whose text runs outside their outline, as a wrapped one does at a fixed height. */
