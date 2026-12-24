@@ -38,6 +38,14 @@ describe('unitCheck', () => {
     expect(check('This recall involves rockers.', { productIdentifiers }).state).toBe('found');
   });
 
+  // Recalls 26272 and 26302.
+  it.each([
+    '"Magnetic Sticks" and "Model:20A-13" are printed on the box.',
+    '"Magnetism Ball Game" is printed on the front of the game\'s box and "Number 999-9" on the back.',
+  ])('does not say there is no number above one: %s', description => {
+    expect(check(description).state).toBe('found');
+  });
+
   it('puts a table sent as one long sentence apart', () => {
     const table = `The following models are included: ${Array.from({ length: 70 }, (_, i) => `AB${1000 + i}`).join(' ')}`;
     expect(check(table)).toMatchObject({ sentences: [], lists: [table], state: 'found' });
