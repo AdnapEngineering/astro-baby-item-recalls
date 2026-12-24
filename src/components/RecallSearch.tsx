@@ -30,6 +30,8 @@ interface Props {
 
 type Filters = { query: string; hazard: string; type: string; remedy: string };
 
+const countResults = (count: number) => `${count} result${count === 1 ? '' : 's'}`;
+
 // Filters build-time data entirely in the browser — no API or DB calls — so search works
 // on the static host and stays instant. The page carries only the first rows; the full index
 // is a separate static JSON file, fetched once and cached by the browser, so it is neither
@@ -68,6 +70,7 @@ export default function RecallSearch({
   // just appear, so typing never replays the entrance on every keystroke.
   const [settled, setSettled] = useState(false);
   const list = useRef<HTMLUListElement>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   const focusRow = useRef<number | null>(null);
 
   // "Show more" can disappear once everything is shown, so focus moves to the first new row.
@@ -155,8 +158,9 @@ export default function RecallSearch({
     setVisible(v => v + pageSize);
   }
 
+  const searched = deferredQuery.trim();
   let status: string;
-  if (results && filtered) status = `${results.length} of ${total} recalls match.`;
+  if (results && filtered) status = `${countResults(results.length)}.`;
   else if (waiting) status = 'Loading recalls…';
   else if (loadFailed && filtered) status = 'Search is unavailable.';
   else if (loadFailed) {
@@ -171,19 +175,33 @@ export default function RecallSearch({
   // one that leaves the count alone: the next key cuts speech off, and Orca drops a change that
   // lands within 0.1 s of a keystroke's own. The words searched for are included because a live
   // region is only read when its text changes, and "stroll" and "stroller" can match as many.
-  const searched = deferredQuery.trim();
-  const spoken =
-    results && searched ? `${results.length} of ${total} recalls match ${searched}.` : status;
+  const spoken = results && searched ? `${countResults(results.length)} for ${searched}.` : status;
   const [announced, setAnnounced] = useState(spoken);
   useEffect(() => {
     const pause = setTimeout(() => setAnnounced(spoken), 1000);
     return () => clearTimeout(pause);
   }, [spoken, query]);
 
+  // What is listed, and in which order: a list that names the search reads as its results, rather
+  // than as every recall with some hidden.
+  let heading = 'Latest recalls';
+  let note = status;
+  if (results && filtered) {
+    heading = countResults(results.length) + (searched && ` for “${searched}”`);
+    note = results.length < 2 ? '' : searched ? 'Closest matches first.' : 'Newest first.';
+  } else if (filtered) {
+    heading = loadFailed
+      ? 'Search is unavailable'
+      : searched
+        ? `Searching for “${searched}”…`
+        : 'Loading recalls…';
+    note = '';
+  }
+
   // One chip per active filter, so a filter that arrived in a shared link is visible
-  // and removable without hunting through the form.
+  // and removable without hunting through the form. The words searched for are not one: they are
+  // in the search box, and in the heading above the results.
   const chips: { key: keyof Filters; label: string }[] = [];
-  if (query.trim()) chips.push({ key: 'query', label: `“${query.trim()}”` });
   const typeLabel = types.find(t => t.slug === type)?.label;
   if (typeLabel) chips.push({ key: 'type', label: `Product: ${typeLabel}` });
   const hazardLabel = hazards.find(h => h.slug === hazard)?.label;
@@ -197,12 +215,25 @@ export default function RecallSearch({
     update(changes);
     searchInput.current?.focus();
   }
-  const clearAll = () => clear({ query: '', hazard: '', type: '', remedy: '' });
+  const clearFilters = () => clear({ hazard: '', type: '', remedy: '' });
+
+  // The results are up to date already, so this only leads to them. Leaving the search box also
+  // puts a phone's keyboard away, which covers most of them.
+  function goToResults() {
+    if (!query.trim() && filterCount === 0) {
+      searchInput.current?.focus();
+      return;
+    }
+    resultsHeading.current?.focus();
+    // A wider screen shows the search box and the first results together, so it can stay put.
+    if (window.matchMedia('(width < 40rem)').matches) resultsHeading.current?.scrollIntoView();
+  }
 
   return (
     <div>
       {/* Holds the form's place until hydration shows it, so the results below don't jump
-          down when it appears: the same card, rows and field heights, in skeleton blocks.
+          down when it appears: the same card, rows and field heights, in skeleton blocks. 2.325rem
+          is a small button's height, with the padding global.css gives it.
           Hidden without scripting (global.css), where no form will ever arrive. */}
       {!ready && (
         <div className="search-skeleton" aria-hidden="true">
@@ -213,8 +244,9 @@ export default function RecallSearch({
               </div>
               <div className="flex gap-2">
                 <div className="skeleton h-11 flex-1 rounded-field" />
-                <div className="skeleton h-11 w-24 rounded-field sm:hidden" />
+                <div className="skeleton h-11 w-20 rounded-field" />
               </div>
+              <div className="skeleton mt-3 h-[2.325rem] w-24 rounded-field sm:hidden" />
             </div>
             <div className="mt-3 hidden gap-3 sm:grid sm:grid-cols-3">
               {[0, 1, 2].map(i => (
@@ -228,46 +260,50 @@ export default function RecallSearch({
             </div>
           </div>
           {/* One row of filter chips, for an address that has filters (global.css). */}
-          <div className="filter-chips-space mb-3 h-[calc(var(--size-field)*8)]" />
-          {/* The one-line help text that appears with the form. */}
-          <div className="mb-3 h-5" />
+          <div className="filter-chips-space mb-3 h-[2.325rem]" />
         </div>
       )}
       <form
         role="search"
         hidden={!ready}
         className="card card-border border-base-300 bg-base-100 shadow-xs mb-4 p-4"
-        aria-label="Filter recalls"
-        aria-describedby="search-help"
-        onSubmit={e => e.preventDefault()}
+        aria-label="Search recalls"
+        onSubmit={event => {
+          event.preventDefault();
+          goToResults();
+        }}
       >
         <fieldset className="min-w-0" disabled={loadFailed}>
           <div>
             <label htmlFor="recall-search" className="mb-1 block font-medium">
               Search by product, brand, or store
             </label>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex gap-2">
               <input
                 ref={searchInput}
                 id="recall-search"
                 type="search"
                 aria-controls="recall-results"
-                className="input min-w-32 flex-1"
+                className="input min-w-0 flex-1"
+                enterKeyHint="search"
                 placeholder="e.g. crib, stroller, Walmart"
                 value={query}
                 onChange={e => update({ query: e.target.value })}
               />
-              <button
-                type="button"
-                className="btn sm:hidden"
-                aria-expanded={filtersOpen}
-                aria-controls="recall-filters"
-                onClick={() => setFiltersOpen(open => !open)}
-              >
-                Filters{filterCount > 0 && ` (${filterCount})`}
-                <span aria-hidden="true">{filtersOpen ? '▴' : '▾'}</span>
+              <button type="submit" className="btn btn-primary">
+                Search
               </button>
             </div>
+            <button
+              type="button"
+              className="btn btn-sm mt-3 sm:hidden"
+              aria-expanded={filtersOpen}
+              aria-controls="recall-filters"
+              onClick={() => setFiltersOpen(open => !open)}
+            >
+              Filters{filterCount > 0 && ` (${filterCount})`}
+              <span aria-hidden="true">{filtersOpen ? '▴' : '▾'}</span>
+            </button>
           </div>
           <div
             id="recall-filters"
@@ -355,19 +391,16 @@ export default function RecallSearch({
             </button>
           ))}
           {chips.length > 1 && (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={clearAll}>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={clearFilters}>
               Clear all filters
             </button>
           )}
         </div>
       )}
 
-      <p id="search-help" hidden={!ready || loadFailed} className="mb-3 text-sm">
-        Results update as you type, closest matches first.
-      </p>
       <noscript>
         <p className="mb-4">
-          Filtering requires JavaScript.{' '}
+          Searching requires JavaScript.{' '}
           {total > initial.length
             ? `The newest ${initial.length} of ${total} recalls are listed below; browse by product or hazard to see the rest.`
             : "All collected recalls are listed below; use your browser's Find command to search this page."}
@@ -408,9 +441,6 @@ export default function RecallSearch({
       <p className="sr-only" role="status" aria-atomic="true">
         {announced}
       </p>
-      <p className="mb-4 text-sm text-base-content/70" aria-hidden="true">
-        {status}
-      </p>
 
       {/* Always present, so its content is announced when a food search adds the notice. */}
       <div aria-live="polite">{mentionsFood(deferredQuery) && <FoodNotice />}</div>
@@ -423,6 +453,18 @@ export default function RecallSearch({
         aria-busy={query !== deferredQuery || waiting}
         data-awaiting-filter={awaitingFilter ? '' : undefined}
       >
+        {/* Takes the focus after a search, but is not a control, so it gets no outline. */}
+        <h2 ref={resultsHeading} tabIndex={-1} className="text-xl font-semibold outline-none!">
+          {heading}
+        </h2>
+        {/* Keeps its line when empty, so the rows stay put. Not read out twice where it only
+            repeats the status above. */}
+        <p
+          className="mb-3 min-h-5 text-sm text-base-content/70"
+          aria-hidden={note === status || undefined}
+        >
+          {note}
+        </p>
         {waiting || (loadFailed && filtered) ? null : shown.length === 0 ? (
           // On phones the button goes under the text, which is too long to share a row with it.
           <div className="alert alert-vertical justify-items-start text-start sm:alert-horizontal">
@@ -451,17 +493,24 @@ export default function RecallSearch({
               </p>
               <WarningsNotice />
             </div>
-            {filtered && (
-              <button type="button" className="btn btn-sm" onClick={clearAll}>
+            {/* Filters first: the search may well have matches without them. */}
+            {filterCount > 0 ? (
+              <button type="button" className="btn btn-sm" onClick={clearFilters}>
                 Clear filters
               </button>
+            ) : (
+              searched && (
+                <button type="button" className="btn btn-sm" onClick={() => clear({ query: '' })}>
+                  Clear search
+                </button>
+              )
             )}
           </div>
         ) : (
           <>
             <ul className={settled ? 'space-y-3' : 'stagger space-y-3'} ref={list}>
               {shown.map(recall => (
-                <RecallListItem key={recall.recallId} recall={recall} />
+                <RecallListItem key={recall.recallId} recall={recall} headingLevel={3} />
               ))}
             </ul>
             {remaining > 0 && (
