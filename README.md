@@ -18,7 +18,7 @@ Newsletters and curated lists cover part of this, but none of them is complete, 
 
 - **Search** by product, brand or store. It handles typos, knows that a "playpen" is a play yard, and filters by product type, hazard and remedy. Searches can be shared as links.
 - **Browse** by product type or hazard.
-- **See what to do first.** Each recall opens with the refund, repair or replacement, then photos, details and how to contact the company.
+- **Tell if yours is included.** Each recall opens with the model numbers, dates and labels to compare, in the notice's own words, then what to do, photos, details and how to contact the company.
 - **Check everything at once** with My gear, a list of what you own. The list stays in your browser and its link, and is never sent to a server.
 - **Follow new recalls** by RSS, for everything or one product type.
 - **Know what's missing.** CPSC recalls go back to 2018 and car seats to 2021. Food and formula aren't covered, and the site says so where it matters.
@@ -39,7 +39,7 @@ Search runs in the browser on one file, so there's no server to look after. [PLA
 
 **Built with** Astro, React, TypeScript, Tailwind, daisyUI, Turso (SQLite), Drizzle and Zod.
 
-**Tested with** almost 500 unit tests (Vitest) and more than 80 browser tests (Playwright), which include accessibility scans with axe. They run on every pull request, and again before new code goes live.
+**Tested with** more than 500 unit tests (Vitest) and more than 80 browser tests (Playwright), which include accessibility scans with axe. They run on every pull request, and again before new code goes live.
 
 ## Run it
 
