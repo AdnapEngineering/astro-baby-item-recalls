@@ -842,6 +842,20 @@ test('a search no recall matches in full lists the closest ones, and says what t
   await expect(status).toHaveText('1 result for stroller.');
 });
 
+test('a search says how many results only have the words in their category', async ({ page }) => {
+  await page.goto('recalls/?q=bassinet');
+  const first = page.getByRole('main').getByRole('listitem').first();
+  await expect(first).toContainText('Bobo recalls stroller and bassinet sets');
+  await expect(page.getByRole('heading', { name: '2 results for “bassinet”' })).toBeVisible();
+  await expect(
+    page.getByText('Closest matches first. 1 is only in a category with that name.')
+  ).toBeVisible();
+  // The crib alone: its category is "Cribs, bassinets & play yards".
+  await page.getByRole('searchbox').fill('acme bassinet');
+  await expect(page.getByRole('heading', { name: '1 result for “acme bassinet”' })).toBeVisible();
+  await expect(page.getByText('It is only in a category with that name.')).toBeVisible();
+});
+
 test('a typo is searched as the nearest spelling, and a word no recall has is named', async ({
   page,
 }) => {
