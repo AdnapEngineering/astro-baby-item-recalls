@@ -65,9 +65,10 @@ const [, soldLabel, soldText] = /^(sold\b(?:[a-z ]*:)?)?\s*(.*)$/is.exec(sold ??
   {state === 'found' && lines.length > 0 && <p class="mb-2">The notice says:</p>}
   {state === 'none' && (
     <p class="mb-2">
-      The notice gives no model number and no date made.{' '}
+      {/* "We found", as the rules can miss one, and it would stand right below this. */}
+      We found no model number and no date made in this notice.{' '}
       {photos.length > 0
-        ? 'Compare the photos, and what the notice does say:'
+        ? 'Compare the photos, and what it does say:'
         : 'Compare what it does say:'}
     </p>
   )}
