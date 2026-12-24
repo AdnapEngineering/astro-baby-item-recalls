@@ -1,0 +1,169 @@
+---
+import { markCodes } from '../lib/notice-sentences';
+import type { PagePhoto } from '../lib/recall-data';
+import type { RecallDetail } from '../lib/recall-details';
+import { firstContact, type UnitCheck } from '../lib/unit-check';
+import ContactText from './ContactText.astro';
+
+// All a parent has to compare with the item in their hands, in one place. The words are the
+// notice's own, sorted but none left out, and nothing here says that an item is not included.
+interface Props {
+  recall: RecallDetail;
+  check: UnitCheck;
+  photos: PagePhoto[];
+  officialUrl: string;
+}
+
+const { recall, check, photos, officialUrl } = Astro.props;
+const { state, sold } = check;
+const agency = recall.source === 'nhtsa' ? 'NHTSA' : 'CPSC';
+const products = recall.productIdentifiers
+  .map(({ name, model }) => [name, model && `Model: ${model}`].filter(Boolean).join(', '))
+  .filter(Boolean);
+// A few names fit beside the photo. More, as on some car seat recalls, are a list of their own.
+const [namesBeside, namesBelow] = products.length > 3 ? [[], products] : [products, []];
+const isPicked = check.sentences.length > 0 || check.lists.length > 0;
+// With nothing picked, the whole description is what there is to compare, so it is not "the rest".
+const lines = isPicked || !check.rest ? check.sentences : [check.rest];
+const contact = firstContact(recall.consumerContact, recall.remedy);
+// Not once the company has stopped giving the remedy.
+const canAsk = contact && !recall.note;
+const isPhoneInReport = state === 'report' && canAsk && contact.type === 'phone';
+// Some of CPSC's own texts start with "Sold At:" or "Sold online at".
+const [, soldLabel, soldText] = /^(sold\b(?:[a-z ]*:)?)?\s*(.*)$/is.exec(sold ?? '')!;
+---
+
+<section
+  class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4"
+  aria-labelledby="is-yours-included"
+>
+  <h2 id="is-yours-included" class="mb-3 text-xl font-semibold">
+    Is yours included?
+  </h2>
+
+  {(photos.length > 0 || namesBeside.length > 0) && (
+    <div class="mb-3 flex items-center gap-3.5 font-medium">
+      {photos.length > 0 && (
+        <a href="#photos" class="shrink-0">
+          <img
+            src={photos[0].thumb}
+            alt={photos.length === 1 ? 'See the photo' : `See all ${photos.length} photos`}
+            class="h-16 w-16 rounded-md bg-white object-contain"
+          />
+        </a>
+      )}
+      <div>
+        {namesBeside.map(name => (
+          <p>{name}</p>
+        ))}
+      </div>
+    </div>
+  )}
+
+  {state === 'found' && lines.length > 0 && <p class="mb-2">The notice says:</p>}
+  {state === 'none' && (
+    <p class="mb-2">
+      The notice gives no model number and no date made.{' '}
+      {photos.length > 0
+        ? 'Compare the photos, and what the notice does say:'
+        : 'Compare what it does say:'}
+    </p>
+  )}
+  {state === 'missing-list' && (
+    <p class="mb-2">
+      The notice names a list of numbers, but the copy {agency} sends us leaves it out. Look for it
+      in the{' '}
+      <a href={officialUrl} target="_blank" rel="noopener noreferrer" class="link link-primary">
+        official {agency} notice<span class="sr-only"> (opens in a new tab)</span>
+      </a>
+      .
+    </p>
+  )}
+  {state === 'report' && (
+    <p class="mb-2">
+      The notice names {products.length > 1 ? `these ${products.length} products` : 'this product'}{' '}
+      but not {products.length > 1 ? 'their' : 'its'} model numbers. Those are in the maker's recall
+      report: look for it on{' '}
+      <a href={officialUrl} target="_blank" rel="noopener noreferrer" class="link link-primary">
+        NHTSA's page for this recall<span class="sr-only"> (opens in a new tab)</span>
+      </a>
+      {isPhoneInReport && (
+        <>
+          , or call <ContactText text={contact.label} />
+        </>
+      )}
+      .
+    </p>
+  )}
+  {state === 'long' && (
+    <p class="mb-2">
+      This notice is long, so it is printed in full below.{' '}
+      <a href="#full-list" class="link link-primary">
+        Go to the full notice&nbsp;<span aria-hidden="true">↓</span>
+      </a>
+    </p>
+  )}
+
+  {namesBelow.length > 0 && (
+    <ul class="my-3 list-disc pl-5 font-medium">
+      {namesBelow.map(name => (
+        <li>{name}</li>
+      ))}
+    </ul>
+  )}
+
+  {(lines.length > 0 || sold) && (
+    <ul class="divide-y divide-base-300 border-y border-base-300">
+      {lines.map(line => (
+        <li class="py-2.5">
+          {markCodes(line).map(({ text, isNumber }) =>
+            isNumber ? <b class="font-bold tabular-nums">{text}</b> : text
+          )}
+        </li>
+      ))}
+      {sold && (
+        <li class="py-2.5">
+          <span class="font-semibold">{soldLabel ?? 'Sold:'}</span> {soldText}
+        </li>
+      )}
+    </ul>
+  )}
+
+  {state !== 'long' && check.lists.length > 0 && (
+    <p class="mt-3">
+      The notice {lines.length > 0 && 'also '}has a long list of models or numbers.{' '}
+      <a href="#full-list" class="link link-primary">
+        Go to the list&nbsp;<span aria-hidden="true">↓</span>
+      </a>
+    </p>
+  )}
+
+  {!isPhoneInReport && (
+    <p class="mt-3">
+      Not sure?{' '}
+      {canAsk ? (
+        <>
+          Ask the company: <ContactText text={contact.label} />
+        </>
+      ) : (
+        <>
+          {recall.note ? 'Treat it as recalled, or check the' : 'Check the'}{' '}
+          <a href={officialUrl} target="_blank" rel="noopener noreferrer" class="link link-primary">
+            official {agency} notice<span class="sr-only"> (opens in a new tab)</span>
+          </a>
+          .
+        </>
+      )}
+    </p>
+  )}
+
+  {isPicked && check.rest && (
+    <>
+      <h3 class="mt-6 font-semibold">The rest of the description</h3>
+      <p class="mt-1 text-sm text-base-content/80">
+        Read this too. It can hold details that matter.
+      </p>
+      <p class="mt-1">{check.rest}</p>
+    </>
+  )}
+</section>

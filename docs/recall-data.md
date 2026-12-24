@@ -32,6 +32,20 @@ Product types come from the `PRODUCT_FAMILIES` table in the same file, matched a
 
 New recalls are sorted the same way on the build that follows each ingest. Two reports say when the table needs a hand. The ingest run's summary lists the past week's recalls that fit no type, or only "Other toys": add a term for any that belongs with others. And each build logs how many recalls matched a type (`[product-types] 1029/1071 recalls typed`) and puts a warning on the deploy run when a type reaches 100 recalls (`LONG_GROUP` in `src/lib/hazard-groups.ts`), which is the cue to split it.
 
+## "Is yours included?"
+
+CPSC sends a notice's model numbers, dates and labels as prose, inside one long description. Pulling the values out loses what the sentence says about them ("Only strollers without a QC2020 sticker"), so the site sorts whole sentences instead, on every build:
+
+1. [`src/lib/notice-sentences.ts`](../src/lib/notice-sentences.ts) splits the description into sentences. When unsure it joins two rather than cut one in half.
+2. It picks each sentence that holds a number or code, a date, something to read on the product (a label, a logo), a limit ("only", "except", "without") or a pointer to a list elsewhere. When unsure it picks.
+3. [`src/lib/unit-check.ts`](../src/lib/unit-check.ts) puts the picked ones first and the others under them. A sentence of more than 60 words is a table sent as text, and gets a section of its own further down the page. A notice with more than 150 words to compare is printed there whole.
+
+The card also says what the notice lacks: any number or date (324 of 1,052 recalls on 2026-12-24), the models of a car seat, which are only in the maker's report (12), or a list that it announces but CPSC's API leaves out (4). It never says that a product is not included.
+
+The rules were tuned against [`scripts/fixtures/judged-notices.json`](../scripts/fixtures/judged-notices.json): 180 notices, chosen at random and read by hand, with the sentences that help to compare and which of those are limits. A unit test fails if any limit is missed, more than 3 of the 330 useful sentences are, or more than 30 others are picked. Expect new wording to be missed now and then, which is why the rest stays in view. When that happens, add the word to the rules and the notice to the file.
+
+Each build logs how many recalls are in each state, and the recall numbers of notices without their list (`[unit-check] …`).
+
 ## Loading CPSC recalls
 
 Populate the database:

@@ -11,6 +11,8 @@ import { upsertRecall } from './upsert-recall';
 const ORIGINALS = ['https://www.cpsc.gov/fixture-1.jpg', 'https://www.cpsc.gov/fixture-2.jpg'];
 const CRIB_PHOTOS = [1, 2, 3].map(n => `https://www.cpsc.gov/fixture-crib-${n}.jpg`);
 
+const LOT_CODES = Array.from({ length: 60 }, (_, i) => `L${1001 + i}`).join(' ');
+
 const { db, cleanup } = await createTestDb();
 const copiesDir = mkdtempSync(join(tmpdir(), 'photo-copies-'));
 let server: ReturnType<typeof spawn> | undefined;
@@ -22,7 +24,14 @@ try {
       RecallID: 1,
       RecallNumber: '26-001',
       Title: 'Acme recalls infant cribs due to entrapment hazard',
-      Description: 'Compare the model number on the crib label with AC-123 before use.',
+      // Something for each part of "Is yours included?": two sentences to compare, a limit whose
+      // number is not one to look for, a table sent as text, and a plain description.
+      Description: [
+        'The crib is white and folds flat.',
+        'Compare the model number on the crib label with AC-123 before use.',
+        'Only cribs without a QC2026 sticker are included in this recall.',
+        `The lot codes are: ${LOT_CODES}`,
+      ].join(' '),
       RecallDate: '2026-10-01T00:00:00',
       Products: [{ Name: 'Acme Convertible Crib', Model: 'AC-123' }],
       // The fall hazard pairs with recall 2's, so the fall hazard spans two pages as well.
@@ -32,6 +41,7 @@ try {
       ],
       RemedyOptions: [{ Option: 'Refund' }],
       Remedies: [{ Name: 'Stop using the crib and contact Acme for a refund.' }],
+      Retailers: [{ Name: 'Acme stores nationwide from May 2025 to June 2026 for about $200.' }],
       Importers: [{ Name: 'Acme Imports, Inc., of Springfield, Ohio' }],
       ConsumerContact: `Contact Acme at https://example.com/${'contact'.repeat(30)}`,
       Images: [
@@ -61,6 +71,8 @@ try {
       // Blank, as CPSC sometimes sends it, so the page must fall back to a default description.
       Description: '',
       RecallDate: '2026-09-01T00:00:00',
+      // A model and no name, so its list rows keep the title as their heading.
+      Products: [{ Model: 'BB-7' }],
       // Served with the smaller copies made below; the tests answer for the originals.
       Images: ORIGINALS.map(URL => ({ URL })),
       Hazards: [{ Name: 'The frame can collapse, posing a fall hazard.' }],
@@ -78,6 +90,8 @@ try {
     {
       RecallID: 3,
       Title: 'Cozy recalls high chairs due to laceration hazard',
+      // CPSC sends some notices without the list of numbers that they announce.
+      Description: 'The following model numbers are included in the recall:',
       RecallDate: '2024-01-01T00:00:00',
       Hazards: [{ Name: 'The tray edge is sharp, posing a laceration hazard.' }],
     },
@@ -96,7 +110,8 @@ try {
       endManufacture: '20240501',
       unitsAffected: '1286',
       reportReceived: '20240815',
-      defect: 'The labels incorrectly state the maximum rear-facing weight.',
+      defect:
+        "Please refer to Acme's recall report for specific model numbers. The labels incorrectly state the maximum rear-facing weight.",
       consequence: 'An incorrectly installed seat increases the risk of injury in a crash.',
       correctiveAction:
         'Acme will mail owners new labels, free of charge. Owners may call Acme at 1-800-555-0142.',

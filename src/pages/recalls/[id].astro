@@ -1,6 +1,7 @@
 ---
 import ContactText from '../../components/ContactText.astro';
 import PhotoSlider from '../../components/PhotoSlider.astro';
+import UnitCheck from '../../components/UnitCheck.astro';
 import Layout from '../../layouts/Layout.astro';
 import { hasReportedInjuries } from '../../lib/contact';
 import { formatRecallDate, metaDescription } from '../../lib/format';
@@ -8,6 +9,7 @@ import { formatDay } from '../../lib/freshness';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
 import type { RecallDetail } from '../../lib/recall-details';
+import { unitCheck } from '../../lib/unit-check';
 import { safeHttpUrl } from '../../lib/urls';
 
 // One static page per stored recall, so a parent can read everything the CPSC or NHTSA
@@ -25,6 +27,12 @@ const officialUrl =
   (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallPhotos(recall);
 const { note } = recall;
+const hasWhatToDo = Boolean(
+  recall.remedy || recall.remedyOptions.length > 0 || recall.consumerContact
+);
+// Nothing to compare without at least the name or the description.
+const check =
+  recall.description || recall.productIdentifiers.length > 0 ? unitCheck(recall) : undefined;
 
 // Only the facts the agency actually supplied; an empty row reads like "unknown" when it
 // usually means "not applicable".
@@ -36,7 +44,12 @@ const facts = [
     isMono: false,
   },
   { term: 'Units affected', value: recall.unitsText, isWarning: false, isMono: false },
-  { term: 'Sold at', value: recall.soldAt, isWarning: false, isMono: false },
+  {
+    term: 'Sold at',
+    value: check?.sold ? null : recall.soldAt,
+    isWarning: false,
+    isMono: false,
+  },
   { term: 'Manufactured in', value: recall.country, isWarning: false, isMono: false },
   {
     term: isNhtsa ? 'NHTSA campaign number' : 'Recall number',
@@ -113,15 +126,35 @@ const facts = [
             </ul>
           )}
         </div>
+        {/* Up here for someone who already knows that theirs is included: the section itself comes
+            after the card that tells. */}
+        {hasWhatToDo && (
+          <div class="mt-1 -mb-3 flex flex-wrap items-baseline gap-x-3">
+            {recall.remedyOptions.length > 0 && (
+              <p class="pt-2">
+                <span class="font-semibold">Remedy:</span>{' '}
+                <span class={note ? 'font-bold' : undefined}>
+                  {recall.remedyOptions.join(' · ')}
+                </span>
+              </p>
+            )}
+            <a href="#what-to-do" class="link link-primary inline-flex min-h-11 items-center">
+              What to do
+            </a>
+          </div>
+        )}
       </header>
 
-      {/* First: a parent who owns the item needs the remedy before the background. */}
-      {(recall.remedy || recall.remedyOptions.length > 0 || recall.consumerContact) && (
+      {check && (
+        <UnitCheck recall={recall} check={check} photos={photos} officialUrl={officialUrl} />
+      )}
+
+      {hasWhatToDo && (
         <section
           class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4"
           aria-labelledby="what-to-do"
         >
-          <h2 id="what-to-do" class="mb-2 text-xl font-semibold">
+          <h2 id="what-to-do" tabindex="-1" class="mb-2 text-xl font-semibold">
             What to do
           </h2>
           {note && (
@@ -163,34 +196,25 @@ const facts = [
         </section>
       )}
 
-      <PhotoSlider photos={photos} title={recall.title} />
-
-      {/* Next to the photos so the label and the details can be checked together. CPSC names the
-          product here but puts the model numbers, dates and where to find the label in its
-          description, so the two share a card. */}
-      {(recall.productIdentifiers.length > 0 || recall.description) && (
-        <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
-          <h2 class="mb-2 text-xl font-semibold">What was recalled</h2>
-          {recall.productIdentifiers.length > 0 && (
-            <ul class="divide-y divide-base-200">
-              {recall.productIdentifiers.map(product => (
-                <li class="flex flex-wrap items-baseline justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                  {product.name && <span class="font-medium">{product.name}</span>}
-                  {product.model && (
-                    <span class="text-sm">
-                      <span class="font-semibold">Model:</span>{' '}
-                      <code class="rounded bg-base-300 px-1.5 py-0.5 font-mono text-sm">
-                        {product.model}
-                      </code>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {recall.description && <p class="mt-3">{recall.description}</p>}
+      {/* After "What to do", which it would push down by several screens. */}
+      {check && check.lists.length > 0 && (
+        <section
+          class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4"
+          id="full-list"
+          tabindex="-1"
+        >
+          <h2 class="mb-2 text-xl font-semibold">
+            {check.state === 'long' ? 'The full notice' : 'The list in the notice'}
+          </h2>
+          <div class="space-y-2">
+            {check.lists.map(list => (
+              <p>{list}</p>
+            ))}
+          </div>
         </section>
       )}
+
+      <PhotoSlider photos={photos} title={recall.title} />
 
       {recall.hazardTexts.length > 0 && (
         <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
