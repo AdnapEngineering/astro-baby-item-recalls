@@ -1,0 +1,48 @@
+---
+import { freshness, STALE_AFTER_DAYS, type Agency } from '../lib/freshness';
+import { getRecallDetails } from '../lib/recall-data';
+
+// Every page is as old as the last update, and the daily one can stop without anybody noticing: it
+// fails, or GitHub turns it off after 60 days without a change to the repository. This stays hidden
+// until the visitor's clock says the data is old. It gives the date, never "12 days old", which a
+// wrong clock or a page kept open would make untrue.
+const updates = freshness(await getRecallDetails());
+const LINKS: Record<Agency, { href: string; label: string }> = {
+  CPSC: { href: 'https://www.cpsc.gov/Recalls', label: 'cpsc.gov' },
+  NHTSA: { href: 'https://www.nhtsa.gov/recalls', label: 'nhtsa.gov' },
+};
+---
+
+<aside aria-label="Age of the recall data" class="mx-auto max-w-4xl px-4 pt-4" data-stale hidden>
+  <div class="alert alert-warning">
+    <div class="space-y-1">
+      {updates.map(({ what, at, day, agencies }) => (
+        <p data-updated={at} hidden>
+          <strong>
+            {what} here {agencies.length > 1 ? 'is' : 'are'} from <time datetime={at}>{day}</time>.
+          </strong>{' '}
+          Newer recalls are missing. Check{' '}
+          {agencies.map((agency, i) => (
+            <>
+              {i > 0 && ' and, for car seats, '}
+              <a href={LINKS[agency].href} target="_blank" rel="noopener noreferrer" class="link">
+                {LINKS[agency].label}
+                <span class="sr-only"> (opens in a new tab)</span>
+              </a>
+            </>
+          ))}{' '}
+          too.
+        </p>
+      ))}
+    </div>
+  </div>
+</aside>
+{/* Right after the notice, so that it runs before the page is drawn and nothing moves. */}
+<script is:inline define:vars={{ limit: STALE_AFTER_DAYS * 24 * 60 * 60 * 1000 }}>
+  for (const line of document.querySelectorAll('[data-updated]')) {
+    if (Date.now() - Date.parse(line.dataset.updated) > limit) {
+      line.hidden = false;
+      line.closest('[data-stale]').hidden = false;
+    }
+  }
+</script>

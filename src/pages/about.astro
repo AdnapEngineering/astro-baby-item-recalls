@@ -3,6 +3,7 @@ import CategoryIcon from '../components/CategoryIcon.astro';
 import WarningsNotice from '../components/WarningsNotice.tsx';
 import Layout from '../layouts/Layout.astro';
 import { CAR_SEATS_SINCE, coverageText, cpscSince } from '../lib/coverage';
+import { asOf } from '../lib/freshness';
 import { getRecallDetails } from '../lib/recall-data';
 
 // Line-art icons (24x24, stroked) for the section headings, drawn like CategoryIcon's.
@@ -19,7 +20,7 @@ const UPDATE_STEPS = [
   'An agency announces a recall',
   'Collected once a day',
   'Site republished straight after',
-  'Here by tomorrow',
+  'Usually here the next day',
 ];
 
 const details = await getRecallDetails();
@@ -43,7 +44,7 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
       <ul class="flex flex-wrap gap-2" aria-label="At a glance">
         <li class="badge badge-lg border-base-content/30 bg-base-100">Children's products only</li>
         <li class="badge badge-lg border-base-content/30 bg-base-100">CPSC and NHTSA recalls</li>
-        <li class="badge badge-lg border-base-content/30 bg-base-100">Updated daily</li>
+        <li class="badge badge-lg border-base-content/30 bg-base-100">Data {asOf(details)}</li>
       </ul>
     </section>
 
@@ -169,9 +170,9 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
           </li>
         </ul>
         <p>
-          No recall is written or edited by hand — this site only reformats what the agencies
-          publish. It is not affiliated with or endorsed by the CPSC or NHTSA. For anything
-          official, follow the link on a recall page through to{' '}
+          Recalls are shown in the agencies' own words. A few carry a short note where CPSC has said
+          since that the refund has ended or changed. This site is not affiliated with or endorsed
+          by the CPSC or NHTSA. For anything official, follow the link on a recall page through to{' '}
           <span class="font-medium">cpsc.gov</span> or <span class="font-medium">nhtsa.gov</span>.
         </p>
       </section>
@@ -207,9 +208,9 @@ const CARD = 'card card-border border-base-300 bg-base-100 shadow-xs p-6';
         </ol>
         <p>
           New recalls are collected from both agencies once a day and the site is republished
-          straight after, so a recall announced today should appear here by tomorrow. Older CPSC
-          recalls are checked again about every five weeks, so a later change to one can take that
-          long to show. The home page shows when the data was last updated. For the very latest
+          straight after, so a recall announced today is usually here by tomorrow. If that stops,
+          every page says so after four days. Older CPSC recalls are checked again about every five
+          weeks, so a later change to one can take that long to show. For the very latest
           announcements, check{' '}
           <a
             href="https://www.cpsc.gov/Recalls"
