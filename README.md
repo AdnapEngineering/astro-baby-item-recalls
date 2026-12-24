@@ -4,6 +4,8 @@ Check whether a crib, car seat, toy or anything else you own for a child has bee
 
 **Try it: [adnapengineering.github.io/astro-baby-item-recalls](https://adnapengineering.github.io/astro-baby-item-recalls/)**, or go straight to [recalls for high chairs](https://adnapengineering.github.io/astro-baby-item-recalls/recalls/?q=high+chair).
 
+![The home page on a computer: search beside a photo of a family, then three numbered steps for checking a product](docs/home-wide.webp)
+
 ![Three phone screens: the home page, headed "Check your child's gear for recalls", search results for "high chair", and a stroller recall that starts with what to do](docs/screens.webp)
 
 ## Why I built it
