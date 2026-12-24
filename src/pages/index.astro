@@ -3,7 +3,6 @@ import RecallListItem from '../components/RecallListItem.tsx';
 import Layout from '../layouts/Layout.astro';
 import { feedPath } from '../lib/feed';
 import { formatRecallDate } from '../lib/format';
-import { getHazardGroups } from '../lib/hazards';
 import { withBase } from '../lib/nav';
 import { getProductFamilies } from '../lib/product-types';
 import { getRecallDetails } from '../lib/recall-data';
@@ -17,10 +16,6 @@ const LATEST_COUNT = 10;
 const details = await getRecallDetails();
 const latest = details.slice(0, LATEST_COUNT).map(toRecallSummary);
 const topProducts = (await getProductFamilies()).sort((a, b) => b.count - a.count).slice(0, 4);
-const topHazards = (await getHazardGroups())
-  .slice()
-  .sort((a, b) => b.recalls.length - a.recalls.length)
-  .slice(0, 3);
 const updated = lastUpdatedBySource(details);
 const refreshes = [
   { label: 'CPSC recalls', at: updated.cpsc },
@@ -33,23 +28,22 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
 
 <Layout title="Baby Safety Site — check children's products for recalls">
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <section class="hero-wash mb-10 rounded-box p-6">
-      <h1 class="mb-3 text-3xl font-bold">Has your child's gear been recalled?</h1>
-      <p class="mb-4">
-        U.S. recalls of cribs, strollers, car seats, toys, and other children's products from the
-        Consumer Product Safety Commission and NHTSA, in one searchable place.
+    <section class="mb-8">
+      <h1 class="mb-2 text-3xl font-bold">Check your child's gear for recalls</h1>
+      <p class="mb-5 text-base-content/80 sm:text-lg">
+        U.S. recalls of cribs, strollers, car seats, toys, and more, updated every day.
       </p>
 
-      <form action={withBase('/recalls/')} method="get" role="search" class="mb-4">
+      <form action={withBase('/recalls/')} method="get" role="search" class="mb-5 max-w-2xl">
         <label for="home-search" class="mb-1 block font-medium">
           Search by product, brand, or store
         </label>
-        <div class="flex w-full flex-col gap-2 sm:flex-row">
+        <div class="flex gap-2">
           <input
             id="home-search"
             name="q"
             type="search"
-            class="input min-w-0 w-full"
+            class="input min-w-0 flex-1"
             placeholder="e.g. crib, stroller, Walmart"
           />
           <button type="submit" class="btn btn-primary">
@@ -59,38 +53,43 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
       </form>
 
       {/* Outlined chips, not the filled badges the recall rows use, so they read as links
-          rather than tags; one labelled row each for product types and hazards. */}
-      {(topProducts.length > 0 || topHazards.length > 0) && (
-        <div class="mb-5 space-y-3">
-          {[
-            { id: 'browse-products', label: 'By product', base: '/products/', groups: topProducts },
-            { id: 'browse-hazards', label: 'By hazard', base: '/hazards/', groups: topHazards },
-          ]
-            .filter(row => row.groups.length > 0)
-            .map(row => (
-              <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p id={row.id} class="text-sm font-medium text-base-content/80 sm:w-24 sm:shrink-0">
-                  {row.label}
-                </p>
-                <ul class="flex flex-wrap gap-2" aria-labelledby={row.id}>
-                  {row.groups.map(group => (
-                    <li>
-                      <a
-                        href={withBase(`${row.base}${group.slug}/`)}
-                        class="chip badge border-base-content/40 bg-base-100 hover:border-primary hover:text-primary"
-                      >
-                        {group.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          rather than tags. */}
+      {topProducts.length > 0 && (
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <p id="browse-products" class="text-sm font-medium text-base-content/80 sm:shrink-0">
+            Or browse by product
+          </p>
+          <ul class="flex flex-wrap gap-2" aria-labelledby="browse-products">
+            {topProducts.map(({ slug, name }) => (
+              <li>
+                <a
+                  href={withBase(`/products/${slug}/`)}
+                  class="chip badge border-base-content/40 bg-base-100 hover:border-primary hover:text-primary"
+                >
+                  {name}
+                </a>
+              </li>
             ))}
+          </ul>
         </div>
       )}
+    </section>
 
+    {/* Before the recalls: below them it was several screens down on a phone. Kept to three short
+        steps, so the newest recalls still start near the first screen. */}
+    <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-8 p-4 sm:p-6">
+      <h2 class="mb-2 text-lg font-semibold">How to check a product</h2>
+      <ol class="list-decimal space-y-1 ps-5 marker:font-semibold marker:text-primary sm:grid sm:grid-cols-3 sm:gap-x-10 sm:space-y-0">
+        <li>Search for the brand or product.</li>
+        <li>Compare the photo, model number, and dates with yours.</li>
+        <li>If it matches, stop using it and follow the steps on the recall page.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2 class="mb-1 text-2xl font-bold">Latest recalls</h2>
       {refreshes.length > 0 && (
-        <p class="text-sm text-base-content/70">
+        <p class="mb-4 text-sm text-base-content/70">
           {inStep ? (
             <>
               Recall data last updated <time datetime={refreshes[0].at}>{refreshes[0].date}</time>
@@ -109,10 +108,6 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
           </a>
         </p>
       )}
-    </section>
-
-    <section>
-      <h2 class="mb-4 text-2xl font-bold">Latest recalls</h2>
       {latest.length === 0 ? (
         <div class="alert alert-info">
           <span>No recalls to show yet — the recall database has not been populated.</span>
@@ -140,20 +135,6 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
           </div>
         </>
       )}
-    </section>
-
-    {/* Below the list rather than in the search box above it, so the latest recalls start
-        nearer the top of the screen. */}
-    <section class="card card-border border-base-300 bg-base-100 shadow-xs mt-10 p-6">
-      <h2 class="mb-2 text-lg font-semibold">How to check a product</h2>
-      <ol class="list-inside list-decimal space-y-1">
-        <li>Search for the brand or product name, or browse recalls by product type or hazard.</li>
-        <li>Open a recall and compare the photo, model numbers, and dates with your item.</li>
-        <li>
-          If it matches, stop using it and follow the remedy — the company's contact details are on
-          every recall page.
-        </li>
-      </ol>
     </section>
   </main>
 </Layout>
