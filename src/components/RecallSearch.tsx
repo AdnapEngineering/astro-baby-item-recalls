@@ -1,12 +1,12 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { RecallSummary } from '../lib/recall-details';
 import { mentionsFood } from '../lib/food';
 import { withBase } from '../lib/nav';
-import { filterRecalls, prepareSearch, REMEDIES } from '../lib/search';
-import FoodNotice from './FoodNotice';
+import { prepareSearch, REMEDIES, searchRecalls, type Search } from '../lib/search';
+import FoodNotice, { FDA_RECALLS } from './FoodNotice';
 import RecallListItem from './RecallListItem';
 import { useSearchIndex } from './useSearchIndex';
-import WarningsNotice from './WarningsNotice';
+import { WarningsLink } from './WarningsNotice';
 
 interface Props {
   /** The newest recalls, rendered on the server so the page has content before any fetch. */
@@ -31,6 +31,13 @@ interface Props {
 type Filters = { query: string; hazard: string; type: string; remedy: string };
 
 const countResults = (count: number) => `${count} result${count === 1 ? '' : 's'}`;
+const countRecalls = (count: number) => `${count} recall${count === 1 ? '' : 's'}`;
+const countMatches = (count: number, words: string) =>
+  `${countRecalls(count)} ${count === 1 ? 'matches' : 'match'} ${words}`;
+
+/** Said of a missing word with a digit, as a recall may cover a model its notice does not name. */
+const modelsNote = ({ missing }: Search) =>
+  missing.some(word => /\d/.test(word)) ? 'Notices do not list every model number. ' : '';
 
 // Filters build-time data entirely in the browser — no API or DB calls — so search works
 // on the static host and stays instant. The page carries only the first rows; the full index
@@ -129,10 +136,10 @@ export default function RecallSearch({
 
   // Keeps typing responsive: the list re-renders at lower priority than the input.
   const deferredQuery = useDeferredValue(query);
-  const results = useMemo(
+  const search = useMemo(
     () =>
       entries &&
-      filterRecalls(
+      searchRecalls(
         entries,
         deferredQuery,
         hazard || null,
@@ -141,6 +148,7 @@ export default function RecallSearch({
       ),
     [entries, deferredQuery, hazard, type, types, remedy]
   );
+  const results = search && search.recalls;
   const filtered = deferredQuery.trim() !== '' || hazard !== '' || type !== '' || remedy !== '';
   // Until the index arrives, an unfiltered view shows the server-rendered rows; a filtered
   // one has nothing to show yet, or at all if the index failed: the newest recalls would look
@@ -159,6 +167,12 @@ export default function RecallSearch({
   }
 
   const searched = deferredQuery.trim();
+  // Recalls that match only some of the words are not results for what was typed: those are 0, and
+  // the closest matches are counted apart, with the words they do match.
+  const isClosest = search?.match === 'some';
+  const count = isClosest ? 0 : (results?.length ?? 0);
+  const matched = !search || search.match === 'every' ? searched : search.words;
+  const asked = isClosest ? searched : matched;
   let status: string;
   if (results && filtered) status = `${countResults(results.length)}.`;
   else if (waiting) status = 'Loading recalls…';
@@ -175,7 +189,13 @@ export default function RecallSearch({
   // one that leaves the count alone: the next key cuts speech off, and Orca drops a change that
   // lands within 0.1 s of a keystroke's own. The words searched for are included because a live
   // region is only read when its text changes, and "stroll" and "stroller" can match as many.
-  const spoken = results && searched ? `${countResults(results.length)} for ${searched}.` : status;
+  let spoken = status;
+  if (search && searched) {
+    spoken = `${countResults(count)} for ${asked}.`;
+    if (search.match === 'spelling') spoken = `No recall mentions ${searched}. ${spoken}`;
+    if (isClosest && shown.length > 0)
+      spoken += ` ${countMatches(search.recalls.length, search.words)}.`;
+  }
   const [announced, setAnnounced] = useState(spoken);
   useEffect(() => {
     const pause = setTimeout(() => setAnnounced(spoken), 1000);
@@ -186,9 +206,16 @@ export default function RecallSearch({
   // than as every recall with some hidden.
   let heading = 'Latest recalls';
   let note = status;
-  if (results && filtered) {
-    heading = countResults(results.length) + (searched && ` for “${searched}”`);
-    note = results.length < 2 ? '' : searched ? 'Closest matches first.' : 'Newest first.';
+  if (search && filtered) {
+    heading = countResults(count) + (searched && ` for “${asked}”`);
+    if (search.match === 'spelling') {
+      note = `No recall mentions “${searched}”, so this is the nearest spelling.`;
+    } else if (isClosest && shown.length > 0) {
+      const missing = search.missing.map(word => `“${word}”`).join(' or ');
+      note = missing
+        ? `No recall here mentions ${missing}. ${modelsNote(search)}`
+        : 'No recall here has all of these words.';
+    } else note = count < 2 ? '' : searched ? 'Closest matches first.' : 'Newest first.';
   } else if (filtered) {
     heading = loadFailed
       ? 'Search is unavailable'
@@ -216,6 +243,22 @@ export default function RecallSearch({
     searchInput.current?.focus();
   }
   const clearFilters = () => clear({ hazard: '', type: '', remedy: '' });
+  // A search for each word that was left out, so that none of them is a dead end.
+  const otherWords = search && search.others.length > 0 && (
+    <p className="flex flex-wrap items-center gap-2">
+      <span>Or see</span>
+      {search.others.map(({ word, count }) => (
+        <button
+          key={word}
+          type="button"
+          className="btn btn-sm"
+          onClick={() => clear({ query: word, hazard: '', type: '', remedy: '' })}
+        >
+          {countRecalls(count)} for “{word}”
+        </button>
+      ))}
+    </p>
+  );
 
   // The results are up to date already, so this only leads to them. Leaving the search box also
   // puts a phone's keyboard away, which covers most of them.
@@ -457,10 +500,14 @@ export default function RecallSearch({
         <h2 ref={resultsHeading} tabIndex={-1} className="text-xl font-semibold outline-none!">
           {heading}
         </h2>
-        {/* Keeps its line when empty, so the rows stay put. Not read out twice where it only
-            repeats the status above. */}
+        {/* Keeps its line when empty, so the rows stay put, unless there are none. Not read out
+            twice where it only repeats the status above. */}
         <p
-          className="mb-3 min-h-5 text-sm text-base-content/70"
+          className={
+            isClosest && shown.length > 0
+              ? 'text-base-content/80'
+              : `mb-3 text-sm text-base-content/70 ${results?.length === 0 ? '' : 'min-h-5'}`
+          }
           aria-hidden={note === status || undefined}
         >
           {note}
@@ -473,28 +520,31 @@ export default function RecallSearch({
                 Finding no recall here does not mean a product is safe.
               </p>
               <p>
-                No stored recalls match. This site covers {coverage}, so an older recall would not
-                show here. Try fewer or different words, and check{' '}
-                <a
-                  href="https://www.cpsc.gov/Recalls"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link link-primary"
-                >
-                  cpsc.gov<span className="sr-only"> (opens in a new tab)</span>
-                </a>
-                , or{' '}
-                <a
-                  href="https://www.nhtsa.gov/recalls"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link link-primary"
-                >
-                  nhtsa.gov<span className="sr-only"> (opens in a new tab)</span>
-                </a>{' '}
-                for car seats.
+                {search && modelsNote(search)}
+                {search &&
+                  searched &&
+                  search.total > 0 &&
+                  `Without the filters, ${countMatches(search.total, `“${matched}”`)}. `}
+                This site covers {coverage}. Try fewer or different words, and check the agency too:
               </p>
-              <WarningsNotice />
+              <ul className="list-disc space-y-1.5 pl-5">
+                <li>
+                  <AgencyLink href="https://www.cpsc.gov/Recalls">cpsc.gov</AgencyLink> for most
+                  products
+                </li>
+                <li>
+                  <WarningsLink />, for unsafe products without a recall
+                </li>
+                <li>
+                  <AgencyLink href="https://www.nhtsa.gov/recalls">nhtsa.gov</AgencyLink> for car
+                  seats
+                </li>
+                <li>
+                  <AgencyLink href={FDA_RECALLS}>fda.gov</AgencyLink> for food, medicine and skin
+                  products
+                </li>
+              </ul>
+              {otherWords}
             </div>
             {/* Filters first: the search may well have matches without them. */}
             {filterCount > 0 ? (
@@ -511,9 +561,24 @@ export default function RecallSearch({
           </div>
         ) : (
           <>
+            {isClosest && (
+              <>
+                <p className="font-semibold">That does not mean a product is safe.</p>
+                <div className="mt-6 mb-3 space-y-1.5">
+                  <h3 className="text-lg font-semibold">
+                    {countMatches(search.recalls.length, `“${search.words}”`)}
+                  </h3>
+                  {otherWords}
+                </div>
+              </>
+            )}
             <ul className={settled ? 'space-y-3' : 'stagger space-y-3'} ref={list}>
               {shown.map(recall => (
-                <RecallListItem key={recall.recallId} recall={recall} headingLevel={3} />
+                <RecallListItem
+                  key={recall.recallId}
+                  recall={recall}
+                  headingLevel={isClosest ? 4 : 3}
+                />
               ))}
             </ul>
             {remaining > 0 && (
@@ -528,5 +593,15 @@ export default function RecallSearch({
         )}
       </div>
     </div>
+  );
+}
+
+/** A link to an agency's own list, which opens in a new tab and says so. */
+function AgencyLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="link link-primary">
+      {children}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }

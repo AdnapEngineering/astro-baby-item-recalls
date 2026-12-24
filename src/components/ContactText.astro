@@ -20,7 +20,10 @@ const segments = parseContactSegments(Astro.props.text);
     );
   }
   return (
-    <a href={segment.href} class="link link-primary">
+    <a
+      href={segment.href}
+      class:list={['link link-primary', segment.type === 'phone' && 'whitespace-nowrap']}
+    >
       {segment.label}
     </a>
   );

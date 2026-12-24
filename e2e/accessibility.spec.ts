@@ -7,6 +7,7 @@ const routes = [
   'recalls/',
   'recalls/1/',
   'recalls/2/',
+  'recalls/3/',
   'recalls/nhtsa-24c001000/',
   'hazards/',
   'hazards/entrapment/',
@@ -520,7 +521,7 @@ test('search is keyboard operable and announces results without moving focus', a
   await search.fill('no-such-product');
   await expect(page.getByRole('status')).toHaveText('0 results for no-such-product.');
   // Finding nothing says how far back the recalls go.
-  await expect(page.getByText('No stored recalls match')).toContainText(COVERAGE);
+  await expect(page.getByText('This site covers')).toContainText(COVERAGE);
   await expect(page.getByText('does not mean a product is safe')).toBeVisible();
   // Warnings are not collected yet, so finding nothing must not pass for "no known danger".
   await expect(warningsLink(page)).toBeVisible();
@@ -747,7 +748,7 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
   for (const filter of await filters.all()) await expect(filter).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(0);
-  await expect(page.getByText('No stored recalls match')).toHaveCount(0);
+  await expect(page.getByText('This site covers')).toHaveCount(0);
   expect((await scan(page)).violations).toEqual([]);
   await page.setViewportSize({ width: 320, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -812,6 +813,81 @@ test('clearing the filters keeps the search', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
   await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
   await expect(page).toHaveURL(/\/recalls\/\?q=Bobo$/);
+});
+
+test('a search no recall matches in full lists the closest ones, and says what they match', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('recalls/?q=acme+stroller&type=cribs');
+  const status = page.getByRole('status');
+  const heading = (level: number, name: string | RegExp) =>
+    page.getByRole('main').getByRole('heading', { level, name });
+  await expect(status).toHaveText('0 results for acme stroller. 1 recall matches acme.');
+  await page.getByRole('button', { name: 'Remove filter Product:' }).click();
+  await expect(status).toHaveText('0 results for acme stroller. 2 recalls match acme.');
+  await expect(heading(2, '0 results for “acme stroller”')).toBeVisible();
+  await expect(page.getByText('No recall here has all of these words.')).toBeVisible();
+  await expect(page.getByText('That does not mean a product is safe.')).toBeVisible();
+  await expect(heading(3, '2 recalls match “acme”')).toBeVisible();
+  await expect(heading(4, 'Acme Convertible Crib')).toBeVisible();
+  expect((await scan(page)).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
+  await page.getByRole('button', { name: 'Show 1 more' }).click();
+  await expect(heading(4, /ride safe/i).getByRole('link')).toBeFocused();
+
+  // Filters that hide them all are not the reason to look elsewhere.
+  await page.goto('recalls/?q=acme+stroller&type=feeding');
+  await expect(status).toHaveText('0 results for acme stroller.');
+  await expect(page.getByText('Without the filters, 2 recalls match “acme”.')).toBeVisible();
+
+  // The word left out searches for itself, without filters that could hide what it promised.
+  await page.getByRole('button', { name: '1 recall for “stroller”' }).click();
+  await expect(page).toHaveURL(/\/recalls\/\?q=stroller$/);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(status).toHaveText('1 result for stroller.');
+});
+
+test('a typo is searched as the nearest spelling, and a word no recall has is named', async ({
+  page,
+}) => {
+  await page.goto('recalls/?q=Bobbo');
+  const status = page.getByRole('status');
+  await expect(status).toHaveText('No recall mentions Bobbo. 1 result for bobo.');
+  await expect(page.getByRole('heading', { name: '1 result for “bobo”' })).toBeVisible();
+  await expect(
+    page.getByText('No recall mentions “Bobbo”, so this is the nearest spelling.')
+  ).toBeVisible();
+  // What was typed stays in the search box and the address.
+  await expect(page.getByRole('searchbox')).toHaveValue('Bobbo');
+  await expect(page).toHaveURL(/\?q=Bobbo$/);
+
+  await page.getByRole('searchbox').fill('acme xyz-9000');
+  await expect(status).toHaveText('0 results for acme xyz-9000. 2 recalls match acme.');
+  await expect(
+    page.getByText(
+      'No recall here mentions “xyz” or “9000”. Notices do not list every model number.'
+    )
+  ).toBeVisible();
+});
+
+test('a search that finds nothing at all says where else to look', async ({ page }) => {
+  await page.goto('recalls/?q=xyz9000');
+  await expect(page.getByText('does not mean a product is safe')).toBeVisible();
+  await expect(page.getByText('Notices do not list every model number.')).toBeVisible();
+  const places = page.getByRole('main').getByRole('listitem');
+  await expect(places).toHaveCount(4);
+  for (const [name, href] of [
+    ['cpsc.gov', 'https://www.cpsc.gov/Recalls'],
+    ["CPSC's safety warnings", 'https://www.cpsc.gov/Recalls?view=psw'],
+    ['nhtsa.gov', 'https://www.nhtsa.gov/recalls'],
+    ['fda.gov', 'https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts'],
+  ] as const)
+    await expect(
+      places.getByRole('link', { name: `${name} (opens in a new tab)`, exact: true })
+    ).toHaveAttribute('href', href);
 });
 
 test('Search leads to the results, by button or by key', async ({ page }) => {
@@ -978,8 +1054,9 @@ test('the search island script carries no zod or keyword tables', async ({ page,
     }
   }
   expect(seen.size).toBeGreaterThan(1);
-  // Minified names change, so match zod internals and a keyword from the tables.
-  expect(code).not.toMatch(/_zod|ZodError|bassinet/);
+  // Minified names change, so match zod internals and a keyword from the tables, one that search has
+  // no other name for.
+  expect(code).not.toMatch(/_zod|ZodError|positioning/);
 });
 
 test('hovering a recall prefetches its page, on static lists and in search results', async ({
@@ -1041,16 +1118,126 @@ test('hazard pages link into search filtered to that hazard', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('1 result.');
 });
 
-test('recall pages lead with what to do and jump to the company contact', async ({ page }) => {
+test('recall pages lead with how to tell, then what to do, and jump to the company contact', async ({
+  page,
+}) => {
   await page.goto('recalls/1/');
   const headings = await page
     .getByRole('main')
     .getByRole('heading', { level: 2 })
     .allTextContents();
-  expect(headings.slice(0, 2)).toEqual(['What to do', 'What was recalled']);
+  expect(headings.slice(0, 2)).toEqual(['Is yours included?', 'What to do']);
   await page.getByRole('link', { name: 'Company contact details' }).click();
   await expect(page).toHaveURL(/#contact$/);
   await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeInViewport();
+});
+
+test('the heading of a recall is what was recalled, and only the page title goes on to why', async ({
+  page,
+}) => {
+  const title = 'Acme recalls infant cribs due to entrapment hazard';
+  await page.goto('recalls/1/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Acme recalls infant cribs');
+  await expect(page.getByText('due to entrapment hazard', { exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(`${title} — Baby Safety Site`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    new RegExp(`^${title}`)
+  );
+});
+
+const unitCheck = (page: Page) => page.getByRole('region', { name: 'Is yours included?' });
+
+test('on a phone the number to compare and the way to what to do are on the first screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('recalls/1/');
+  await expect(unitCheck(page).getByText('AC-123', { exact: true })).toBeInViewport({ ratio: 1 });
+  const link = page.getByRole('link', { name: 'What to do' });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('main').getByText('Remedy: Refund')).toHaveCount(2);
+  await link.click();
+  await expect(page.getByRole('heading', { name: 'What to do' })).toBeInViewport();
+});
+
+test('a recall page puts what there is to compare first, and leaves no word of the notice out', async ({
+  browser,
+}) => {
+  // Without JavaScript, as it is all in the page.
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    await page.goto('http://127.0.0.1:4322/astro-baby-item-recalls/recalls/1/');
+    const card = unitCheck(page);
+    await expect(card.getByRole('listitem')).toHaveText([
+      'Compare the model number on the crib label with AC-123 before use.',
+      'Only cribs without a QC2026 sticker are included in this recall.',
+      'Sold: Acme stores nationwide from May 2025 to June 2026 for about $200.',
+    ]);
+    // Bold is for the number to look for, so not for one that the recalled cribs do not have.
+    await expect(card.getByText('AC-123', { exact: true })).toHaveCSS('font-weight', '700');
+    await expect(card.getByText('QC2026')).toHaveCSS('font-weight', '400');
+
+    await expect(card.getByRole('heading', { name: 'The rest of the description' })).toBeVisible();
+    await expect(card.getByText('The crib is white and folds flat.')).toBeVisible();
+    await expect(card.getByText('Not sure? Ask the company:')).toBeVisible();
+    // Said once: neither the shops nor the description come again further down.
+    const text = await page.getByRole('main').innerText();
+    for (const words of ['Acme stores nationwide', 'white and folds flat', 'QC2026', 'L1001 L1002'])
+      expect(text.split(words)).toHaveLength(2);
+
+    await card.getByRole('link', { name: 'Go to the list' }).click();
+    await expect(page.getByRole('heading', { name: 'The list in the notice' })).toBeInViewport();
+    await card.getByRole('link', { name: 'See all 3 photos' }).click();
+    const slider = page.getByRole('region', { name: 'Product photos' });
+    await expect(slider).toBeInViewport();
+    await card.getByRole('link', { name: 'See the photo of the label' }).click();
+    await expect(slider.getByRole('img', { name: 'Label on the crib headboard' })).toBeInViewport({
+      ratio: 0.9,
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+test('the card leads to the photo of the label, and the slider agrees which one it is', async ({
+  page,
+}) => {
+  await page.goto('recalls/1/');
+  const slider = page.getByRole('region', { name: 'Product photos' });
+  await unitCheck(page).getByRole('link', { name: 'See the photo of the label' }).click();
+  await expect(slider.getByRole('img', { name: 'Label on the crib headboard' })).toBeInViewport({
+    ratio: 0.9,
+  });
+  await expect(slider.getByText('Photo 2 of 3')).toBeVisible();
+  // Next goes on from there.
+  await slider.getByRole('button', { name: 'Next photo' }).click();
+  await expect(slider.getByText('Photo 3 of 3')).toBeVisible();
+  // The same link again, once the visitor has moved on.
+  await unitCheck(page).getByRole('link', { name: 'See the photo of the label' }).click();
+  await expect(slider.getByText('Photo 2 of 3')).toBeVisible();
+});
+
+test('a recall page says where the numbers are when the notice leaves them out', async ({
+  page,
+}) => {
+  await page.goto('recalls/3/');
+  await expect(unitCheck(page)).toContainText('the copy CPSC sends us leaves it out');
+  // Once for the list, and once more as the company has closed, so it is not the one to ask.
+  await expect(unitCheck(page)).toContainText('Not sure? Treat it as recalled, or check the');
+  await expect(unitCheck(page)).not.toContainText('Ask the company');
+  const official = unitCheck(page).getByRole('link', {
+    name: 'official CPSC notice (opens in a new tab)',
+  });
+  await expect(official).toHaveCount(2);
+
+  await page.goto('recalls/nhtsa-24c001000/');
+  await expect(unitCheck(page).getByText('Acme Ride Safe', { exact: true })).toBeVisible();
+  await expect(unitCheck(page)).toContainText('names this product but not its model numbers');
+  await expect(unitCheck(page).getByRole('link', { name: "NHTSA's page" })).toBeVisible();
+  await expect(unitCheck(page).getByRole('link', { name: '1-800-555-0142' })).toBeVisible();
 });
 
 test('a link that cannot be copied says so on the button', async ({ page }) => {
@@ -1323,6 +1510,13 @@ test('a recall whose refund has ended says so on its page and wherever it is lis
   ).toBeVisible();
   await expect(whatToDo.getByText('contact Bobo for a full refund')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Company contact details' })).toHaveCount(0);
+  await expect(unitCheck(page)).toContainText('Not sure? Treat it as recalled, or check the');
+  await expect(unitCheck(page)).not.toContainText('Ask the company');
+  // At the top as well, and bold, since what to do about it is further down.
+  await expect(page.getByText('Refund no longer available', { exact: true })).toHaveCSS(
+    'font-weight',
+    '700'
+  );
 
   for (const route of ['recalls/?q=Bobo', 'products/stroller/', 'my-gear/#gear=Bobo']) {
     await page.goto(route);
@@ -1601,8 +1795,8 @@ test('the photo viewer announces a new photo in one message, and nothing on open
     new MutationObserver(records => {
       for (const { target } of records) {
         const live = (target as Element).closest('[aria-live]') !== null;
-        // Not Date.now(), which stands still here.
-        const at = Number(document.timeline.currentTime);
+        // Not Date.now(), which stands still here. An event is stamped with the browser's own clock.
+        const at = new Event('now').timeStamp;
         if (target.textContent) changes.push({ live, text: target.textContent, at });
       }
     }).observe(viewer, { childList: true, subtree: true });
