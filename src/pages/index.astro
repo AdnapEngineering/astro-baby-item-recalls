@@ -1,4 +1,6 @@
 ---
+import { Image } from 'astro:assets';
+import family from '../assets/home-family.jpg';
 import RecallListItem from '../components/RecallListItem.tsx';
 import Layout from '../layouts/Layout.astro';
 import { feedPath } from '../lib/feed';
@@ -28,51 +30,65 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
 
 <Layout title="Baby Safety Site — check children's products for recalls">
   <main id="main" tabindex="-1" class="mx-auto max-w-4xl p-4">
-    <section class="mb-8">
-      <h1 class="mb-2 text-3xl font-bold">Check your child's gear for recalls</h1>
-      <p class="mb-5 text-base-content/80 sm:text-lg">
-        U.S. recalls of cribs, strollers, car seats, toys, and more, updated every day.
-      </p>
+    <section class="mb-8 md:grid md:grid-cols-[1fr_18rem] md:items-center md:gap-8">
+      {/* Sets the tone and says nothing the text does not, so its alt text is empty. A banner on
+          phones, kept short so that search stays on the first screen. */}
+      <Image
+        src={family}
+        alt=""
+        widths={[400, 640, 860]}
+        sizes="(width < 48rem) calc(100vw - 2rem), 27rem"
+        quality={70}
+        loading="eager"
+        fetchpriority="high"
+        class="mb-4 h-[150px] w-full rounded-box bg-base-300 object-cover object-[50%_25%] md:order-last md:mb-0 md:h-72 md:object-[30%_50%]"
+      />
+      <div>
+        <h1 class="mb-2 text-3xl font-bold">Check your child's gear for recalls</h1>
+        <p class="mb-5 text-base-content/80 sm:text-lg">
+          U.S. recalls of cribs, strollers, car seats, toys, and more, updated every day.
+        </p>
 
-      <form action={withBase('/recalls/')} method="get" role="search" class="mb-5 max-w-2xl">
-        <label for="home-search" class="mb-1 block font-medium">
-          Search by product, brand, or store
-        </label>
-        <div class="flex gap-2">
-          <input
-            id="home-search"
-            name="q"
-            type="search"
-            class="input min-w-0 flex-1"
-            placeholder="e.g. crib, stroller, Walmart"
-          />
-          <button type="submit" class="btn btn-primary">
-            Search
-          </button>
-        </div>
-      </form>
+        <form action={withBase('/recalls/')} method="get" role="search" class="mb-5 max-w-2xl">
+          <label for="home-search" class="mb-1 block font-medium">
+            Search by product, brand, or store
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="home-search"
+              name="q"
+              type="search"
+              class="input min-w-0 flex-1"
+              placeholder="e.g. crib, stroller, Walmart"
+            />
+            <button type="submit" class="btn btn-primary">
+              Search
+            </button>
+          </div>
+        </form>
 
-      {/* Outlined chips, not the filled badges the recall rows use, so they read as links
-          rather than tags. */}
-      {topProducts.length > 0 && (
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <p id="browse-products" class="text-sm font-medium text-base-content/80 sm:shrink-0">
-            Or browse by product
-          </p>
-          <ul class="flex flex-wrap gap-2" aria-labelledby="browse-products">
-            {topProducts.map(({ slug, name }) => (
-              <li>
-                <a
-                  href={withBase(`/products/${slug}/`)}
-                  class="chip badge border-base-content/40 bg-base-100 hover:border-primary hover:text-primary"
-                >
-                  {name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {/* Outlined chips, not the filled badges the recall rows use, so they read as links
+            rather than tags. */}
+        {topProducts.length > 0 && (
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <p id="browse-products" class="text-sm font-medium text-base-content/80 sm:shrink-0">
+              Or browse by product
+            </p>
+            <ul class="flex flex-wrap gap-2" aria-labelledby="browse-products">
+              {topProducts.map(({ slug, name }) => (
+                <li>
+                  <a
+                    href={withBase(`/products/${slug}/`)}
+                    class="chip badge border-base-content/40 bg-base-100 hover:border-primary hover:text-primary"
+                  >
+                    {name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
 
     {/* Before the recalls: below them it was several screens down on a phone. Kept to three short

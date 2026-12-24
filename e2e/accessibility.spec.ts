@@ -173,18 +173,23 @@ test('on a phone the menu is one line, and Home and About are still a tap away',
   await expect(home).toHaveAttribute('aria-current', 'page');
 });
 
-test('on a phone the home page has search, the steps and the first recall near the top', async ({
-  page,
-}) => {
+test('on a phone the home page fits its photo and search on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto('');
+  // Decoration, so it has no role to find it by.
+  const photo = page.locator('main img').first();
+  await expect(photo).toHaveAttribute('alt', '');
+  await expect
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBeGreaterThan(300);
   const top = async (item: Locator) => (await item.boundingBox())!.y;
   const search = await top(page.getByRole('searchbox'));
   const steps = await top(page.getByRole('heading', { name: 'How to check a product' }));
   const latest = await top(page.getByRole('heading', { name: 'Latest recalls' }));
-  expect(search).toBeLessThan(400);
+  expect(search).toBeLessThan(500);
   expect(steps).toBeGreaterThan(search);
   expect(latest).toBeGreaterThan(steps);
+  expect(latest).toBeLessThan(941);
 });
 
 /** Badges whose text runs outside their outline, as a wrapped one does at a fixed height. */
@@ -1103,8 +1108,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'View full size' }).click();
     const dialog = page.getByRole('dialog');
     const photo = dialog.getByRole('img');
-    const shows = (n: number) =>
-      expect(dialog.getByText(`Photo ${n} of 3`, { exact: true })).toBeVisible();
+    const shows = (n: number) => expect(photoCount(dialog, `Photo ${n} of 3`)).toBeVisible();
     await shows(1);
     // Nothing before the first.
     await swipe(page, photo, 0.6);
@@ -1288,6 +1292,13 @@ async function smallOriginals(page: Page) {
   );
 }
 
+/**
+ * The count under the photo in the viewer. The last of two when the photo has no caption: it is then
+ * also announced in just these words, a moment later.
+ */
+const photoCount = (dialog: Locator, text: string) =>
+  dialog.getByText(text, { exact: true }).last();
+
 /** The width a photo is drawn at, without the empty space object-fit leaves around it. */
 const drawnWidth = (photo: Locator) =>
   photo.evaluate((img: HTMLImageElement) => {
@@ -1341,7 +1352,7 @@ for (const viewport of [
       await page.locator('.modal-box').evaluate(box => box.scrollWidth <= box.clientWidth)
     ).toBe(true);
     await dialog.getByRole('button', { name: 'Next photo' }).click();
-    await expect(dialog.getByText('Photo 2 of 2', { exact: true })).toBeVisible();
+    await expect(photoCount(dialog, 'Photo 2 of 2')).toBeVisible();
     expect((await scan(page)).violations).toEqual([]);
   });
 }
@@ -1377,7 +1388,7 @@ test('full size steps through the photos and closes on the one last viewed', asy
   await open.click();
   const dialog = page.getByRole('dialog');
   const next = dialog.getByRole('button', { name: 'Next photo' });
-  await expect(dialog.getByText('Photo 1 of 3', { exact: true })).toBeVisible();
+  await expect(photoCount(dialog, 'Photo 1 of 3')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Previous photo' })).toHaveAttribute(
     'aria-disabled',
     'true'
@@ -1385,16 +1396,16 @@ test('full size steps through the photos and closes on the one last viewed', asy
   await dialog.getByRole('button', { name: 'Zoom in' }).click();
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 2 of 3', { exact: true })).toBeVisible();
+  await expect(photoCount(dialog, 'Photo 2 of 3')).toBeVisible();
   await expect(dialog.getByText(/^Label on the crib headboard/)).toBeVisible();
   // Each photo starts whole, so nobody lands in the corner of one they have not seen.
   await expect(dialog.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 3 of 3', { exact: true })).toBeVisible();
+  await expect(photoCount(dialog, 'Photo 3 of 3')).toBeVisible();
   await expect(next).toHaveAttribute('aria-disabled', 'true');
   await expect(next).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Photo 3 of 3', { exact: true })).toBeVisible();
+  await expect(photoCount(dialog, 'Photo 3 of 3')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Photo 3 of 3').filter({ visible: true })).toHaveCount(1);
