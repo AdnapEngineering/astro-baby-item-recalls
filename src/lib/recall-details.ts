@@ -8,6 +8,7 @@ import type {
 import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
 import { recallImages } from './recall-images';
+import { RECALL_NOTES, type RecallNote } from './recall-notes';
 import { recallTitle } from './recall-title';
 import { hazardLabel, hazardTags, productTypeLabel, productTypes } from './recalls';
 import { safeHttpUrl } from './urls';
@@ -24,8 +25,10 @@ export type RecallDetail = RecallRow & {
   hazardTags: { slug: string; label: string }[];
   /** What kind of item this is, derived at build time; see PRODUCT_TYPES. */
   productTypes: { slug: string; label: string }[];
-  /** Refund | Repair | Replace, deduplicated. */
+  /** Refund | Repair | Replace, deduplicated, or what the note says has become of them. */
   remedyOptions: string[];
+  /** What a later CPSC notice changed about the remedy, if anything; see RECALL_NOTES. */
+  note: RecallNote | null;
   /** Product names and model numbers supplied by CPSC, in API order. */
   productIdentifiers: ProductIdentifier[];
   /** A small copy of the hero photo for list rows, when the build generated one. */
@@ -106,6 +109,7 @@ export function assembleRecallDetails(
             description: row.description,
           }).map(slug => ({ slug, label: productTypeLabel(slug) })),
           remedyOptions: [],
+          note: RECALL_NOTES[row.recallNumber ?? ''] ?? null,
         },
       ];
     })
@@ -124,6 +128,9 @@ export function assembleRecallDetails(
   for (const { recallId, option } of optionRows) {
     const detail = details.get(recallId);
     if (detail && !detail.remedyOptions.includes(option)) detail.remedyOptions.push(option);
+  }
+  for (const detail of details.values()) {
+    if (detail.note) detail.remedyOptions = detail.note.remedy;
   }
 
   // recallDate is an ISO string, so a string compare is already chronological. Ties fall

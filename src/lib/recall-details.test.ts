@@ -55,6 +55,22 @@ describe('assembleRecallDetails', () => {
     expect(details.map(d => d.recallId)).toEqual([2, 3, 1]);
   });
 
+  it('gives the remedy as it stands where a later CPSC notice ended it', () => {
+    const [ended, other] = assembleRecallDetails(
+      [recallRow(2, { recallNumber: '26181' }), recallRow(1, { recallNumber: '26182' })],
+      [],
+      [
+        { recallId: 2, option: 'Refund' },
+        { recallId: 1, option: 'Refund' },
+      ]
+    );
+    expect(ended!.remedyOptions).toEqual(['Refund no longer available']);
+    expect(ended!.note?.warning?.number).toBe('26-586');
+    // Lists, search, My gear and the feeds all read it from here.
+    expect(toRecallSummary(ended!).remedyOptions).toEqual(['Refund no longer available']);
+    expect(other).toMatchObject({ remedyOptions: ['Refund'], note: null });
+  });
+
   it('attaches hazards and remedy options, listing each category and option once', () => {
     const [detail] = assembleRecallDetails(
       [recallRow(1)],

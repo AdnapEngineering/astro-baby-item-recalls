@@ -4,11 +4,11 @@ import familyPhoto from '../assets/home-family.jpg';
 import RecallListItem from '../components/RecallListItem.tsx';
 import Layout from '../layouts/Layout.astro';
 import { feedPath } from '../lib/feed';
-import { formatRecallDate } from '../lib/format';
+import { asOf, freshness } from '../lib/freshness';
 import { withBase } from '../lib/nav';
 import { getProductFamilies } from '../lib/product-types';
 import { getRecallDetails } from '../lib/recall-data';
-import { lastUpdatedBySource, toRecallSummary } from '../lib/recall-details';
+import { toRecallSummary } from '../lib/recall-details';
 
 /** How many of the newest recalls the home page shows before pointing to search. */
 const LATEST_COUNT = 10;
@@ -53,14 +53,7 @@ const STEPS = [
     detail: 'Then follow the steps on the recall page.',
   },
 ];
-const updated = lastUpdatedBySource(details);
-const refreshes = [
-  { label: 'CPSC recalls', at: updated.cpsc },
-  { label: 'NHTSA car seats', at: updated.nhtsa },
-].flatMap(({ label, at }) => (at ? [{ label, at, date: formatRecallDate(at) }] : []));
-// One date while the agencies agree. The NHTSA ingest may fail without stopping the deploy, so
-// once they differ each is named, rather than the fresher date covering for the stale one.
-const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date;
+const updates = freshness(details);
 ---
 
 <Layout title="Baby Safety Site — check children's products for recalls">
@@ -99,7 +92,8 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
           Check your child's gear for recalls
         </h1>
         <p class="mb-5 text-base-content/80 sm:mb-7 sm:text-lg sm:text-balance">
-          Recalls from U.S. safety agencies CPSC and NHTSA, updated every day.
+          Recalls from U.S. safety agencies CPSC and NHTSA
+          {updates.length > 0 && `, ${asOf(details)}`}.
         </p>
 
         <form action={withBase('/recalls/')} method="get" role="search" class="mb-5 max-w-2xl">
@@ -179,20 +173,14 @@ const inStep = refreshes.length === 2 && refreshes[0].date === refreshes[1].date
 
       <section>
         <h2 class="mb-1 text-2xl font-bold">Latest recalls</h2>
-        {refreshes.length > 0 && (
+        {updates.length > 0 && (
           <p class="mb-4 text-sm text-base-content/70">
-            {inStep ? (
+            {updates.map(({ what, at, day }, i) => (
               <>
-                Recall data last updated <time datetime={refreshes[0].at}>{refreshes[0].date}</time>
+                {i > 0 && '. '}
+                {what} last updated <time datetime={at}>{day}</time>
               </>
-            ) : (
-              refreshes.map(({ label, at, date }, i) => (
-                <>
-                  {i > 0 && '; '}
-                  {label} updated <time datetime={at}>{date}</time>
-                </>
-              ))
-            )}
+            ))}
             .{' '}
             <a href={feedPath()} class="link link-primary" data-astro-prefetch="false">
               Follow new recalls by RSS
