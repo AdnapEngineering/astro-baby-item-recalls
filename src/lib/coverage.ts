@@ -1,3 +1,4 @@
+import { asOf } from './freshness';
 import { NHTSA_MIN_RECALL_DATE } from './nhtsa';
 import type { RecallDetail } from './recall-details';
 
@@ -31,12 +32,13 @@ export function cpscSince(details: Dated[]): string | null {
 export const CAR_SEATS_SINCE = NHTSA_MIN_RECALL_DATE.slice(0, 4);
 
 /**
- * How far back the site's recalls go: "CPSC recalls since April 2025 and car seat recalls since
- * 2021". Shown wherever finding nothing could be read as "never recalled", so it must not claim
- * too much.
+ * What the site's recalls cover: "CPSC recalls since April 2025 and car seat recalls since 2021, as
+ * of Dec 23, 2026". Shown wherever finding nothing could be read as "never recalled", so it must
+ * not claim too much.
  */
-export function coverageText(details: Dated[]): string {
+export function coverageText(details: (Dated & Pick<RecallDetail, 'lastSeen'>)[]): string {
   const carSeats = `car seat recalls since ${CAR_SEATS_SINCE}`;
   const month = cpscSince(details);
-  return month ? `CPSC recalls since ${month} and ${carSeats}` : carSeats;
+  const what = month ? `CPSC recalls since ${month} and ${carSeats}` : carSeats;
+  return [what, asOf(details)].filter(Boolean).join(', ');
 }

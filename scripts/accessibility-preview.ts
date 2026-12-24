@@ -54,6 +54,8 @@ try {
     db,
     {
       RecallID: 2,
+      // One whose refund has ended, by RECALL_NOTES, so its page and rows are checked with the note.
+      RecallNumber: '26181',
       // Also a bassinet, so with LIST_PAGE_SIZE=1 below the sleep type spans two pages.
       Title: 'Bobo recalls stroller and bassinet sets due to fall hazard',
       // Blank, as CPSC sometimes sends it, so the page must fall back to a default description.
@@ -62,6 +64,9 @@ try {
       // Served with the smaller copies made below; the tests answer for the originals.
       Images: ORIGINALS.map(URL => ({ URL })),
       Hazards: [{ Name: 'The frame can collapse, posing a fall hazard.' }],
+      RemedyOptions: [{ Option: 'Refund' }],
+      Remedies: [{ Name: 'Stop using the stroller and contact Bobo for a full refund.' }],
+      ConsumerContact: 'Bobo at 800-555-0199.',
     },
     '2026-10-02T12:00:00.000Z'
   );

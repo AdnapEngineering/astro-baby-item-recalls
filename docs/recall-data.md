@@ -56,6 +56,10 @@ A record that CPSC sends without something a recall cannot do without, such as i
 
 Nor is a CPSC title always the recall's own: the API has sent a pool recall under a plush toy recall's title. The link to CPSC's notice, in the same record, has had the right words each time, so the build compares the two and uses the link's words when the title is plainly another recall's ([`src/lib/recall-title.ts`](../src/lib/recall-title.ts)). The database keeps what CPSC sent, and the build logs which recalls it changed (`[titles] …`). A link has no punctuation, so those titles read a little plainer.
 
+## When a refund has ended
+
+CPSC's API keeps offering a remedy as it was first announced, even after the company has closed or stopped answering. CPSC says so elsewhere: in a later safety warning, or in its own [list of recalls](https://www.cpsc.gov/s3fs-public/recall-data/recalls_recall_listing.csv). [`src/lib/recall-notes.ts`](../src/lib/recall-notes.ts) holds a note for each such recall, by recall number. The note replaces the remedy on the recall's page, in lists, search, My gear and the feeds, and leads to CPSC's own words. A note never says more than CPSC does.
+
 ## Car seats
 
 The NHTSA ingest has no window: it keeps campaigns with a recall date on or after `NHTSA_MIN_RECALL_DATE` in [`src/lib/nhtsa.ts`](../src/lib/nhtsa.ts) (2021-01-01; seats expire 6 to 10 years after manufacture), a few dozen in all, so every run reloads them and picks up corrections to older ones. The cutoff is fixed. If you move it later, the ingest stops loading the older campaigns, but its cleanup will usually skip removing them (more than 10 at once), so delete them by hand, hazards and remedy options first:

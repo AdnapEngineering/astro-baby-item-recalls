@@ -8,7 +8,7 @@ Defined in [`.github/workflows/ingest.yml`](../.github/workflows/ingest.yml).
 
 Runs `npm run ingest`, then `npm run ingest:nhtsa`, against Turso. The NHTSA step has `continue-on-error`, so an NHTSA outage shows as a failed step and a warning on the run, but still lets the run succeed and the rebuild publish the CPSC update. The home page then dates the two sources separately.
 
-- **Daily** at 12:00 UTC (`0 12 * * *`)
+- **Daily** at 12:17 UTC (`17 12 * * *`), though GitHub often starts it hours later. It also turns scheduled workflows off after 60 days without activity in the repository, and nothing here prevents that: enable the workflow again on the Actions page, then run it. Meanwhile every page says how old its data is (`src/components/StaleNotice.astro`).
 - **Manually**, via Actions → _Ingest recalls_ → _Run workflow_, or `gh workflow run "Ingest recalls" -f days=200`
 
 Manual runs take a `days` input (default `200`) that becomes `INGEST_DAYS`. Scheduled runs leave it empty and use the script's 30-day default — a deliberately wide margin over the 1-day gap, because CPSC sometimes publishes recalls with a backdated `RecallDate` that a tighter window would miss.
