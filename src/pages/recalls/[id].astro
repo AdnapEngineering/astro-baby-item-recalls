@@ -68,10 +68,10 @@ const facts = [
             Recalled <time datetime={recall.recallDate}>{formatRecallDate(recall.recallDate)}</time>
           </p>
           <div class="flex items-center gap-2" data-share-controls hidden>
-            <button type="button" class="btn btn-sm btn-outline" data-copy-link>
+            <button type="button" class="btn btn-sm btn-outline" data-share>
               Copy link
             </button>
-            <span class="sr-only" aria-live="polite" data-copy-status></span>
+            <span class="sr-only" aria-live="polite" data-share-status></span>
           </div>
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
@@ -109,26 +109,24 @@ const facts = [
       {/* First: a parent who owns the item needs the remedy before the background. */}
       {(recall.remedy || recall.remedyOptions.length > 0 || recall.consumerContact) && (
         <section
-          class="mb-6 rounded-box border border-success bg-success/10 p-4"
+          class="card card-border border-base-300 border-l-4 border-l-primary bg-base-100 shadow-xs mb-6 p-4"
           aria-labelledby="what-to-do"
         >
           <h2 id="what-to-do" class="mb-2 text-xl font-semibold">
             What to do
           </h2>
           {recall.remedyOptions.length > 0 && (
-            <ul class="mb-2 flex flex-wrap gap-2" aria-label="Remedy options">
-              {recall.remedyOptions.map(option => (
-                <li class="badge badge-success">{option}</li>
-              ))}
-            </ul>
+            <p class="mb-2">
+              <span class="font-semibold">Remedy:</span> {recall.remedyOptions.join(' · ')}
+            </p>
           )}
           {recall.remedy && (
-            <p class="mb-2">
+            <p>
               <ContactText text={recall.remedy} />
             </p>
           )}
           {recall.consumerContact && (
-            <a href="#contact" class="link link-primary inline-flex min-h-6 items-center">
+            <a href="#contact" class="btn btn-outline mt-4 self-start">
               Company contact details <span aria-hidden="true">↓</span>
             </a>
           )}
@@ -171,13 +169,15 @@ const facts = [
       )}
 
       {facts.length > 0 && (
-        <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 p-4">
-          <h2 class="mb-3 text-xl font-semibold">Details</h2>
-          <dl class="grid gap-x-4 gap-y-2.5 sm:grid-cols-[max-content_1fr]">
+        <section class="card card-border border-base-300 bg-base-100 shadow-xs mb-6 overflow-hidden">
+          <h2 class="p-4 pb-3 text-xl font-semibold">Details</h2>
+          {/* Each label beside its answer, on phones too. They stack only when the screen is
+              narrower than any current phone, or the page is zoomed in that far. */}
+          <dl class="divide-y divide-base-300 border-t border-base-300">
             {facts.map(fact => (
-              <>
+              <div class="grid gap-x-4 px-4 py-2.5 odd:bg-base-200 min-[22.5rem]:grid-cols-[8.5rem_1fr] sm:grid-cols-[12rem_1fr]">
                 <dt class="font-semibold">{fact.term}</dt>
-                <dd class="mb-2 sm:mb-0">
+                <dd>
                   {fact.isWarning && (
                     <span class="badge badge-sm badge-warning mr-1.5 align-middle">Reported</span>
                   )}
@@ -189,7 +189,7 @@ const facts = [
                     fact.value
                   )}
                 </dd>
-              </>
+              </div>
             ))}
           </dl>
         </section>
@@ -234,10 +234,15 @@ const facts = [
   }
 
   const controls = document.querySelector<HTMLElement>('[data-share-controls]');
-  const button = document.querySelector<HTMLButtonElement>('[data-copy-link]');
-  const status = document.querySelector<HTMLElement>('[data-copy-status]');
+  const button = document.querySelector<HTMLButtonElement>('[data-share]');
+  const status = document.querySelector<HTMLElement>('[data-share-status]');
+  // A phone's own share sheet leads to the people someone would send this to. Some computers have
+  // one too, but there a copied link is more use.
+  const hasShareSheet = 'share' in navigator && window.matchMedia('(pointer: coarse)').matches;
 
-  if (controls && button && status && navigator.clipboard) {
+  if (controls && button && status && (hasShareSheet || navigator.clipboard)) {
+    const idleLabel = hasShareSheet ? 'Share' : 'Copy link';
+    button.textContent = idleLabel;
     controls.hidden = false;
     let resetTimer: number | undefined;
     const report = (label: string, message: string) => {
@@ -245,16 +250,29 @@ const facts = [
       status.textContent = message;
       window.clearTimeout(resetTimer);
       resetTimer = window.setTimeout(() => {
-        button.textContent = 'Copy link';
+        button.textContent = idleLabel;
         status.textContent = '';
       }, 4000);
     };
-    button.addEventListener('click', async () => {
+    // Without the "#contact" that the link above leaves in the address, which would open the page
+    // halfway down.
+    const pageUrl = () => window.location.href.split('#')[0]!;
+    const copy = async () => {
       try {
-        await navigator.clipboard.writeText(window.location.href);
+        await navigator.clipboard.writeText(pageUrl());
         report('Link copied', 'Recall link copied to clipboard.');
       } catch {
         report('Could not copy', 'Could not copy the link. Copy it from the address bar instead.');
+      }
+    };
+    button.addEventListener('click', async () => {
+      if (!hasShareSheet) return copy();
+      try {
+        await navigator.share({ title: document.title, url: pageUrl() });
+      } catch (error) {
+        // Closing the sheet, or pressing again while it opens, is not a failure to make up for.
+        const name = error instanceof DOMException ? error.name : '';
+        if (name !== 'AbortError' && name !== 'InvalidStateError') await copy();
       }
     });
   }

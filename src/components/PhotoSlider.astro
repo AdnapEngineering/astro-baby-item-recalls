@@ -23,61 +23,74 @@ const many = photos.length > 1;
           Focusable because a scrollable region must be operable from the keyboard.
           The first photo is usually the page's largest element, so it loads eagerly and first;
           the rest stay lazy. */}
-    <div
-      class="photo-track flex snap-x snap-mandatory overflow-x-auto rounded-box bg-base-300"
-      tabindex={many ? 0 : undefined}
-      role={many ? 'group' : undefined}
-      aria-label={many ? `${photos.length} photos; scroll sideways to see each` : undefined}
-      data-track
-    >
-      {photos.map((photo, index) => (
-        <figure class="w-full shrink-0 snap-center p-4" data-slide>
-          <img
-            src={photo.src}
-            alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
-            class="mx-auto h-72 max-w-full object-contain sm:h-96"
-            loading={index === 0 ? 'eager' : 'lazy'}
-            fetchpriority={index === 0 ? 'high' : undefined}
-            decoding="async"
-            data-slide-img
-            data-original={photo.url}
-            data-caption={photo.caption ?? ''}
-          />
-          {photo.caption && (
-            <figcaption class="mt-2 text-center text-sm text-base-content/70">
-              {photo.caption}
-            </figcaption>
-          )}
-        </figure>
-      ))}
+    <div class="relative">
+      <div
+        class="photo-track flex snap-x snap-mandatory overflow-x-auto rounded-box bg-base-300"
+        tabindex={many ? 0 : undefined}
+        role={many ? 'group' : undefined}
+        aria-label={many ? `${photos.length} photos; scroll sideways to see each` : undefined}
+        data-track
+      >
+        {photos.map((photo, index) => (
+          <figure class="w-full shrink-0 snap-center p-4" data-slide>
+            <img
+              src={photo.src}
+              alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
+              class="mx-auto h-72 max-w-full object-contain sm:h-96"
+              loading={index === 0 ? 'eager' : 'lazy'}
+              fetchpriority={index === 0 ? 'high' : undefined}
+              decoding="async"
+              data-slide-img
+              data-original={photo.url}
+              data-caption={photo.caption ?? ''}
+            />
+            {photo.caption && (
+              <figcaption class="mt-2 text-center text-sm text-base-content/70">
+                {photo.caption}
+              </figcaption>
+            )}
+          </figure>
+        ))}
+      </div>
+      {/* On the photo rather than in the row below, where it pushed Next onto a line of its own on
+          phones. Icon: Tabler arrows-maximize; licence in CategoryIcon.licenses.txt. */}
+      <button
+        type="button"
+        class="btn btn-sm absolute top-2 right-2 min-w-11 border-base-content/40 bg-base-100"
+        data-zoom
+        hidden
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-5 w-5 shrink-0"
+          aria-hidden="true"
+        >
+          <path d="M16 4h4v4M14 10l6-6M8 20H4v-4M4 20l6-6M16 20h4v-4M14 14l6 6M8 4H4v4M4 4l6 6"></path>
+        </svg>
+        <span class="sr-only sm:not-sr-only">View full size</span>
+      </button>
     </div>
 
-    <div class="mt-2 flex flex-wrap items-center justify-between gap-2" data-controls hidden>
-      {many ? (
-        <>
-          <button type="button" class="btn btn-sm" data-prev>
-            <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
-          </button>
-          <p class="text-sm" aria-live="polite" data-counter>
-            Photo 1 of {photos.length}
-          </p>
-          <div class="flex items-center gap-2">
-            <button type="button" class="btn btn-sm btn-outline" data-zoom>
-              View full size
-            </button>
-            <button type="button" class="btn btn-sm" data-next>
-              Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </>
-      ) : (
-        <div class="ml-auto">
-          <button type="button" class="btn btn-sm btn-outline" data-zoom>
-            View full size
-          </button>
-        </div>
-      )}
-    </div>
+    {/* Three columns, so the count stays in the middle and all of it on one line. */}
+    {many && (
+      <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2" data-controls hidden>
+        <button type="button" class="btn btn-sm justify-self-start" data-prev>
+          <span aria-hidden="true">←</span> Previous<span class="sr-only"> photo</span>
+        </button>
+        <p class="text-sm" aria-live="polite" data-counter>
+          Photo 1 of {photos.length}
+        </p>
+        <button type="button" class="btn btn-sm justify-self-end" data-next>
+          Next<span class="sr-only"> photo</span> <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    )}
 
     {many && (
       <div
@@ -188,6 +201,10 @@ const many = photos.length > 1;
     background: white;
     cursor: zoom-in;
   }
+  /* Leaves a sideways swipe to the script; the browser keeps scrolling up and down, and pinching. */
+  .photo-stage:not([data-zoomed]) {
+    touch-action: pan-y pinch-zoom;
+  }
   .photo-stage[data-zoomed] {
     overflow: auto;
   }
@@ -228,7 +245,7 @@ const many = photos.length > 1;
     const lightboxCaption = slider.querySelector<HTMLElement>('[data-lightbox-caption]');
     const lightboxAnnounce = slider.querySelector<HTMLElement>('[data-lightbox-announce]');
 
-    if (!track || !controls) continue;
+    if (!track) continue;
 
     const count = slideImages.length;
     const current = () =>
@@ -391,6 +408,35 @@ const many = photos.length > 1;
       const { offsetWidth, offsetHeight } = lightboxImg;
       draw(true, { x: event.offsetX / offsetWidth, y: event.offsetY / offsetHeight });
     });
+
+    // A sideways swipe steps through the photos, as it does on the page. Once the photo or the
+    // whole page is zoomed in, dragging moves around it instead.
+    let swipeFrom: { x: number; y: number } | undefined;
+    lightboxStage?.addEventListener(
+      'touchstart',
+      ({ touches }) => {
+        const zoomed = isZoomed() || (window.visualViewport?.scale ?? 1) > 1.01;
+        const [finger] = touches;
+        swipeFrom =
+          finger && touches.length === 1 && !zoomed
+            ? { x: finger.clientX, y: finger.clientY }
+            : undefined;
+      },
+      { passive: true }
+    );
+    lightboxStage?.addEventListener('touchcancel', () => (swipeFrom = undefined));
+    lightboxStage?.addEventListener('touchend', ({ changedTouches }) => {
+      const [finger] = changedTouches;
+      if (!swipeFrom || !finger) return;
+      const across = finger.clientX - swipeFrom.x;
+      const down = finger.clientY - swipeFrom.y;
+      swipeFrom = undefined;
+      // Further than a tap that slips, which zooms in, and clearly sideways.
+      if (Math.abs(across) > 40 && Math.abs(across) > Math.abs(down) * 2) {
+        stepLightbox(across < 0 ? 1 : -1);
+      }
+    });
+
     // Again when the box gets its size as the viewer opens, when the screen turns, and when the
     // original replaces the copy.
     const redraw = () => (isZoomed() ? draw(true, middle()) : draw(false));
@@ -411,7 +457,8 @@ const many = photos.length > 1;
       if (thumbsWrap) thumbsWrap.hidden = false;
     }
 
-    controls.hidden = false;
+    if (zoomButton) zoomButton.hidden = false;
+    if (controls) controls.hidden = false;
     update();
   }
 </script>

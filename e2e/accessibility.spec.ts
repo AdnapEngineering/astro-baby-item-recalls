@@ -386,7 +386,7 @@ test.describe('theme menu', () => {
 
 test('a page in the dark theme prints in the light one', async ({ page }) => {
   await page.goto('recalls/1/');
-  const link = page.getByRole('link', { name: 'Company contact details' });
+  const link = page.getByRole('link', { name: 'All recalls' });
   const colors = () =>
     link.evaluate(element => [
       getComputedStyle(element).color,
@@ -939,6 +939,143 @@ test('a link that cannot be copied says so on the button', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
 });
 
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+  /** Stands in for the phone's share sheet, which ends in the error named, if there is one. */
+  const shareSheet = (page: Page, ends?: string) =>
+    page.addInitScript(name => {
+      const calls = { shared: [] as ShareData[], copied: [] as string[] };
+      Object.assign(window, { calls });
+      navigator.share = async data => {
+        calls.shared.push(data!);
+        if (name) throw new DOMException('', name);
+      };
+      navigator.clipboard.writeText = async text => void calls.copied.push(text);
+    }, ends);
+  const calls = (page: Page) =>
+    page.evaluate(
+      () => (window as unknown as { calls: { shared: ShareData[]; copied: string[] } }).calls
+    );
+
+  test('a recall is shared with the share sheet, without a place on the page', async ({ page }) => {
+    await shareSheet(page);
+    await page.goto('recalls/1/');
+    await page.getByRole('link', { name: 'Company contact details' }).click();
+    await expect(page).toHaveURL(/#contact$/);
+    await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Share' }).click();
+    const { shared, copied } = await calls(page);
+    expect(shared).toEqual([
+      {
+        title: expect.stringContaining('Acme recalls infant cribs'),
+        url: expect.stringMatching(/\/recalls\/1\/$/),
+      },
+    ]);
+    expect(copied).toEqual([]);
+  });
+
+  test('closing the share sheet is not a failure', async ({ page }) => {
+    await shareSheet(page, 'AbortError');
+    await page.goto('recalls/1/');
+    const share = page.getByRole('button', { name: 'Share' });
+    await share.click();
+    await expect.poll(async () => (await calls(page)).shared.length).toBe(1);
+    await expect(share).toHaveText('Share');
+    expect((await calls(page)).copied).toEqual([]);
+  });
+
+  test('a share sheet that fails copies the link instead', async ({ page }) => {
+    await shareSheet(page, 'NotAllowedError');
+    await page.goto('recalls/1/');
+    await page.getByRole('button', { name: 'Share' }).click();
+    await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+    expect((await calls(page)).copied).toEqual([expect.stringMatching(/\/recalls\/1\/$/)]);
+    await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+  });
+
+  /** Drags a finger across the middle of something, by a share of its width: -0.6 is to the left. */
+  async function swipe(page: Page, target: Locator, across: number, fingers = 1) {
+    const box = (await target.boundingBox())!;
+    const y = box.y + box.height / 2;
+    const start = box.x + box.width * (0.5 - across / 2);
+    const at = (part: number) =>
+      Array.from({ length: fingers }, (_, id) => ({
+        id,
+        x: start + box.width * across * part,
+        y: y + id * 60,
+      }));
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let step = 1; step <= 8; step++) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: at(step / 8),
+      });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+  }
+
+  test('a swipe steps through the full size photos, unless zoomed in', async ({ page }) => {
+    await smallOriginals(page);
+    await page.goto('recalls/1/');
+    await page.getByRole('button', { name: 'View full size' }).click();
+    const dialog = page.getByRole('dialog');
+    const photo = dialog.getByRole('img');
+    const shows = (n: number) =>
+      expect(dialog.getByText(`Photo ${n} of 3`, { exact: true })).toBeVisible();
+    await shows(1);
+    // Nothing before the first.
+    await swipe(page, photo, 0.6);
+    await shows(1);
+    await swipe(page, photo, -0.6);
+    await shows(2);
+    // The swipe is not also taken for a tap, which zooms in.
+    await expect(dialog.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    await swipe(page, photo, -0.6);
+    await shows(3);
+    await swipe(page, photo, 0.6);
+    await shows(2);
+
+    // Two fingers pinch, and a short slip is not a swipe.
+    await swipe(page, photo, -0.6, 2);
+    await swipe(page, photo, -0.05);
+    await shows(2);
+
+    // Zoomed in, a drag moves around the photo.
+    await dialog.getByRole('button', { name: 'Zoom in' }).click();
+    const zoomed = dialog.getByRole('group', { name: 'Zoomed photo' });
+    const before = await zoomed.evaluate(box => box.scrollLeft);
+    await swipe(page, zoomed, -0.6);
+    await expect.poll(() => zoomed.evaluate(box => box.scrollLeft)).toBeGreaterThan(before);
+    await shows(2);
+  });
+
+  test('the photo buttons share one line, and details sit beside their labels', async ({
+    page,
+  }) => {
+    await page.goto('recalls/1/');
+    const slider = page.getByRole('region', { name: 'Product photos' });
+    const middle = async (item: Locator) => {
+      const box = (await item.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 664 });
+      const line = await middle(slider.getByText('Photo 1 of 3'));
+      for (const name of ['Previous photo', 'Next photo'])
+        expect(await middle(slider.getByRole('button', { name }))).toBeCloseTo(line, 0);
+
+      const label = (await page.getByRole('term').first().boundingBox())!;
+      const answer = (await page.getByRole('definition').first().boundingBox())!;
+      // At 320px, which is also 400% zoom on a computer, there is no room for both.
+      if (width === 320) expect(answer.y).toBeGreaterThan(label.y);
+      else expect(answer.y).toBe(label.y);
+    }
+  });
+});
+
 test('links that open a new tab say so and show it, in forced colors too', async ({ page }) => {
   await page.goto('recalls/1/');
   for (const forcedColors of ['none', 'active'] as const) {
@@ -973,9 +1110,10 @@ test('car seat recalls link the phone number in what to do', async ({ page }) =>
     'tel:18005550142'
   );
   // No stray spaces around the link.
-  await expect(whatToDo.getByRole('paragraph')).toHaveText(
-    /Owners may call Acme at 1-800-555-0142\.$/
-  );
+  await expect(whatToDo.getByRole('paragraph')).toHaveText([
+    'Remedy: Repair',
+    /Owners may call Acme at 1-800-555-0142\.$/,
+  ]);
   expect((await scan(page)).violations).toEqual([]);
 });
 
