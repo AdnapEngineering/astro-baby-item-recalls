@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { coverageText, cpscSince } from './coverage';
 
-const cpsc = (recallDate: string) => ({ source: 'cpsc' as const, recallDate });
-const nhtsa = (recallDate: string) => ({ source: 'nhtsa' as const, recallDate });
+const lastSeen = '2026-12-23T18:25:00.000Z';
+const cpsc = (recallDate: string) => ({ source: 'cpsc' as const, recallDate, lastSeen });
+const nhtsa = (recallDate: string) => ({ source: 'nhtsa' as const, recallDate, lastSeen });
 
 describe('coverageText', () => {
-  it('names the month of the oldest CPSC recall, whatever the order', () => {
+  it('names the month of the oldest CPSC recall, whatever the order, and the last update', () => {
     expect(
       coverageText([cpsc('2025-06-20T00:00:00'), cpsc('2025-04-24T00:00:00'), cpsc('2025-05-01')])
-    ).toBe('CPSC recalls since April 2025 and car seat recalls since 2021');
+    ).toBe('CPSC recalls since April 2025 and car seat recalls since 2021, as of Dec 23, 2026');
   });
 
   it('stops at a gap, so recalls loaded ahead of the years between do not count', () => {

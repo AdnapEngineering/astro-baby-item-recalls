@@ -121,7 +121,14 @@ const contrast = (locator: Locator, pseudo?: string) =>
   }, pseudo);
 
 // The fixture's other CPSC recall is of January 2024, too long before to count as covered.
-const COVERAGE = 'CPSC recalls since September 2026 and car seat recalls since 2021';
+const COVERAGE =
+  'CPSC recalls since September 2026 and car seat recalls since 2021, as of Sep 30, 2026';
+
+// The day of the fixture's last update. By a later one every page says that its data is old. Only the
+// date stands still: timers run as they do for visitors.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime('2026-10-02T18:00:00Z');
+});
 
 /** The way to CPSC's safety warnings, which this site does not have. */
 const warningsLink = (page: Page) =>
@@ -1327,8 +1334,116 @@ test('car seat recalls link the phone number in what to do', async ({ page }) =>
 test('the home page dates each source when one is behind', async ({ page }) => {
   await page.goto('');
   await expect(
-    page.getByText('CPSC recalls updated Oct 2, 2026; NHTSA car seats updated Sep 30, 2026.')
+    page.getByText(
+      'CPSC recalls last updated Oct 2, 2026. Car seat recalls last updated Sep 30, 2026.'
+    )
   ).toBeVisible();
+  // The older of the two, up where it speaks for both.
+  await expect(page.getByText('CPSC and NHTSA, as of Sep 30, 2026.')).toBeVisible();
+});
+
+const staleNotice = (page: Page) =>
+  page.getByRole('complementary', { name: 'Age of the recall data' });
+
+test('every page says so once its data is days old, by the date of each agency', async ({
+  page,
+}) => {
+  await page.goto('');
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(staleNotice(page)).toBeHidden();
+
+  // Four days after the car seats' last update, but not after CPSC's.
+  await page.clock.setFixedTime('2026-10-05T12:00:00Z');
+  await page.goto('recalls/?q=crib');
+  await expect(staleNotice(page).getByRole('paragraph')).toHaveCount(1);
+  await expect(staleNotice(page)).toContainText('Car seat recalls here are from Sep 30, 2026.');
+  await expect(staleNotice(page).getByRole('link', { name: 'nhtsa.gov' })).toBeVisible();
+
+  await page.clock.setFixedTime('2026-10-10T12:00:00Z');
+  for (const route of ['', 'my-gear/', 'recalls/1/', 'about/']) {
+    await page.goto(route);
+    await expect(staleNotice(page).getByRole('paragraph')).toHaveCount(2);
+    await expect(staleNotice(page)).toContainText('CPSC recalls here are from Oct 2, 2026.');
+  }
+
+  // A clock that is years behind says nothing about the data.
+  await page.clock.setFixedTime('2020-01-01T12:00:00Z');
+  await page.goto('');
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(staleNotice(page)).toBeHidden();
+});
+
+test('the notice of old data is accessible and moves nothing as the page loads', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime('2026-10-10T12:00:00Z');
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('recalls/1/');
+    await expect(staleNotice(page)).toBeVisible();
+    const moved = await page.evaluate(
+      () =>
+        new Promise<number>(resolve => {
+          let total = 0;
+          new PerformanceObserver(list => {
+            for (const entry of list.getEntries())
+              total += (entry as PerformanceEntry & { value: number }).value;
+          }).observe({ type: 'layout-shift', buffered: true });
+          setTimeout(() => resolve(total), 300);
+        })
+    );
+    expect(moved).toBe(0);
+    expect((await scan(page)).violations).toEqual([]);
+  }
+});
+
+test('a recall whose refund has ended says so on its page and wherever it is listed', async ({
+  page,
+}) => {
+  await page.goto('recalls/2/');
+  const whatToDo = page.getByRole('region', { name: 'What to do' });
+  await expect(whatToDo.getByRole('paragraph').first()).toContainText('cannot give refunds.');
+  await expect(
+    whatToDo.getByRole('link', { name: 'CPSC warning 26-586, Jul 2, 2026' })
+  ).toBeVisible();
+  await expect(whatToDo.getByText('Remedy: Refund no longer available')).toBeVisible();
+  // The old instructions stay, marked as old, but nothing sends anyone to a company that has closed.
+  await expect(
+    whatToDo.getByRole('heading', { name: 'What the recall notice said before that' })
+  ).toBeVisible();
+  await expect(whatToDo.getByText('contact Bobo for a full refund')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Company contact details' })).toHaveCount(0);
+
+  for (const route of ['recalls/?q=Bobo', 'products/stroller/', 'my-gear/#gear=Bobo']) {
+    await page.goto(route);
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'Remedy: Refund no longer available' }).first()
+    ).toBeVisible();
+  }
+  // It is not among the recalls that still offer one.
+  await page.goto('recalls/?remedy=refund');
+  await expect(page.getByRole('status')).toHaveText('1 result.');
+});
+
+test("a recall shows what CPSC's own list says now, not what the API still does", async ({
+  page,
+}) => {
+  await page.goto('recalls/3/');
+  const whatToDo = page.getByRole('region', { name: 'What to do' });
+  await expect(whatToDo.getByText('Remedy: None available · Dispose of it')).toBeVisible();
+  await expect(whatToDo.getByText('The firm is no longer in business.')).toBeVisible();
+  await expect(page.getByText('full refund')).toHaveCount(0);
+  await expect(page.getByText('Target stores nationwide for about $70.')).toBeVisible();
+  await expect(page.getByText('FidgetThings')).toHaveCount(0);
+  // Nothing sends anyone to a company that has closed, though its details stay further down.
+  await expect(page.getByRole('link', { name: 'Company contact details' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeVisible();
+
+  await page.goto('recalls/?q=Cozy');
+  const row = page.getByRole('listitem').filter({ hasText: 'Remedy: None available' });
+  await expect(row).toHaveCount(1);
+  await page.goto('recalls/?q=Cozy&remedy=refund');
+  await expect(page.getByRole('status')).toHaveText('0 results for Cozy.');
 });
 
 test('photo slider moves between photos by button and keeps focus at the ends', async ({
@@ -1576,7 +1691,9 @@ test('the photo viewer announces a new photo in one message, and nothing on open
     new MutationObserver(records => {
       for (const { target } of records) {
         const live = (target as Element).closest('[aria-live]') !== null;
-        if (target.textContent) changes.push({ live, text: target.textContent, at: Date.now() });
+        // Not Date.now(), which stands still here.
+        const at = Number(document.timeline.currentTime);
+        if (target.textContent) changes.push({ live, text: target.textContent, at });
       }
     }).observe(viewer, { childList: true, subtree: true });
   });

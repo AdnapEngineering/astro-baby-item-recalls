@@ -8,6 +8,7 @@ import type {
 import { formatRecallDate, productHeading, summarizeModels } from './format';
 import { withBase } from './nav';
 import { recallImages } from './recall-images';
+import { RECALL_NOTES, type RecallNote } from './recall-notes';
 import { recallTitle } from './recall-title';
 import { hazardLabel, hazardTags, productTypeLabel, productTypes } from './recalls';
 import { safeHttpUrl } from './urls';
@@ -18,14 +19,19 @@ import { safeHttpUrl } from './urls';
 export type RecallDetail = RecallRow & {
   /** The recall page's URL segment; see recallSlug. */
   slug: string;
-  /** Full CPSC hazard paragraphs, in API order. */
+  /** The hazard paragraph of CPSC's list, or every one the API sent, in its order. */
   hazardTexts: string[];
   /** Distinct hazard categories, each with the label used for its hazard page; see hazardTags. */
   hazardTags: { slug: string; label: string }[];
   /** What kind of item this is, derived at build time; see PRODUCT_TYPES. */
   productTypes: { slug: string; label: string }[];
-  /** Refund | Repair | Replace, deduplicated. */
+  /**
+   * Refund | Repair | Replace and so on, deduplicated: as the note has them, else CPSC's list, else
+   * the API. Worded to follow "Remedy:".
+   */
   remedyOptions: string[];
+  /** What a later CPSC notice changed about the remedy, if anything; see RECALL_NOTES. */
+  note: RecallNote | null;
   /** Product names and model numbers supplied by CPSC, in API order. */
   productIdentifiers: ProductIdentifier[];
   /** A small copy of the hero photo for list rows, when the build generated one. */
@@ -71,9 +77,26 @@ export function dropDuplicateRecalls(rows: RecallRow[]): RecallRow[] {
   return [...byNumber.values(), ...unnumbered];
 }
 
+/** The remedy of a recall that no longer has one, usually because the company has closed. */
+export const NO_REMEDY = 'None available';
+
+/**
+ * Remedy options as they read after "Remedy:". CPSC's "Dispose, No Remedy Available" there sounds
+ * like two remedies, one of them that there is none, so the answer goes first.
+ */
+function remedyWords(options: string[]): string[] {
+  const rest = options.filter(option => option !== 'No Remedy Available');
+  return [
+    ...(rest.length < options.length ? [NO_REMEDY] : []),
+    ...rest.map(option => (option === 'Dispose' ? 'Dispose of it' : option)),
+  ];
+}
+
 /**
  * Joins child rows onto their recalls in memory and orders the result newest first.
  * Duplicate copies of one recall are dropped first, and their child rows with them.
+ * What CPSC's own list says takes the place of the API's remedy, hazard, shops and injuries, which
+ * can be years out of date or another recall's, and a note in recall-notes.ts wins over both.
  * Three flat queries plus this beat a per-recall query: the whole table is read at build
  * time anyway, and it stays a few round trips no matter how many recalls are stored.
  */
@@ -87,16 +110,22 @@ export function assembleRecallDetails(
       // The first photo the recall page shows, so the list row's thumbnail is the same one.
       const hero = recallImages(row)[0];
       const title = recallTitle(row);
+      const { listed } = row;
+      const note = RECALL_NOTES[row.recallNumber ?? ''] ?? null;
       return [
         row.recallId,
         {
           ...row,
           title,
+          // Beside a note, the first instructions: it says what has become of them.
+          remedy: note ? row.remedy : (listed?.remedy ?? row.remedy),
+          soldAt: listed?.soldAt ?? row.soldAt,
+          injuries: listed?.injuries ?? row.injuries,
           url: safeHttpUrl(row.url),
           imageUrl: hero?.url ?? null,
           imageCaption: hero ? hero.caption : row.imageCaption,
           slug: recallSlug(row),
-          hazardTexts: [],
+          hazardTexts: listed?.hazard ? [listed.hazard] : [],
           hazardTags: [],
           // Derived here rather than stored at ingest: recomputed on every build, so a change
           // to PRODUCT_TYPES reaches every recall without a migration or a wide re-ingest.
@@ -105,14 +134,18 @@ export function assembleRecallDetails(
             productNames: row.productIdentifiers.map(product => product.name),
             description: row.description,
           }).map(slug => ({ slug, label: productTypeLabel(slug) })),
-          remedyOptions: [],
+          remedyOptions: note?.remedy ?? listed?.remedyOptions ?? [],
+          note,
         },
       ];
     })
   );
 
   // A row without its recall is orphaned; there is nothing to attach it to.
-  for (const { recallId, name } of hazardRows) details.get(recallId)?.hazardTexts.push(name);
+  for (const { recallId, name } of hazardRows) {
+    const detail = details.get(recallId);
+    if (detail && !detail.listed?.hazard) detail.hazardTexts.push(name);
+  }
   // Derived on every build, like the product types above.
   for (const detail of details.values()) {
     detail.hazardTags = hazardTags(detail.title, detail.hazardTexts).map(slug => ({
@@ -123,8 +156,10 @@ export function assembleRecallDetails(
 
   for (const { recallId, option } of optionRows) {
     const detail = details.get(recallId);
-    if (detail && !detail.remedyOptions.includes(option)) detail.remedyOptions.push(option);
+    if (!detail || detail.note || detail.listed?.remedyOptions) continue;
+    if (!detail.remedyOptions.includes(option)) detail.remedyOptions.push(option);
   }
+  for (const detail of details.values()) detail.remedyOptions = remedyWords(detail.remedyOptions);
 
   // recallDate is an ISO string, so a string compare is already chronological. Ties fall
   // back to the ID so the order is stable between builds.

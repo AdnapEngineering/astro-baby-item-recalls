@@ -4,9 +4,10 @@ import PhotoSlider from '../../components/PhotoSlider.astro';
 import Layout from '../../layouts/Layout.astro';
 import { hasReportedInjuries } from '../../lib/contact';
 import { formatRecallDate, metaDescription } from '../../lib/format';
+import { formatDay } from '../../lib/freshness';
 import { withBase } from '../../lib/nav';
 import { getRecallDetails, recallPhotos } from '../../lib/recall-data';
-import type { RecallDetail } from '../../lib/recall-details';
+import { NO_REMEDY, type RecallDetail } from '../../lib/recall-details';
 import { safeHttpUrl } from '../../lib/urls';
 
 // One static page per stored recall, so a parent can read everything the CPSC or NHTSA
@@ -23,6 +24,9 @@ const officialUrl =
   safeHttpUrl(recall.url) ??
   (isNhtsa ? 'https://www.nhtsa.gov/recalls' : 'https://www.cpsc.gov/Recalls');
 const photos = recallPhotos(recall);
+const { note } = recall;
+// Then the page does not send anyone to the company for the remedy.
+const isRemedyGone = note?.closed || recall.remedyOptions.includes(NO_REMEDY);
 
 // Only the facts the agency actually supplied; an empty row reads like "unknown" when it
 // usually means "not applicable".
@@ -41,6 +45,12 @@ const facts = [
     value: recall.recallNumber,
     isWarning: false,
     isMono: true,
+  },
+  {
+    term: 'Last checked',
+    value: `With ${agency} on ${formatDay(recall.lastSeen)}`,
+    isWarning: false,
+    isMono: false,
   },
 ].filter(fact => fact.value);
 ---
@@ -63,7 +73,8 @@ const facts = [
     <article>
       <header class="mb-6">
         <h1 class="mb-2 text-2xl font-bold">{recall.title}</h1>
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        {/* As tall as the small button, which the script below shows, so nothing moves when it does. */}
+        <div class="flex min-h-[2.325rem] flex-wrap items-center justify-between gap-2">
           <p class="text-base-content/70">
             Recalled <time datetime={recall.recallDate}>{formatRecallDate(recall.recallDate)}</time>
           </p>
@@ -115,17 +126,38 @@ const facts = [
           <h2 id="what-to-do" class="mb-2 text-xl font-semibold">
             What to do
           </h2>
+          {note && (
+            <div class="alert alert-warning mb-3">
+              <p>
+                <strong>{note.lead}</strong> {note.advice}{' '}
+                <a
+                  href={note.warning?.url ?? officialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="link"
+                >
+                  {note.warning
+                    ? `CPSC warning ${note.warning.number}, ${formatRecallDate(note.warning.date)}`
+                    : 'Official CPSC notice'}
+                  <span class="sr-only"> (opens in a new tab)</span>
+                </a>
+              </p>
+            </div>
+          )}
           {recall.remedyOptions.length > 0 && (
             <p class="mb-2">
               <span class="font-semibold">Remedy:</span> {recall.remedyOptions.join(' · ')}
             </p>
           )}
+          {note && recall.remedy && (
+            <h3 class="mt-2 mb-1 font-semibold">What the recall notice said before that</h3>
+          )}
           {recall.remedy && (
-            <p>
+            <p class={note ? 'text-base-content/80' : undefined}>
               <ContactText text={recall.remedy} />
             </p>
           )}
-          {recall.consumerContact && (
+          {recall.consumerContact && !isRemedyGone && (
             <a href="#contact" class="btn btn-outline mt-4 self-start">
               Company contact details <span aria-hidden="true">↓</span>
             </a>
