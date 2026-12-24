@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecallRow } from '../db/schema';
+import type { Listed } from './cpsc-file';
 import type { RecallDetail } from './recall-details';
 import {
   assembleRecallDetails,
@@ -34,6 +35,7 @@ function recallRow(recallId: number, overrides: Partial<RecallRow> = {}): Recall
     unitsText: null,
     soldAt: null,
     country: null,
+    listed: null,
     firstSeen: '2026-01-02T00:00:00.000Z',
     lastSeen: '2026-01-02T00:00:00.000Z',
     ...overrides,
@@ -68,6 +70,115 @@ describe('assembleRecallDetails', () => {
     // Lists, search, My gear and the feeds all read it from here.
     expect(toRecallSummary(ended!).remedyOptions).toEqual(['Refund no longer available']);
     expect(other).toMatchObject({ remedyOptions: ['Refund'], note: null });
+  });
+
+  /** CPSC's list on a recall, saying only what a test is about. */
+  const listed = (says: Partial<Listed>): Listed => ({
+    remedyOptions: null,
+    remedy: null,
+    hazard: null,
+    soldAt: null,
+    injuries: null,
+    ...says,
+  });
+
+  it("shows what CPSC's own list says, over the API's words", () => {
+    // Gate 10276: the API sent another product's shop and price.
+    const api = {
+      remedy: 'Contact FidgetThings for a refund.',
+      soldAt: 'FidgetThings.com for about $10',
+      injuries: 'One child swallowed a magnet.',
+    };
+    const [detail] = assembleRecallDetails(
+      [
+        recallRow(1, {
+          ...api,
+          listed: listed({
+            remedyOptions: ['Repair'],
+            remedy: 'Contact the seller for a free repair kit.',
+            hazard: 'A child can fall down the stairs, posing a fall hazard.',
+            soldAt: 'Amazon.com for between $67 and $200',
+            injuries: 'None reported',
+          }),
+        }),
+      ],
+      [{ recallId: 1, name: 'High-powered magnets can be swallowed.' }],
+      [{ recallId: 1, option: 'Refund' }]
+    );
+    expect(detail).toMatchObject({
+      remedyOptions: ['Repair'],
+      remedy: 'Contact the seller for a free repair kit.',
+      hazardTexts: ['A child can fall down the stairs, posing a fall hazard.'],
+      hazardTags: [{ slug: 'fall' }],
+      soldAt: 'Amazon.com for between $67 and $200',
+      injuries: 'None reported',
+    });
+  });
+
+  it("keeps the API's words where the list has none, or no such recall", () => {
+    const api = { remedy: 'Contact Acme.', soldAt: 'Target', injuries: 'None reported' };
+    const details = assembleRecallDetails(
+      [recallRow(2, { ...api, listed: listed({}) }), recallRow(1, api)],
+      [1, 2].map(recallId => ({ recallId, name: 'Can overheat' })),
+      [1, 2].map(recallId => ({ recallId, option: 'Refund' }))
+    );
+    expect(details).toHaveLength(2);
+    for (const detail of details) {
+      expect(detail).toMatchObject({
+        ...api,
+        remedyOptions: ['Refund'],
+        hazardTexts: ['Can overheat'],
+      });
+    }
+  });
+
+  it('lets a note written by hand win over the list, and keeps the first instructions', () => {
+    const [detail] = assembleRecallDetails(
+      [
+        recallRow(1, {
+          recallNumber: '24724',
+          remedy: 'Contact FENGM for a full refund.',
+          listed: listed({
+            remedyOptions: ['Dispose'],
+            remedy: 'Consumers are urged to dispose of the product.',
+            soldAt: 'Amazon.com',
+          }),
+        }),
+      ],
+      [],
+      [{ recallId: 1, option: 'Refund' }]
+    );
+    expect(detail).toMatchObject({
+      remedyOptions: ['Dispose of it', 'seller not cooperating'],
+      // The page puts this under "What the recall notice said before that".
+      remedy: 'Contact FENGM for a full refund.',
+      soldAt: 'Amazon.com',
+    });
+  });
+
+  // The API still offers a refund for all eight. As the list had them on 2026-12-21: where the
+  // company has closed it says that nothing is left, and the others keep a note, which says more.
+  it.each([
+    ['22724', 'Dispose, No Remedy Available', 'None available · Dispose of it'],
+    ['22126', 'Dispose, No Remedy Available', 'None available · Dispose of it'],
+    ['23033', 'Dispose, No Remedy Available', 'None available · Dispose of it'],
+    ['23165', 'Dispose, No Remedy Available', 'None available · Dispose of it'],
+    ['24724', 'Dispose', 'Dispose of it · seller not cooperating'],
+    ['24230', 'Dispose', 'Dispose of it · seller not cooperating'],
+    ['24340', 'Dispose', 'Dispose of it · seller not cooperating'],
+    ['25158', 'Dispose', 'Dispose of it'],
+  ])('offers no refund for %s, whose list entry says "%s"', (recallNumber, type, shown) => {
+    const [detail] = assembleRecallDetails(
+      [recallRow(1, { recallNumber, listed: listed({ remedyOptions: type.split(', ') }) })],
+      [],
+      [{ recallId: 1, option: 'Refund' }]
+    );
+    expect(detail!.remedyOptions.join(' · ')).toBe(shown);
+    expect(detail!.note === null).toBe(type.includes('No Remedy'));
+    // Nor does it come up under the search page's Refund filter.
+    const entry = toSearchEntry(detail!);
+    expect(filterRecalls([entry], '', null, null, 'Refund')).toEqual([]);
+    expect(filterRecalls([entry], '', null, null, null)).toHaveLength(1);
   });
 
   it('attaches hazards and remedy options, listing each category and option once', () => {

@@ -12,6 +12,7 @@ import {
   type RecallWindow,
 } from '../src/lib/recalls';
 import { fetchRecallsWithRetry, fetchWindowWithRetry } from './fetch-recalls';
+import { refreshRecallList } from './recall-list';
 import { removeStaleRecalls } from './remove-stale';
 import {
   reportRejects,
@@ -122,7 +123,10 @@ async function main() {
   }
 }
 
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  // Last, so that recalls stored by this run get what the list says too.
+  .then(() => refreshRecallList(db))
+  .catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
