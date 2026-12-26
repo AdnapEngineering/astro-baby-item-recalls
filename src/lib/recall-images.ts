@@ -30,3 +30,19 @@ export function recallImages(
     return url ? [{ ...image, url: directPhotoUrl(url) }] : [];
   });
 }
+
+/**
+ * The photo to compare a label with, by its caption: its place among the photos, and whether it
+ * shows the label or only where the number is. Never the first, which shows the product, although
+ * its caption often ends in the model number.
+ */
+export function labelPhoto(
+  photos: Pick<RecallImage, 'caption'>[]
+): { index: number; shows: 'label' | 'number' } | undefined {
+  const find = (words: RegExp) =>
+    photos.findIndex(({ caption }, index) => index > 0 && words.test(caption ?? ''));
+  const label = find(/label|sticker|\b(?:hang)?tags?\b/i);
+  if (label > 0) return { index: label, shows: 'label' };
+  const number = find(/\bnumbers?\b/i);
+  return number > 0 ? { index: number, shows: 'number' } : undefined;
+}
