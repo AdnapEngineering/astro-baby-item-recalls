@@ -1,5 +1,6 @@
 import { withBase } from '../lib/nav';
 import type { RecallSummary } from '../lib/recall-details';
+import { rowLine } from '../lib/row-line';
 
 // A React component rather than an .astro one so the same row renders statically on the
 // hazard and product pages and interactively inside the search island.
@@ -16,6 +17,9 @@ export default function RecallListItem({
 }) {
   const Heading = `h${headingLevel}` as const;
   const { heading, models } = recall;
+  const line = rowLine(recall.title, heading.text);
+  // A phone leaves out the product types: the heading usually names them, and they take a line.
+  const hasLabels = isNew || recall.hazardTags.length > 0;
   return (
     <li className="lift card card-border border-base-300 bg-base-100 shadow-xs card-side relative items-start gap-3 p-4 hover:border-primary focus-within:border-primary sm:gap-4">
       {recall.imageUrl ? (
@@ -61,13 +65,10 @@ export default function RecallListItem({
             )}
           </a>
         </Heading>
-        {heading.text && (
-          <p className="line-clamp-2 text-sm text-base-content/70">{recall.title}</p>
-        )}
-        <p className="flex flex-wrap items-center gap-1.5 text-sm text-base-content/70">
-          <time dateTime={recall.recallDate} className="mr-1">
-            {recall.dateLabel}
-          </time>
+        {line && <p className="line-clamp-3 text-sm text-pretty text-base-content/70">{line}</p>}
+        <p
+          className={`flex flex-wrap items-center gap-1.5 text-sm text-base-content/70 ${hasLabels ? '' : 'max-sm:hidden'}`}
+        >
           {isNew && <span className="badge badge-sm badge-primary">New</span>}
           {/* The hazard is the badge that should stand out, so it comes first and is the only
               filled one; product types are outlined, since the heading usually names the type. */}
@@ -78,7 +79,7 @@ export default function RecallListItem({
             </span>
           ))}
           {recall.productTypes.map(type => (
-            <span key={type.slug} className="badge badge-sm badge-outline">
+            <span key={type.slug} className="badge badge-sm badge-outline max-sm:hidden">
               <span className="sr-only">Product type: </span>
               {type.label}
             </span>
@@ -90,11 +91,16 @@ export default function RecallListItem({
             {models.more > 0 && <span className="text-base-content/70"> +{models.more} more</span>}
           </p>
         )}
-        {recall.remedyOptions.length > 0 && (
-          <p className="text-sm">
-            <span className="font-semibold">Remedy:</span> {recall.remedyOptions.join(' · ')}
-          </p>
-        )}
+        <p className="flex flex-wrap gap-x-4 text-sm">
+          <time dateTime={recall.recallDate} className="text-base-content/70">
+            {recall.dateLabel}
+          </time>
+          {recall.remedyOptions.length > 0 && (
+            <span>
+              <span className="font-semibold">Remedy:</span> {recall.remedyOptions.join(' · ')}
+            </span>
+          )}
+        </p>
       </div>
     </li>
   );

@@ -255,6 +255,26 @@ test('a missing page answers 404 and hands its search off to the search page', a
   await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
 });
 
+test('a row says who recalled what once, and leaves the hazard to its label', async ({ page }) => {
+  // The same row drawn at build time, by the search island and on My gear.
+  for (const route of ['products/cribs/', 'recalls/?q=Acme+crib', 'my-gear/#gear=Acme|crib|']) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(route);
+    const row = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: 'Acme Convertible Crib' }) })
+      .last();
+    await expect(row.getByText('Acme recalls infant cribs', { exact: true })).toBeVisible();
+    await expect(row).not.toContainText('due to');
+    await expect(row.getByText('Hazard: Entrapment')).toBeVisible();
+    const type = row.getByText('Product type: Cribs, bassinets & play yards');
+    await expect(type).toBeVisible();
+    // The heading says as much, and on a phone it takes a line of its own.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(type).toBeHidden();
+  }
+});
+
 test('hazard pages link into search filtered to that hazard', async ({ page }) => {
   await page.goto('hazards/entrapment/');
   await page.getByRole('link', { name: 'search within these recalls' }).click();
