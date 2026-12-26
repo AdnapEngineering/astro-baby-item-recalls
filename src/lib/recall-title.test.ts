@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recallTitle } from './recall-title';
+import { recallTitle, splitTitle } from './recall-title';
 
 const link = (words: string) => `https://www.cpsc.gov/Recalls/2026/${words}`;
 
@@ -74,5 +74,45 @@ describe('recallTitle', () => {
     expect(recallTitle({ title: 'Acme recalls infant cribs', url })).toBe(
       'Acme recalls infant cribs'
     );
+  });
+});
+
+describe('splitTitle', () => {
+  it.each([
+    [
+      'Zeno Recalls Infant Walkers Due to Fall and Entrapment Hazards (Recall Alert)',
+      'Zeno Recalls Infant Walkers',
+      'Due to Fall and Entrapment Hazards (Recall Alert)',
+    ],
+    [
+      'Epoch Everlasting Play Recalls All Calico Critters Animal Figures and Sets Sold with Bottle and Pacifier Accessories, More than 3.2 Million, Due to Choking Hazard; Two Deaths Reported',
+      'Epoch Everlasting Play Recalls All Calico Critters Animal Figures and Sets Sold with Bottle and Pacifier Accessories, More than 3.2 Million',
+      'Due to Choking Hazard; Two Deaths Reported',
+    ],
+    [
+      'Zinus Recalls Bunk Beds Due Fall and Injury Hazards (Recall Alert)',
+      'Zinus Recalls Bunk Beds',
+      'Due Fall and Injury Hazards (Recall Alert)',
+    ],
+    [
+      'Graco Recalls Little Lounger Rocking Seats to Prevent Risk of Suffocation',
+      'Graco Recalls Little Lounger Rocking Seats',
+      'to Prevent Risk of Suffocation',
+    ],
+    [
+      'Peloton Recalls Tread+ Treadmills After One Child Died and More than 70 Incidents Reported',
+      'Peloton Recalls Tread+ Treadmills',
+      'After One Child Died and More than 70 Incidents Reported',
+    ],
+  ])('splits %s', (title, product, reason) => {
+    expect(splitTitle(title)).toEqual({ product, reason });
+  });
+
+  it.each([
+    'Evenflo Company, Inc. recalls 20 models of car seats',
+    'Kids2 Reannounces Recall of 694,000 Rocking Sleepers; Four Additional Deaths After Recall',
+    'Recalled Products Sold by T.J. Maxx, Marshalls and HomeGoods After Recalls Were Announced',
+  ])('keeps a title that gives no reason whole: %s', title => {
+    expect(splitTitle(title)).toEqual({ product: title, reason: '' });
   });
 });

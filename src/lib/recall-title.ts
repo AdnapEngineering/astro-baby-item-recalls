@@ -58,3 +58,14 @@ export function recallTitle({ title, url }: Pick<RecallRow, 'title' | 'url'>): s
     shared(link, own) < link.length / 2;
   return isAnothers ? wording : title;
 }
+
+/**
+ * The agency's title in two parts, word for word: what was recalled, then why. CPSC's titles run to
+ * 267 characters, most of them after "Due to", which would push the page itself off a phone's
+ * screen. A title without a reason, as car seat recalls have, stays whole.
+ */
+export function splitTitle(title: string): { product: string; reason: string } {
+  const [, product = title, reason = ''] =
+    /^(.+?),? ((?:due|to prevent|after(?! recalls?\b)) .+)$/i.exec(title) ?? [];
+  return { product, reason };
+}
