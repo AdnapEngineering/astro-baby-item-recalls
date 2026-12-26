@@ -13,6 +13,8 @@ const many = photos.length > 1;
 
 {photos.length > 0 && (
   <section
+    id="photos"
+    tabindex="-1"
     class="mb-6"
     aria-label="Product photos"
     aria-roledescription={many ? 'carousel' : undefined}

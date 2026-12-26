@@ -7,6 +7,7 @@ const routes = [
   'recalls/',
   'recalls/1/',
   'recalls/2/',
+  'recalls/3/',
   'recalls/nhtsa-24c001000/',
   'hazards/',
   'hazards/entrapment/',
@@ -1041,16 +1042,89 @@ test('hazard pages link into search filtered to that hazard', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('1 result.');
 });
 
-test('recall pages lead with what to do and jump to the company contact', async ({ page }) => {
+test('recall pages lead with how to tell, then what to do, and jump to the company contact', async ({
+  page,
+}) => {
   await page.goto('recalls/1/');
   const headings = await page
     .getByRole('main')
     .getByRole('heading', { level: 2 })
     .allTextContents();
-  expect(headings.slice(0, 2)).toEqual(['What to do', 'What was recalled']);
+  expect(headings.slice(0, 2)).toEqual(['Is yours included?', 'What to do']);
   await page.getByRole('link', { name: 'Company contact details' }).click();
   await expect(page).toHaveURL(/#contact$/);
   await expect(page.getByRole('heading', { name: 'Contact the company' })).toBeInViewport();
+});
+
+const unitCheck = (page: Page) => page.getByRole('region', { name: 'Is yours included?' });
+
+test('on a phone the number to compare and the way to what to do are on the first screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('recalls/1/');
+  await expect(unitCheck(page).getByText('AC-123', { exact: true })).toBeInViewport({ ratio: 1 });
+  const link = page.getByRole('link', { name: 'What to do' });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('main').getByText('Remedy: Refund')).toHaveCount(2);
+  await link.click();
+  await expect(page.getByRole('heading', { name: 'What to do' })).toBeInViewport();
+});
+
+test('a recall page puts what there is to compare first, and leaves no word of the notice out', async ({
+  browser,
+}) => {
+  // Without JavaScript, as it is all in the page.
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    await page.goto('http://127.0.0.1:4322/astro-baby-item-recalls/recalls/1/');
+    const card = unitCheck(page);
+    await expect(card.getByRole('listitem')).toHaveText([
+      'Compare the model number on the crib label with AC-123 before use.',
+      'Only cribs without a QC2026 sticker are included in this recall.',
+      'Sold: Acme stores nationwide from May 2025 to June 2026 for about $200.',
+    ]);
+    // Bold is for the number to look for, so not for one that the recalled cribs do not have.
+    await expect(card.getByText('AC-123', { exact: true })).toHaveCSS('font-weight', '700');
+    await expect(card.getByText('QC2026')).toHaveCSS('font-weight', '400');
+
+    await expect(card.getByRole('heading', { name: 'The rest of the description' })).toBeVisible();
+    await expect(card.getByText('The crib is white and folds flat.')).toBeVisible();
+    await expect(card.getByText('Not sure? Ask the company:')).toBeVisible();
+    // Said once: neither the shops nor the description come again further down.
+    const text = await page.getByRole('main').innerText();
+    for (const words of ['Acme stores nationwide', 'white and folds flat', 'QC2026', 'L1001 L1002'])
+      expect(text.split(words)).toHaveLength(2);
+
+    await card.getByRole('link', { name: 'Go to the list' }).click();
+    await expect(page.getByRole('heading', { name: 'The list in the notice' })).toBeInViewport();
+    await card.getByRole('link', { name: 'See all 3 photos' }).click();
+    await expect(page.getByRole('region', { name: 'Product photos' })).toBeInViewport();
+  } finally {
+    await context.close();
+  }
+});
+
+test('a recall page says where the numbers are when the notice leaves them out', async ({
+  page,
+}) => {
+  await page.goto('recalls/3/');
+  await expect(unitCheck(page)).toContainText('the copy CPSC sends us leaves it out');
+  // Once for the list, and once more as the company has closed, so it is not the one to ask.
+  await expect(unitCheck(page)).toContainText('Not sure? Treat it as recalled, or check the');
+  await expect(unitCheck(page)).not.toContainText('Ask the company');
+  const official = unitCheck(page).getByRole('link', {
+    name: 'official CPSC notice (opens in a new tab)',
+  });
+  await expect(official).toHaveCount(2);
+
+  await page.goto('recalls/nhtsa-24c001000/');
+  await expect(unitCheck(page).getByText('Acme Ride Safe', { exact: true })).toBeVisible();
+  await expect(unitCheck(page)).toContainText('names this product but not its model numbers');
+  await expect(unitCheck(page).getByRole('link', { name: "NHTSA's page" })).toBeVisible();
+  await expect(unitCheck(page).getByRole('link', { name: '1-800-555-0142' })).toBeVisible();
 });
 
 test('a link that cannot be copied says so on the button', async ({ page }) => {
@@ -1323,6 +1397,13 @@ test('a recall whose refund has ended says so on its page and wherever it is lis
   ).toBeVisible();
   await expect(whatToDo.getByText('contact Bobo for a full refund')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Company contact details' })).toHaveCount(0);
+  await expect(unitCheck(page)).toContainText('Not sure? Treat it as recalled, or check the');
+  await expect(unitCheck(page)).not.toContainText('Ask the company');
+  // At the top as well, and bold, since what to do about it is further down.
+  await expect(page.getByText('Refund no longer available', { exact: true })).toHaveCSS(
+    'font-weight',
+    '700'
+  );
 
   for (const route of ['recalls/?q=Bobo', 'products/stroller/', 'my-gear/#gear=Bobo']) {
     await page.goto(route);
@@ -1601,8 +1682,8 @@ test('the photo viewer announces a new photo in one message, and nothing on open
     new MutationObserver(records => {
       for (const { target } of records) {
         const live = (target as Element).closest('[aria-live]') !== null;
-        // Not Date.now(), which stands still here.
-        const at = Number(document.timeline.currentTime);
+        // Not Date.now(), which stands still here. An event is stamped with the browser's own clock.
+        const at = new Event('now').timeStamp;
         if (target.textContent) changes.push({ live, text: target.textContent, at });
       }
     }).observe(viewer, { childList: true, subtree: true });

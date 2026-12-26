@@ -127,9 +127,8 @@ Passing them wasn't enough, though. The scanner was skipping every badge because
 None of these are built yet:
 
 1. Add CPSC's safety warnings, about 220 of them for children's products since 2018.
-2. Show how to tell if yours is affected. Model numbers, dates and label locations are buried in long notices, and an AI model could pull them out during the daily update. The site would only show what appears word for word in the notice.
-3. Sort My gear matches by how likely they are.
-4. Count visits, without cookies or recording what people type.
+2. Sort My gear matches by how likely they are.
+3. Count visits, without cookies or recording what people type.
 
 [#1]: https://github.com/AdnapEngineering/astro-baby-item-recalls/pull/1
 [#2]: https://github.com/AdnapEngineering/astro-baby-item-recalls/pull/2
