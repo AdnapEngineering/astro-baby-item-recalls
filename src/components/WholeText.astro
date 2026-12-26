@@ -1,0 +1,12 @@
+---
+import { splitWhole } from '../lib/notice-sentences';
+
+/** Notice text whose dates and names such as "6-in-1" are never split over two lines. */
+interface Props {
+  text: string;
+}
+---
+
+{splitWhole(Astro.props.text).map(({ text, isWhole }) =>
+  isWhole ? <span class="whitespace-nowrap">{text}</span> : text
+)}

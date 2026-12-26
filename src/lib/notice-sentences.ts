@@ -216,6 +216,55 @@ export function markCodes(sentence: string): { text: string; isNumber: boolean }
   return [...parts, { text: sentence.slice(from), isNumber: false }].filter(({ text }) => text);
 }
 
+const MONTH =
+  '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
+const MONTH_YEAR = String.raw`${MONTH} (?:\d{1,2}, ?)?(?:19|20)\d\d`;
+/** "July 2020", "May and September 2018" or "12/15/2018". A year alone may be a model's name. */
+const FULL_DATE = new RegExp(
+  String.raw`(?<![\w/-])(?:(?:${MONTH} (?:and|to|through) )?${MONTH_YEAR}|\d{1,2}/\d{1,2}/(?:19|20)\d\d)(?![\w/-])`,
+  'gi'
+);
+const MADE = /\b(?:manufactur\w+|made|produced|date codes?)\b/i;
+/** What reads badly when a line ends inside it: "July 2020", "6-in-1". */
+const WHOLE = new RegExp(String.raw`(\b${MONTH_YEAR}\b|\b\d+-in-\d+\b)`, 'i');
+
+/**
+ * The sentences as one paragraph, with what to compare marked for the page to set in bold: the
+ * numbers, or else the dates of the first sentence that says when the product was made.
+ */
+export function markKeys(sentences: string[]): { text: string; isKey: boolean }[] {
+  const marked = sentences.map(sentence =>
+    markCodes(sentence).map(({ text, isNumber }) => ({ text, isKey: isNumber }))
+  );
+  if (!marked.flat().some(({ isKey }) => isKey)) {
+    const dated = sentences.findIndex(sentence => {
+      const dates = sentence.match(FULL_DATE)?.length ?? 0;
+      return dates > 0 && dates <= MOST_BOLD && MADE.test(sentence) && !EXCLUDES.test(sentence);
+    });
+    if (dated >= 0) marked[dated] = markMatches(sentences[dated]!, FULL_DATE);
+  }
+  return marked.flatMap((parts, index) =>
+    index ? [{ text: ' ', isKey: false }, ...parts] : parts
+  );
+}
+
+function markMatches(sentence: string, pattern: RegExp): { text: string; isKey: boolean }[] {
+  const parts: { text: string; isKey: boolean }[] = [];
+  let from = 0;
+  for (const { 0: text, index } of sentence.matchAll(pattern)) {
+    parts.push({ text: sentence.slice(from, index), isKey: false }, { text, isKey: true });
+    from = index + text.length;
+  }
+  return [...parts, { text: sentence.slice(from), isKey: false }].filter(({ text }) => text);
+}
+
+/** The text in parts, with those that should stay on one line set apart. */
+export const splitWhole = (text: string): { text: string; isWhole: boolean }[] =>
+  text
+    .split(WHOLE)
+    .map((part, index) => ({ text: part, isWhole: index % 2 === 1 }))
+    .filter(part => part.text);
+
 /** Why a sentence helps to tell whether a unit is included. */
 export type SentenceUse = 'number' | 'date' | 'label' | 'limit' | 'elsewhere';
 

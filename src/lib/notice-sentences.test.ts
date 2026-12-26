@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import judged from '../../scripts/fixtures/judged-notices.json';
-import { codes, markCodes, missingList, sentenceUses, splitSentences } from './notice-sentences';
+import {
+  codes,
+  markCodes,
+  markKeys,
+  missingList,
+  sentenceUses,
+  splitSentences,
+  splitWhole,
+} from './notice-sentences';
 
 // Every sentence here is from a real notice.
 describe('splitSentences', () => {
@@ -149,6 +157,75 @@ describe('markCodes', () => {
           .map(({ text }) => text)
           .join('')
       ).toBe(description);
+  });
+});
+
+describe('markKeys', () => {
+  const paragraph = (...sentences: string[]) =>
+    markKeys(sentences)
+      .map(({ text, isKey }) => (isKey ? `[${text}]` : text))
+      .join('');
+
+  it('is the sentences as one paragraph, word for word, with the numbers marked', () => {
+    expect(
+      paragraph('They are blue.', 'The model number is 1969721.', 'Made between May 2020 and 2021.')
+    ).toBe('They are blue. The model number is [1969721]. Made between May 2020 and 2021.');
+  });
+
+  it.each([
+    [
+      'the first dates made',
+      [
+        'Strollers manufactured between July 2020 and December 2021.',
+        'Not those made in May 2022.',
+      ],
+      'Strollers manufactured between [July 2020] and [December 2021]. Not those made in May 2022.',
+    ],
+    [
+      'dates written as numbers or with a day',
+      ['It was made from 12/15/2018 to April 30, 2019.'],
+      'It was made from [12/15/2018] to [April 30, 2019].',
+    ],
+    [
+      'a range that names the year once',
+      ['Beds manufactured between May and September 2018.'],
+      'Beds manufactured between [May and September 2018].',
+    ],
+    [
+      'dates in capitals',
+      ['"MANUFACTURING DATE: JUNE 20, 2023" is printed on the bag.'],
+      '"MANUFACTURING DATE: [JUNE 20, 2023]" is printed on the bag.',
+    ],
+    [
+      'no date of something else',
+      ['They were given out in the August 2019 recall.', 'Sold in May 2020.'],
+      'They were given out in the August 2019 recall. Sold in May 2020.',
+    ],
+    [
+      'no date in a sentence that leaves units out',
+      ['Units manufactured after May 2020 are not included.'],
+      'Units manufactured after May 2020 are not included.',
+    ],
+    [
+      'nothing among many dates',
+      ['Made in May 2020, June 2020, July 2020, May 2021 or June 2021.'],
+      'Made in May 2020, June 2020, July 2020, May 2021 or June 2021.',
+    ],
+  ])('without a number, marks %s', (_, sentences, expected) => {
+    expect(paragraph(...sentences)).toBe(expected);
+  });
+});
+
+describe('splitWhole', () => {
+  it('sets apart what a line should not break, and changes nothing else', () => {
+    const text = 'Made July 2020 to April 30, 2021: the 6-in-1 highchair of 2019.';
+    const parts = splitWhole(text);
+    expect(parts.filter(({ isWhole }) => isWhole).map(part => part.text)).toEqual([
+      'July 2020',
+      'April 30, 2021',
+      '6-in-1',
+    ]);
+    expect(parts.map(part => part.text).join('')).toBe(text);
   });
 });
 
