@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, scan, test } from './helpers';
 
 test('recall pages lead with how to tell, then what to do, and jump to the company contact', async ({
@@ -46,7 +46,8 @@ test('on a phone the number to compare and the way to what to do are on the firs
 });
 
 test.describe(() => {
-  test.use({ javaScriptEnabled: false });
+  // On a phone, where the photos are further down than the card.
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
 
   test('a recall page puts what there is to compare first, and leaves no word of the notice out', async ({
     page,
@@ -101,6 +102,37 @@ test('the card leads to the photo of the label, and the slider agrees which one 
   // The same link again, once the visitor has moved on.
   await unitCheck(page).getByRole('link', { name: 'See the photo of the label' }).click();
   await expect(slider.getByText('Photo 2 of 3')).toBeVisible();
+});
+
+test('on a wide screen the photos stand beside the card, and the label shows without a jump', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('recalls/1/');
+  const slider = page.getByRole('region', { name: 'Product photos' });
+  const card = unitCheck(page);
+  // All of it is on the first screen, down to the small photos, so the card needs none of its own.
+  await expect(slider).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole('link', { name: 'See all 3 photos' })).toBeHidden();
+  const [photos, text] = [(await slider.boundingBox())!, (await card.boundingBox())!];
+  expect(photos.x).toBeGreaterThan(text.x + text.width);
+
+  const label = card.getByRole('link', { name: 'See the photo of the label' });
+  await label.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await label.click();
+  await expect(slider.getByText('Photo 2 of 3')).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+
+  // They stay beside the text, and the hazard is read before them on a phone.
+  await page.getByRole('heading', { name: 'Hazard' }).scrollIntoViewIfNeeded();
+  await expect(slider).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const top = async (box: Locator) => (await box.boundingBox())!.y;
+  expect(await top(page.getByRole('heading', { name: 'Hazard' }))).toBeLessThan(await top(slider));
+  expect(await top(page.getByRole('heading', { name: 'Details' }))).toBeGreaterThan(
+    await top(slider)
+  );
 });
 
 test('a recall page says where the numbers are when the notice leaves them out', async ({

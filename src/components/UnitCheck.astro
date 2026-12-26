@@ -44,10 +44,16 @@ const [, soldLabel, soldText] = /^(sold\b(?:[a-z ]*:)?)?\s*(.*)$/is.exec(sold ??
     Is yours included?
   </h2>
 
+  {/* On a wide screen the photos themselves are beside this card. */}
   {(photos.length > 0 || namesBeside.length > 0) && (
-    <div class="mb-3 flex items-center gap-3.5 font-medium">
+    <div
+      class:list={[
+        'mb-3 flex items-center gap-3.5 font-medium',
+        namesBeside.length === 0 && 'lg:hidden',
+      ]}
+    >
       {photos.length > 0 && (
-        <a href="#photos" class="shrink-0">
+        <a href="#photos" class="shrink-0 lg:hidden">
           <img
             src={photos[0].thumb}
             alt={photos.length === 1 ? 'See the photo' : `See all ${photos.length} photos`}
