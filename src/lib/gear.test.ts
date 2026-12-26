@@ -66,6 +66,18 @@ describe('matchGear', () => {
     expect(find(brand, product, model).likely).toEqual([SNUGRIDE]);
   });
 
+  it.each(['bouncy seat', 'Bouncy chairs', 'baby bouncers'])('knows a product as %j', product => {
+    expect(matchGear(ALL, gearItem('BabyBjörn', product, '')).possible).toEqual([BJORN]);
+  });
+
+  it('knows names that mean the same, but not those that only might', () => {
+    const [yard, carrier] = [entry('Acme recalls play yards'), entry('Acme recalls baby carriers')];
+    const possible = (product: string) =>
+      matchGear([yard, carrier], gearItem('Acme', product, '')).possible;
+    expect(possible('Pack and Play')).toEqual([yard]);
+    expect(possible('ring sling')).toEqual([]);
+  });
+
   it('keeps a recall as possible when the model has more than the notice says', () => {
     expect(find('Graco', '', 'SnugRide Click Connect 35').possible).toEqual([SNUGRIDE]);
   });

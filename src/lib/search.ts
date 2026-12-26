@@ -107,13 +107,31 @@ function forms(word: string): string[] {
 
 const spaceless = (text: string) => text.replaceAll(' ', '');
 
+/** Every way to write some names: "playyard" as well as "play yard", singular and plural. */
+const spellingsOf = (names: string[]) =>
+  names.flatMap(name => [name, spaceless(name)].flatMap(forms));
+
 /** What to look for in place of a name, by the name in any number and without its spaces. */
 const SYNONYMS = new Map<string, string[]>();
 for (const names of [...SAME_PRODUCT, ...ALSO_FINDS]) {
-  // "playyard" as well as "play yard", singular and plural.
-  const found = names.flatMap(name => [name, spaceless(name)].flatMap(forms));
+  const found = spellingsOf(names);
   const typed = ALSO_FINDS.includes(names) ? names.slice(0, 1) : names;
   for (const name of typed) for (const form of forms(spaceless(name))) SYNONYMS.set(form, found);
+}
+
+/**
+ * The other names of the products a text names, without spaces, for My gear. Only names that mean
+ * the same: by the one-way ones a carrier would be a sling.
+ */
+export function sameProduct(text: string): string[] {
+  const words = fold(text)
+    .split(' ')
+    .filter(word => !FILLER.has(word));
+  return SAME_PRODUCT.filter(names =>
+    spellingsOf(names).some(name => ` ${words.join(' ')} `.includes(` ${name} `))
+  )
+    .flat()
+    .map(spaceless);
 }
 
 // ---------- Where words are ----------

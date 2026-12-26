@@ -24,3 +24,22 @@ const FOOD_TERMS = new RegExp(
 export function mentionsFood(query: string): boolean {
   return FOOD_TERMS.test(query);
 }
+
+// Ordinary words only. Brands could never all be listed, so a search that finds nothing names the
+// FDA whatever was typed.
+const HEALTH_TERMS = new RegExp(
+  [
+    String.raw`\b(?:medicines?|medications?|vitamins?|supplements?|acetaminophen|ibuprofen)\b`,
+    String.raw`\b(?:pain relievers?|fever reducers?|cough syrups?|gripe water|teething (?:gels?|tablets?))\b`,
+    String.raw`\b(?:gas|saline|eye|ear|cough) drops\b`,
+    String.raw`\b(?:sun ?screens?|sunblocks?|lotions?|ointments?|(?:diaper|rash|eczema) creams?)\b`,
+    String.raw`\b(?:shampoos?|wipes|baby (?:powders?|oils?|wash)|breast ?pumps?|thermometers?)\b`,
+  ].join('|'),
+  'i'
+);
+
+/** What a search looks to be for, if the FDA handles its recalls. */
+export function fdaKind(query: string): 'food' | 'health' | null {
+  if (mentionsFood(query)) return 'food';
+  return HEALTH_TERMS.test(query) ? 'health' : null;
+}
