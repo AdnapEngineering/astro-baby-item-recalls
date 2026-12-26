@@ -128,9 +128,42 @@ describe('the closest matches', () => {
   });
 });
 
-it('finds a plural ending in -ies by its singular', () => {
-  const all = [entry('Battery Chargers'), entry('Acme Cribs')];
-  expect(names(filterRecalls(all, 'batteries'))).toEqual(['Battery Chargers']);
+it('finds a plural ending in -ies by its singular, after what says it as typed', () => {
+  const all = ['Tony Helmets', 'Tonies Blocks', 'Acme Cribs'].map(name => entry(name));
+  expect(names(filterRecalls(all, 'tonies'))).toEqual(['Tonies Blocks', 'Tony Helmets']);
+});
+
+describe('the order of results', () => {
+  it('starts with the product itself, not what goes with it', () => {
+    const all = ['Crib Mattresses', 'Fans for Cribs', 'Acme Cribs'].map(name => entry(name));
+    expect(names(filterRecalls(all, 'crib'))[0]).toBe('Acme Cribs');
+    // By its title, where the name is only a brand and model.
+    const seats = [entry('Car Seat Toys'), entry('Acme One', 'Acme recalls Acme One car seats')];
+    expect(names(filterRecalls(seats, 'car seat'))[0]).toBe('Acme One');
+  });
+
+  it('is then its name, the start of a word there, its text, and last only its category', () => {
+    const all = [
+      entry('Acme Bassinets'),
+      entry('Acme Blankets', undefined, 'fits a crib'),
+      entry('Criblike Tents'),
+      entry('Crib Mattresses'),
+      entry('Bobo Cribs (2 pack)'),
+      entry('Acme Crib'),
+    ];
+    const order = [5, 4, 3, 2, 1, 0].map(at => all[at]!);
+    // Newest first in each, which is the order of the entries.
+    [order[0], order[1]] = [order[1]!, order[0]!];
+    const { recalls, named } = searchRecalls(all, 'crib');
+    expect(names(recalls)).toEqual(names(order));
+    expect(named).toBe(5);
+  });
+
+  it('lifts what is for a baby when that was typed', () => {
+    const all = [entry('Acme Swing Sets'), entry('Acme Infant Swings')];
+    expect(names(filterRecalls(all, 'swing'))[0]).toBe('Acme Swing Sets');
+    expect(names(filterRecalls(all, 'baby swing'))[0]).toBe('Acme Infant Swings');
+  });
 });
 
 describe('other names for products', () => {

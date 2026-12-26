@@ -122,15 +122,20 @@ for (const names of [...SAME_PRODUCT, ...ALSO_FINDS]) {
 // the word itself.
 type Text = { spaced: string; compact: string };
 
-// The places an entry can have a word, best first: 0 its name, 1 its text, 2 its categories' names.
-// "Bouncers, swings & walkers" makes "walker" find every bouncer, which is worth listing, but after
-// the walkers.
+// The places an entry can have a word, best first: 0 its name, 2 its text, 4 its categories' names,
+// and one more for only the start of a word there, as "crib" in "Criblike play yard". "Bouncers,
+// swings & walkers" makes "walker" find every bouncer, which is worth listing, but after the walkers.
 const NAME = 0;
-const PLACES = 3;
-const MISSING = PLACES;
+const CATEGORY = 4;
+const MISSING = 6;
+/** How many texts an entry has: those three. */
+const TEXTS = 3;
 
-/** What an entry's title and name say about it: who recalled it, and which products it is. */
-type Naming = { by: string; name: string; products: string };
+/**
+ * What an entry's title and name say about it: who recalled it, and which products it is. `types`
+ * are the products its categories name.
+ */
+type Naming = { by: string; name: string; products: string; types: string };
 
 type Index = {
   entries: SearchEntry[];
@@ -138,7 +143,7 @@ type Index = {
   texts: [Text, Text, Text][];
   /** Read through namingOf. */
   namings: Naming[];
-  /** Where each word is: an entry's position times PLACES, plus the place. */
+  /** Where each word is: an entry's position times TEXTS, plus which of them. */
   words: Map<string, number[]>;
   /** The words in order, to find those that start with what is typed. Made once all are in. */
   sorted?: string[];
@@ -179,11 +184,11 @@ function toNaming({ title, heading, productTypes }: SearchEntry): Naming {
     /recalled by (.*?)(?: due\b| because\b|;|$)/i.exec(title) ?? /^(.*?)\brecalls\b/i.exec(title);
   // A car seat's name is only its brand and model, but its title ends "recalls … car seats".
   const recalled = title.replace(/^.*?\brecalls\s/i, '');
-  const products = [heading.text, recalled, ...productTypes.map(({ label }) => label)];
   return {
     by: ` ${fold(by?.[1] ?? '')} `,
     name: ` ${fold(heading.text)} `,
-    products: products.map(productsIn).join(''),
+    products: productsIn(heading.text) + productsIn(recalled),
+    types: productTypes.map(({ label }) => productsIn(label)).join(''),
   };
 }
 
@@ -195,8 +200,8 @@ function addEntry({ texts, words }: Index, entry: SearchEntry) {
     toText(text),
     toText(labels),
   ];
-  places.forEach(({ spaced }, place) => {
-    const at = texts.length * PLACES + place;
+  places.forEach(({ spaced }, i) => {
+    const at = texts.length * TEXTS + i;
     for (const word of spaced.trim().split(' ')) {
       const found = words.get(word);
       if (!found) words.set(word, [at]);
@@ -253,12 +258,10 @@ function find(index: Index, places: Uint8Array, name: string, isStart = false) {
   const phrase = ` ${name}${isStart ? '' : ' '}`;
   for (const word of isStart && !isPhrase ? startingWith(index, name) : [first])
     for (const at of index.words.get(word) ?? []) {
-      const entry = Math.floor(at / PLACES);
-      const place = at % PLACES;
-      if (
-        place < places[entry]! &&
-        (!isPhrase || index.texts[entry]![place]!.spaced.includes(phrase))
-      )
+      const entry = Math.floor(at / TEXTS);
+      const i = at % TEXTS;
+      const place = i * 2 + (isStart ? 1 : 0);
+      if (place < places[entry]! && (!isPhrase || index.texts[entry]![i]!.spaced.includes(phrase)))
         places[entry] = place;
     }
 }
@@ -266,11 +269,11 @@ function find(index: Index, places: Uint8Array, name: string, isStart = false) {
 /** A model number or part of one, wherever it is and however it is spaced: "IS204", "IS-204". */
 function findNumber({ texts }: Index, places: Uint8Array, number: string) {
   texts.forEach((text, entry) => {
-    const place = text.findIndex(
+    const i = text.findIndex(
       ({ spaced, compact }) =>
         spaced.includes(number) || (number.length >= 4 && compact.includes(number))
     );
-    if (place >= 0) places[entry] = Math.min(places[entry]!, place);
+    if (i >= 0) places[entry] = Math.min(places[entry]!, i * 2);
   });
 }
 
@@ -287,7 +290,9 @@ type Term = {
 
 function toTerm(index: Index, word: string, names: string[]): Term {
   const places = new Uint8Array(index.texts.length).fill(MISSING);
-  for (const name of names) find(index, places, name);
+  // "Tony" is only a guess at "tonies", so it is listed after what was typed.
+  const isGuess = (name: string) => word.endsWith('ies') && name.endsWith('y');
+  for (const name of names) find(index, places, name, isGuess(name));
   return { word, names, places };
 }
 /** How many entries have a term. */
@@ -344,13 +349,26 @@ function readWord(index: Index, word: string, pairs: string[]): Term {
   return term;
 }
 
-/** The positions of the entries that have every term, best place first, in their own order in each. */
-function matching(index: Index, terms: Term[]): number[] {
-  const ranked: number[][] = [[], [], []];
-  index.texts.forEach((_, entry) => {
+const BABY = / (?:baby|babies|infants?|newborns?) /;
+
+/**
+ * The positions of the entries that have every term, best place first. In each place the product
+ * itself comes before what goes with it: cribs, then crib mattresses. A search for a baby's product
+ * lifts those named as one, so "baby swing" starts with infant swings, not swing sets.
+ */
+function matching(index: Index, terms: Term[], forBaby = false): number[] {
+  const ranked: number[][] = [];
+  index.texts.forEach(([name], entry) => {
     // As good as the word found in the worst place; an empty query ranks everything first.
     const worst = Math.max(NAME, ...terms.map(({ places }) => places[entry]!));
-    if (worst < MISSING) ranked[worst]!.push(entry);
+    if (worst === MISSING) return;
+    const isProduct = terms.some(
+      ({ names, places }) =>
+        places[entry] === NAME &&
+        names.some(name => namingOf(index, entry).products.includes(` ${name}|`))
+    );
+    const isFor = !forBaby || BABY.test(name.spaced);
+    (ranked[worst * 4 + (isProduct ? 0 : 2) + (isFor ? 0 : 1)] ??= []).push(entry);
   });
   return ranked.flat();
 }
@@ -359,8 +377,8 @@ function matching(index: Index, terms: Term[]): number[] {
 
 /** How many entries have this very word, anywhere or, for `isName`, in their name. */
 function count({ words }: Index, word: string, isName = false): number {
-  const found = (words.get(word) ?? []).filter(at => !isName || at % PLACES === NAME);
-  return new Set(found.map(at => Math.floor(at / PLACES))).size;
+  const found = (words.get(word) ?? []).filter(at => !isName || at % TEXTS === NAME);
+  return new Set(found.map(at => Math.floor(at / TEXTS))).size;
 }
 const singular = (word: string) => word.replace(/s$/, '');
 
@@ -469,7 +487,7 @@ function weigh(index: Index, term: Term): number {
   // The brand is often the first word of the name, or two: "Little Tikes".
   if (isMostly((is, { by, name }) => by.includes(`${is} `) || name.startsWith(`${is} `)))
     return 10 + rarity;
-  return isMostly((is, { products }) => products.includes(`${is}|`)) ? rarity : 0;
+  return isMostly((is, { products, types }) => (products + types).includes(`${is}|`)) ? rarity : 0;
 }
 
 /** Two words are one maker or product if recalls keep them side by side, as in "high chair". */
@@ -539,6 +557,8 @@ export type Search = {
   words: string;
   /** What to list: the recalls matching those words and the filters. */
   recalls: SearchEntry[];
+  /** How many of those have the words themselves. The rest are only in a category that does. */
+  named: number;
   /** How many match those words without the filters. */
   total: number;
   /** Words typed that no recall has. */
@@ -553,30 +573,35 @@ export type Search = {
  */
 export function searchRecalls(entries: SearchEntry[], query: string, ...filters: Filters): Search {
   const index = indexOf(entries);
-  const lookUp = (words: string) =>
-    matching(index, readQuery(index, words)).map(at => entries[at]!);
+  const lookUp = (words: string) => {
+    const terms = readQuery(index, words);
+    return { terms, found: matching(index, terms, BABY.test(` ${words} `)) };
+  };
   const typed = fold(query);
 
   let words = respell(index, typed);
-  let found = lookUp(words);
+  let { terms, found } = lookUp(words);
   let match: Search['match'] = words === typed ? 'every' : 'spelling';
   let others = new Set<string>();
   if (typed && !found.length) {
     match = 'some';
     ({ kept: words, others } = closest(index, words));
-    if (words) found = lookUp(words);
+    if (words) ({ terms, found } = lookUp(words));
   }
+  const listed = found.filter(at => passes(entries[at]!, filters));
+  const isNamed = (at: number) => terms.every(({ places }) => places[at]! < CATEGORY);
   return {
     match,
     words,
-    recalls: found.filter(entry => passes(entry, filters)),
+    recalls: listed.map(at => entries[at]!),
+    named: listed.filter(isNamed).length,
     total: found.length,
     missing:
       match === 'some'
         ? readQuery(index, typed).flatMap(term => (isFound(term) ? [] : [term.word]))
         : [],
     others: [...others]
-      .map(word => ({ word, count: lookUp(word).length }))
+      .map(word => ({ word, count: lookUp(word).found.length }))
       .sort((a, b) => a.count - b.count),
   };
 }
@@ -584,8 +609,8 @@ export function searchRecalls(entries: SearchEntry[], query: string, ...filters:
 /**
  * The entries matching every word typed, in any order, and the filters given. Entries that say it
  * in their name come first, then those that say it elsewhere, then those only in a category named
- * for it, each in the order of `entries`. Without a query that order is unchanged. `types` are the
- * product types to keep: one, or all of a family's.
+ * for it; see matching for the order in each. Without a query it is that of `entries`. `types` are
+ * the product types to keep: one, or all of a family's.
  */
 export function filterRecalls(
   entries: SearchEntry[],

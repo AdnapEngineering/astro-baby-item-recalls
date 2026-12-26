@@ -39,6 +39,14 @@ const countMatches = (count: number, words: string) =>
 const modelsNote = ({ missing }: Search) =>
   missing.some(word => /\d/.test(word)) ? 'Notices do not list every model number. ' : '';
 
+/** Said of results that do not have the words themselves, as "bouncer" also lists every swing. */
+function categoryNote(count: number, named: number): string {
+  if (count === named) return '';
+  const others = `${count - named} ${count - named === 1 ? 'is' : 'are'}`;
+  const which = named > 0 ? others : count === 1 ? 'It is' : 'All are';
+  return `${which} only in a category with that name.`;
+}
+
 // Filters build-time data entirely in the browser — no API or DB calls — so search works
 // on the static host and stays instant. The page carries only the first rows; the full index
 // is a separate static JSON file, fetched once and cached by the browser, so it is neither
@@ -215,7 +223,10 @@ export default function RecallSearch({
       note = missing
         ? `No recall here mentions ${missing}. ${modelsNote(search)}`
         : 'No recall here has all of these words.';
-    } else note = count < 2 ? '' : searched ? 'Closest matches first.' : 'Newest first.';
+    } else {
+      note = count < 2 ? '' : searched ? 'Closest matches first. ' : 'Newest first.';
+      if (searched) note += categoryNote(count, search.named);
+    }
   } else if (filtered) {
     heading = loadFailed
       ? 'Search is unavailable'
