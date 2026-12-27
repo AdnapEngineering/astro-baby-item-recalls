@@ -38,7 +38,7 @@ const many = photos.length > 1;
             <img
               src={photo.src}
               alt={photo.caption || (many ? `${title} — photo ${index + 1}` : title)}
-              class="mx-auto h-72 max-w-full object-contain sm:h-96"
+              class="mx-auto h-72 max-w-full object-contain sm:h-96 lg:h-80"
               loading={index === 0 ? 'eager' : 'lazy'}
               fetchpriority={index === 0 ? 'high' : undefined}
               decoding="async"
@@ -75,7 +75,7 @@ const many = photos.length > 1;
         >
           <path d="M16 4h4v4M14 10l6-6M8 20H4v-4M4 20l6-6M16 20h4v-4M14 14l6 6M8 4H4v4M4 4l6 6"></path>
         </svg>
-        <span class="sr-only sm:not-sr-only">View full size</span>
+        <span class="sr-only sm:max-lg:not-sr-only">View full size</span>
       </button>
     </div>
 
@@ -395,12 +395,17 @@ const many = photos.length > 1;
     });
     zoomButton?.addEventListener('click', () => openLightbox(target));
     slideImages.forEach((img, index) => {
-      // The browser follows a link to a photo, such as the label's, by itself. This only has Next
-      // count from there at once, before the scrolling has come to rest.
+      // The browser follows a link to a photo, such as the label's, by itself, and Next has to count
+      // from there at once, before the scrolling has come to rest. With the photos already in view,
+      // beside the text on a wide screen, only the photo changes and the page stays where it is.
       const slide = img.closest('[data-slide]');
-      document
-        .querySelector(`a[href="#${slide?.id}"]`)
-        ?.addEventListener('click', () => (target = index));
+      document.querySelector(`a[href="#${slide?.id}"]`)?.addEventListener('click', event => {
+        target = index;
+        const { top, bottom } = track.getBoundingClientRect();
+        if (top < 0 || bottom > window.innerHeight) return;
+        event.preventDefault();
+        goTo(index);
+      });
       img.classList.add('is-zoomable');
       img.addEventListener('click', () => {
         goTo(index);
