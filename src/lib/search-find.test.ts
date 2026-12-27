@@ -1,21 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { PRODUCT_TYPES, productTypes } from './recalls';
-import { ALSO_FINDS, filterRecalls, SAME_PRODUCT, searchRecalls, type SearchEntry } from './search';
+import { productTypes } from './recalls';
+import { ALSO_FINDS, SAME_PRODUCT, searchRecalls, type SearchEntry } from './search';
+import { findRecalls, searchEntry } from './test-recalls';
 
 const typesOf = (title: string, name: string) =>
   productTypes({ title, productNames: [name], description: null });
-const entry = (name: string, title = `${name} Recalled Due to Fall Hazard`, text = '') =>
-  ({
-    title,
-    heading: { text: name, more: 0 },
-    text,
-    hazardTags: [{ slug: 'fall', label: 'Fall or collapse' }],
-    productTypes: typesOf(title, name).map(slug => ({
-      slug,
-      label: PRODUCT_TYPES.find(type => type.tag === slug)!.label,
-    })),
-    remedyOptions: [],
-  }) as unknown as SearchEntry;
+const entry = (name: string, title = `${name} Recalled Due to Fall Hazard`, description = '') =>
+  searchEntry({ title, description, productIdentifiers: [{ name, model: null }] });
 const names = (entries: SearchEntry[]) => entries.map(({ heading }) => heading.text);
 
 const SKI_BOOT = entry('Fischer RC4 Junior Ski Boots');
@@ -28,8 +19,8 @@ describe('a typo', () => {
   // Typos were once only looked for in words that no recall has, and one ski boot is by Fischer.
   it('is seen though another recall has that very word', () => {
     const all = [SKI_BOOT, ...FISHER_PRICE];
-    expect(filterRecalls(all, 'fischer price')).toEqual(FISHER_PRICE);
-    expect(filterRecalls(all, 'fischer')).toEqual([SKI_BOOT]);
+    expect(findRecalls(all, 'fischer price')).toEqual(FISHER_PRICE);
+    expect(findRecalls(all, 'fischer')).toEqual([SKI_BOOT]);
   });
 
   it('is reported with the spelling used instead', () => {
@@ -124,22 +115,22 @@ describe('the closest matches', () => {
       words: 'graco',
       ...shown,
     });
-    expect(filterRecalls(all, 'graco swing')).toEqual([]);
+    expect(findRecalls(all, 'graco swing')).toEqual([]);
   });
 });
 
 it('finds a plural ending in -ies by its singular, after what says it as typed', () => {
   const all = ['Tony Helmets', 'Tonies Blocks', 'Acme Cribs'].map(name => entry(name));
-  expect(names(filterRecalls(all, 'tonies'))).toEqual(['Tonies Blocks', 'Tony Helmets']);
+  expect(names(findRecalls(all, 'tonies'))).toEqual(['Tonies Blocks', 'Tony Helmets']);
 });
 
 describe('the order of results', () => {
   it('starts with the product itself, not what goes with it', () => {
     const all = ['Crib Mattresses', 'Fans for Cribs', 'Acme Cribs'].map(name => entry(name));
-    expect(names(filterRecalls(all, 'crib'))[0]).toBe('Acme Cribs');
+    expect(names(findRecalls(all, 'crib'))[0]).toBe('Acme Cribs');
     // By its title, where the name is only a brand and model.
     const seats = [entry('Car Seat Toys'), entry('Acme One', 'Acme recalls Acme One car seats')];
-    expect(names(filterRecalls(seats, 'car seat'))[0]).toBe('Acme One');
+    expect(names(findRecalls(seats, 'car seat'))[0]).toBe('Acme One');
   });
 
   it('is then its name, the start of a word there, its text, and last only its category', () => {
@@ -161,8 +152,8 @@ describe('the order of results', () => {
 
   it('lifts what is for a baby when that was typed', () => {
     const all = [entry('Acme Swing Sets'), entry('Acme Infant Swings')];
-    expect(names(filterRecalls(all, 'swing'))[0]).toBe('Acme Swing Sets');
-    expect(names(filterRecalls(all, 'baby swing'))[0]).toBe('Acme Infant Swings');
+    expect(names(findRecalls(all, 'swing'))[0]).toBe('Acme Swing Sets');
+    expect(names(findRecalls(all, 'baby swing'))[0]).toBe('Acme Infant Swings');
   });
 });
 
@@ -175,16 +166,19 @@ describe('other names for products', () => {
     expect(UNTYPED.includes(first) || names.some(name => typesOf(name, name).length)).toBe(true);
   });
 
-  it.each(lists)('%s finds recalls by each of its other names', (first, names) => {
-    const all = names.map(name => entry(`Acme ${name}`));
-    expect(filterRecalls(all, first)).toHaveLength(names.length);
-  });
+  it.each(ALSO_FINDS.map(names => [names[0]!, names] as const))(
+    '%s finds recalls by each of its other names',
+    (first, names) => {
+      const all = names.map(name => entry(`Acme ${name}`));
+      expect(findRecalls(all, first)).toHaveLength(names.length);
+    }
+  );
 
   it.each(SAME_PRODUCT.map(names => [names.join(', '), names] as const))(
     'any of %s finds all of them',
     (_, names) => {
       const all = names.map(name => entry(`Acme ${name}`));
-      for (const name of names) expect(filterRecalls(all, name)).toHaveLength(names.length);
+      for (const name of names) expect(findRecalls(all, name)).toHaveLength(names.length);
     }
   );
 });

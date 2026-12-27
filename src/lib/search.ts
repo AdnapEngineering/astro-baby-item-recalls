@@ -2,7 +2,7 @@ import type { RecallSummary } from './recall-details';
 
 // The search island imports this module, so it must not import anything at runtime: a value
 // import of recall-details.ts would pull recalls.ts, with zod and the keyword tables, into the
-// browser bundle (search.test.ts checks). Entries are built by search-index.ts at build time.
+// browser bundle (e2e/site-files.spec.ts checks). Entries are built by search-index.ts at build time.
 
 /** A list row plus the lowercased text it can be found by, beyond what the row itself says. */
 export type SearchEntry = RecallSummary & { text: string };
@@ -622,21 +622,4 @@ export function searchRecalls(entries: SearchEntry[], query: string, ...filters:
       .map(word => ({ word, count: lookUp(word).found.length }))
       .sort((a, b) => a.count - b.count),
   };
-}
-
-/**
- * The entries matching every word typed, in any order, and the filters given. Entries that say it
- * in their name come first, then those that say it elsewhere, then those only in a category named
- * for it; see matching for the order in each. Without a query it is that of `entries`. `types` are
- * the product types to keep: one, or all of a family's.
- */
-export function filterRecalls(
-  entries: SearchEntry[],
-  query: string,
-  hazard: string | null = null,
-  types: string[] | null = null,
-  remedy: string | null = null
-): SearchEntry[] {
-  const { match, recalls } = searchRecalls(entries, query, hazard, types, remedy);
-  return match === 'some' ? [] : recalls;
 }

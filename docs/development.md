@@ -40,7 +40,7 @@ Commands that load recalls are in [Recall data](recall-data.md#loading-cpsc-reca
 
 ## Tests
 
-Tests sit next to the code they cover (`*.test.ts`). The DB-facing modules are kept thin so the logic worth testing lives in pure functions; the ingest upsert is the exception, and its test runs against a throwaway SQLite file in the OS temp directory, never `DATABASE_URL`. That file's tables are generated from `src/db/schema.ts`, so the tests always run against the current schema.
+Tests sit next to the code they cover (`*.test.ts`). The DB-facing modules are kept thin so the logic worth testing lives in pure functions; the ingest upsert is the exception, and its test runs against a throwaway SQLite file in the OS temp directory, never `DATABASE_URL`. That file's tables are generated from `src/db/schema.ts`, so the tests always run against the current schema. Tests that need a recall or a search entry build it with `src/lib/test-recalls.ts`, the way the build does.
 
 ### Accessibility checks
 

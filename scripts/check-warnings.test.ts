@@ -136,10 +136,12 @@ describe('warningsToSettle', () => {
 });
 
 describe('SETTLED_WARNINGS', () => {
-  it.each(Object.entries(SETTLED_WARNINGS))('%s says why it needs no note', (number, why) => {
-    expect(number).toMatch(/^\d\d-\d{3}$/);
-    expect(why).not.toBe('');
-    // A note settles its warning already.
-    expect(Object.values(RECALL_NOTES).map(note => note.warning?.number)).not.toContain(number);
+  it('gives a reason for each, and none that has a note, which settles it already', () => {
+    const noted = Object.values(RECALL_NOTES).map(note => note.warning?.number);
+    for (const [number, why] of Object.entries(SETTLED_WARNINGS)) {
+      expect(number).toMatch(/^\d\d-\d{3}$/);
+      expect(why, number).not.toBe('');
+      expect(noted).not.toContain(number);
+    }
   });
 });
