@@ -11,12 +11,13 @@ const { pathname } = Astro.url;
   {/* Same width as every page's <main>, so the logo and nav line up with the content. */}
   <div class="navbar mx-auto max-w-4xl flex-col gap-1 px-2 py-2 lg:flex-row lg:justify-between">
     {/* The logo, theme menu and links need about 860px side by side. Below that the links go under
-        the other two, which fit together on the narrowest phones and wrap if text is larger. */}
+        the other two, which fit together on the narrowest phones and wrap if text is larger. The
+        logo's own words wrap as well then. */}
     <div class="flex w-full flex-wrap items-center justify-between gap-1 lg:w-auto lg:justify-start">
       {/* On phones this is the only link home, so it says when you are there. */}
       <a
         href={withBase('/')}
-        class="logo btn btn-ghost gap-2 px-2 text-lg font-bold text-primary"
+        class="logo btn btn-ghost shrink gap-2 px-2 text-lg font-bold text-primary"
         aria-current={isActive(pathname, withBase('/')) ? 'page' : undefined}
       >
         <svg
