@@ -6,7 +6,9 @@ test.describe('theme menu', () => {
   const isDark = (page: Page) =>
     page.evaluate(() => getComputedStyle(document.documentElement).colorScheme === 'dark');
 
-  test('follows the device until a theme is picked, and again after Auto', async ({ page }) => {
+  test('follows the device until a theme is picked, and again after Auto @webkit', async ({
+    page,
+  }) => {
     await page.goto('');
     await expect(menu(page)).toHaveValue('auto');
     expect(await isDark(page)).toBe(false);

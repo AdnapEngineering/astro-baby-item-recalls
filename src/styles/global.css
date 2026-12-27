@@ -64,6 +64,11 @@
   outline-offset: 3px;
 }
 
+/* A yellow notice stays yellow in the dark theme, where the pale outline would hardly show on it. */
+:where(.alert-warning) :where(a, button):focus-visible {
+  outline-color: var(--color-warning-content);
+}
+
 /* daisyUI paints the page with --root-bg (base-100 by default); the page is the grey one
    step down, so white cards stand apart from it. Unlayered, so it outranks daisyUI's default. */
 :root {

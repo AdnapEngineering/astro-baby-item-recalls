@@ -52,12 +52,12 @@ npm run ingest                                                              # lo
 npm run dev
 ```
 
-| Command             | What it does                                                     |
-| ------------------- | ---------------------------------------------------------------- |
-| `npm test`          | Unit tests                                                       |
-| `npm run test:a11y` | Browser tests (run `npx playwright install chromium` once first) |
-| `npm run check`     | Type check                                                       |
-| `npm run build`     | Builds the site                                                  |
+| Command             | What it does                                                            |
+| ------------------- | ----------------------------------------------------------------------- |
+| `npm test`          | Unit tests                                                              |
+| `npm run test:a11y` | Browser tests (run `npx playwright install chromium webkit` once first) |
+| `npm run check`     | Type check                                                              |
+| `npm run build`     | Builds the site                                                         |
 
 ## More detail
 

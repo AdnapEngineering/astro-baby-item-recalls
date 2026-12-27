@@ -11,15 +11,15 @@ test.describe('my gear', () => {
     page,
   }) => {
     await page.goto('my-gear/');
-    await page.getByLabel('Brand').fill('Acme');
-    await page.getByLabel('Product').fill('white crib');
-    await page.getByLabel('Model').fill('AC123 2024');
+    await page.getByRole('textbox', { name: 'Brand' }).fill('Acme');
+    await page.getByRole('textbox', { name: 'Product' }).fill('white crib');
+    await page.getByRole('textbox', { name: 'Model' }).fill('AC123 2024');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status')).toContainText('1 of 1 item may match a recall.');
     await expect(page.getByText('Brand and model match')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Acme Convertible Crib' })).toBeVisible();
     await expect(page.getByText('New', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Brand')).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Brand' })).toBeFocused();
     expect((await scan(page)).violations).toEqual([]);
 
     await page.setViewportSize({ width: 320, height: 800 });
@@ -31,14 +31,14 @@ test.describe('my gear', () => {
     await page.getByRole('button', { name: 'Remove Acme' }).click();
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
     await expect(page).toHaveURL(/my-gear\/$/);
-    await expect(page.getByLabel('Brand')).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Brand' })).toBeFocused();
   });
 
-  test('an added item is announced clear of the address changing', async ({ page }) => {
+  test('an added item is announced clear of the address changing @webkit', async ({ page }) => {
     await page.goto('my-gear/');
     const status = page.getByRole('status');
     const add = async (brand: string) => {
-      await page.getByLabel('Brand').fill(brand);
+      await page.getByRole('textbox', { name: 'Brand' }).fill(brand);
       await page.keyboard.press('Enter');
     };
     await add('Acme');

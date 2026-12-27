@@ -86,7 +86,7 @@ test.describe(() => {
   });
 });
 
-test('the card leads to the photo of the label, and the slider agrees which one it is', async ({
+test('the card leads to the photo of the label, and the slider agrees which one it is @webkit', async ({
   page,
 }) => {
   await page.goto('recalls/1/');

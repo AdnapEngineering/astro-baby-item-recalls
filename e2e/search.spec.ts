@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
-import { blockIndex, COVERAGE, expect, scan, test, warningsLink } from './helpers';
+import { blockIndex, COVERAGE, expect, scan, searchBox, test, warningsLink } from './helpers';
 
-test('search is keyboard operable and announces results without moving focus', async ({ page }) => {
+test('search is keyboard operable and announces results without moving focus @webkit', async ({
+  page,
+}) => {
   await page.goto('recalls/?q=AC-123');
-  const search = page.getByRole('searchbox');
+  const search = searchBox(page);
   await expect(search).toHaveValue('AC-123');
   await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
   await search.focus();
@@ -34,7 +36,7 @@ test('search is keyboard operable and announces results without moving focus', a
 test('typing shows each count at once but announces only the last', async ({ page }) => {
   await page.goto('recalls/');
   const status = page.getByRole('status');
-  await expect(page.getByRole('searchbox')).toBeEnabled();
+  await expect(searchBox(page)).toBeEnabled();
   await status.evaluate(region => {
     const heard: string[] = [];
     Object.assign(window, { heard });
@@ -44,7 +46,7 @@ test('typing shows each count at once but announces only the last', async ({ pag
       subtree: true,
     });
   });
-  await page.getByRole('searchbox').pressSequentially('no-such-product', { delay: 80 });
+  await searchBox(page).pressSequentially('no-such-product', { delay: 80 });
   // On screen before it is announced.
   await expect(
     page.getByRole('heading', { name: '0 results for “no-such-product”' })
@@ -59,7 +61,7 @@ test('slow typing is not talked over, and the finished search is always announce
   page,
 }) => {
   await page.goto('recalls/');
-  const search = page.getByRole('searchbox');
+  const search = searchBox(page);
   const status = page.getByRole('status');
   await expect(search).toBeEnabled();
   await expect(status).toHaveText('4 recalls, newest first.');
@@ -79,7 +81,7 @@ test('slow typing is not talked over, and the finished search is always announce
   await expect(status).toHaveText('0 results for zzzzz.');
 });
 
-test('search shows the first page and reveals more on request, moving focus to the new rows', async ({
+test('search shows the first page and reveals more on request, moving focus to the new rows @webkit', async ({
   page,
 }) => {
   await page.goto('recalls/');
@@ -102,7 +104,9 @@ test('search shows the first page and reveals more on request, moving focus to t
 const filterFields = (page: Page) =>
   page.getByRole('search', { name: 'Search recalls' }).getByRole('combobox');
 
-test('on a phone the filters fold away, so results start on the first screen', async ({ page }) => {
+test('on a phone the filters fold away, so results start on the first screen @webkit', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('recalls/?q=AC-123');
   await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
@@ -112,7 +116,7 @@ test('on a phone the filters fold away, so results start on the first screen', a
 
   // At the reflow width, from the keyboard.
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.getByRole('searchbox').focus();
+  await searchBox(page).focus();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   const filters = page.getByRole('button', { name: /^Filters/ });
@@ -141,7 +145,7 @@ test('a recall links back to the search or list it was opened from', async ({ pa
   // Exact: the arrow is decoration, and a screen reader should not read it out.
   const back = page.getByRole('link', { name: 'Back to results', exact: true });
   await page.goto('recalls/');
-  await page.getByRole('searchbox').fill('acme');
+  await searchBox(page).fill('acme');
   await page.getByRole('combobox', { name: 'Hazard' }).selectOption('entrapment');
   await page.getByRole('link', { name: 'Acme Convertible Crib' }).click();
   await back.click();
@@ -192,7 +196,7 @@ test('remedy filter is shareable, combinable, and removable', async ({ page }) =
   await expect(page).toHaveURL(/[?&]remedy=repair\b/);
   await page.getByRole('button', { name: 'Remove filter Remedy: Repair' }).click();
   await expect(page).not.toHaveURL(/remedy=/);
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(searchBox(page)).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('1 result for AC123.');
   await remedy.selectOption('Refund');
   await page.getByRole('combobox', { name: 'Hazard' }).selectOption('fall');
@@ -224,7 +228,7 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
     'href',
     '/astro-baby-item-recalls/hazards/'
   );
-  await expect(page.getByRole('searchbox')).toBeDisabled();
+  await expect(searchBox(page)).toBeDisabled();
   const filters = filterFields(page);
   await expect(filters).toHaveCount(3);
   for (const filter of await filters.all()) await expect(filter).toBeDisabled();
@@ -249,7 +253,7 @@ test('a filtered search that cannot load says so, shows no rows, and can be retr
   unblock();
   await page.keyboard.press('Enter');
   await expect(alert).toHaveCount(0);
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(searchBox(page)).toBeFocused();
   await expect(status).toHaveText('0 results for Bobo.');
   await page.getByRole('button', { name: 'Remove filter Remedy: Refund' }).click();
   await expect(status).toHaveText('1 result for Bobo.');
@@ -271,13 +275,13 @@ test('a recall list that never arrives can be asked for again', async ({ page })
   await expect(alert).toContainText('The recall list is taking a long time to load.');
   await expect(alert.getByRole('link', { name: 'by product' })).toBeVisible();
   // It may still arrive, so what is being searched for can be changed meanwhile.
-  await expect(page.getByRole('searchbox')).toBeEnabled();
+  await expect(searchBox(page)).toBeEnabled();
   expect((await scan(page)).violations).toEqual([]);
 
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: '1 result for “Bobo”' })).toBeVisible();
   await expect(alert).toHaveCount(0);
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(searchBox(page)).toBeFocused();
   expect(requests).toBe(2);
   // Nothing is left waiting that could offer it again.
   await page.clock.fastForward(20_000);
@@ -312,7 +316,7 @@ test('an unfiltered list that cannot load the rest says how much it shows', asyn
   await expect(page.getByRole('status')).toHaveText(
     'Showing the newest 1 of 4 recalls; search is unavailable.'
   );
-  await expect(page.getByRole('searchbox')).toBeDisabled();
+  await expect(searchBox(page)).toBeDisabled();
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('main').getByRole('listitem')).toBeVisible();
 });
@@ -325,16 +329,16 @@ test('active filters show as chips that can be removed one at a time or all at o
   await expect(page.getByRole('status')).toHaveText('1 result for acme.');
   await chips.getByRole('button', { name: 'Remove filter Hazard: Entrapment' }).click();
   await expect(page).not.toHaveURL(/hazard=/);
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(searchBox(page)).toBeFocused();
   await expect(chips.getByRole('button', { name: 'Clear all filters' })).toHaveCount(0);
 
   // The words searched for are not one of them.
   await expect(chips).toHaveCount(0);
 
-  await page.getByRole('searchbox').fill('no-such-product');
+  await searchBox(page).fill('no-such-product');
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(searchBox(page)).toBeFocused();
   expect((await scan(page)).violations).toEqual([]);
 });
 
@@ -378,7 +382,7 @@ test('a search no recall matches in full lists the closest ones, and says what t
   // The word left out searches for itself, without filters that could hide what it promised.
   await page.getByRole('button', { name: '1 recall for “stroller”' }).click();
   await expect(page).toHaveURL(/\/recalls\/\?q=stroller$/);
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(searchBox(page)).toBeFocused();
   await expect(status).toHaveText('1 result for stroller.');
 });
 
@@ -391,7 +395,7 @@ test('a search says how many results only have the words in their category', asy
     page.getByText('Closest matches first. 1 is only in a category with that name.')
   ).toBeVisible();
   // The crib alone: its category is "Cribs, bassinets & play yards".
-  await page.getByRole('searchbox').fill('acme bassinet');
+  await searchBox(page).fill('acme bassinet');
   await expect(page.getByRole('heading', { name: '1 result for “acme bassinet”' })).toBeVisible();
   await expect(page.getByText('It is only in a category with that name.')).toBeVisible();
 });
@@ -407,10 +411,10 @@ test('a typo is searched as the nearest spelling, and a word no recall has is na
     page.getByText('No recall mentions “Bobbo”, so this is the nearest spelling.')
   ).toBeVisible();
   // What was typed stays in the search box and the address.
-  await expect(page.getByRole('searchbox')).toHaveValue('Bobbo');
+  await expect(searchBox(page)).toHaveValue('Bobbo');
   await expect(page).toHaveURL(/\?q=Bobbo$/);
 
-  await page.getByRole('searchbox').fill('acme xyz-9000');
+  await searchBox(page).fill('acme xyz-9000');
   await expect(status).toHaveText('0 results for acme xyz-9000. 2 recalls match acme.');
   await expect(
     page.getByText(
@@ -439,7 +443,7 @@ test('a search that finds nothing at all says where else to look', async ({ page
 test('Search leads to the results, by button or by key', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto('recalls/');
-  const box = page.getByRole('searchbox');
+  const box = searchBox(page);
   const search = page.getByRole('button', { name: 'Search', exact: true });
   await expect(page.getByRole('heading', { name: 'Latest recalls' })).toBeVisible();
   // Nothing to look for yet, so it asks for something.
@@ -508,9 +512,13 @@ test('a search opened from a link shows no unfiltered rows and does not shift', 
     await page.evaluate(() => (window as unknown as { seen: Record<string, unknown> }).seen)
   ).toEqual({ shift: 0, newestShown: false });
 
-  // Without a filter the newest recalls show straight away.
+  // Without a filter the newest recalls show straight away. The observer sees them too, so it would
+  // have seen them above.
   await page.goto('recalls/');
   await expect(newest).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as unknown as { seen: Record<string, unknown> }).seen)
+  ).toMatchObject({ newestShown: true });
 });
 
 test('a filtered page shows its rows after a while if the search script never loads', async ({
@@ -532,7 +540,7 @@ test.describe(() => {
     page,
   }) => {
     await page.goto('recalls/');
-    await expect(page.getByRole('searchbox')).toBeHidden();
+    await expect(searchBox(page)).toBeHidden();
     // Hidden from assistive technology, so it has no role; counted because "hidden" is also true
     // of something that is not there.
     const skeleton = page.locator('.search-skeleton');
@@ -555,10 +563,10 @@ test('a search for food or formula says the FDA handles those recalls', async ({
   const notice = page.getByText('Baby food and formula recalls are not on this site.');
   await expect(notice).toBeVisible();
   expect((await scan(page)).violations).toEqual([]);
-  await page.getByRole('searchbox').fill('crib');
+  await searchBox(page).fill('crib');
   await expect(notice).toHaveCount(0);
 
-  await page.getByRole('searchbox').fill('breast pump');
+  await searchBox(page).fill('breast pump');
   await expect(
     page.getByText('Most recalls of medicine, skin products and breast pumps are not on this site.')
   ).toBeVisible();
