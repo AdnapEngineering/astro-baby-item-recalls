@@ -1,10 +1,11 @@
 ---
-import { markCodes } from '../lib/notice-sentences';
+import { markKeys } from '../lib/notice-sentences';
 import type { PagePhoto } from '../lib/recall-data';
 import type { RecallDetail } from '../lib/recall-details';
 import { labelPhoto } from '../lib/recall-images';
 import { firstContact, type UnitCheck } from '../lib/unit-check';
 import ContactText from './ContactText.astro';
+import WholeText from './WholeText.astro';
 
 // All a parent has to compare with the item in their hands, in one place. The words are the
 // notice's own, sorted but none left out, and nothing here says that an item is not included.
@@ -115,21 +116,24 @@ const [, soldLabel, soldText] = /^(sold\b(?:[a-z ]*:)?)?\s*(.*)$/is.exec(sold ??
     </ul>
   )}
 
-  {(lines.length > 0 || sold) && (
-    <ul class="divide-y divide-base-300 border-y border-base-300">
-      {lines.map(line => (
-        <li class="py-2.5">
-          {markCodes(line).map(({ text, isNumber }) =>
-            isNumber ? <b class="font-bold tabular-nums">{text}</b> : text
-          )}
-        </li>
-      ))}
-      {sold && (
-        <li class="py-2.5">
-          <span class="font-semibold">{soldLabel ?? 'Sold:'}</span> {soldText}
-        </li>
+  {/* One paragraph, as in the notice: most have two sentences here, too few for a list. */}
+  {lines.length > 0 && (
+    <p class="text-pretty">
+      {markKeys(lines).map(({ text, isKey }) =>
+        isKey ? (
+          <b class="font-bold tabular-nums">
+            <WholeText text={text} />
+          </b>
+        ) : (
+          <WholeText text={text} />
+        )
       )}
-    </ul>
+    </p>
+  )}
+  {sold && (
+    <p class="mt-3 text-pretty">
+      <span class="font-semibold">{soldLabel ?? 'Sold:'}</span> <WholeText text={soldText!} />
+    </p>
   )}
 
   {state !== 'long' && check.lists.length > 0 && (
@@ -174,7 +178,9 @@ const [, soldLabel, soldText] = /^(sold\b(?:[a-z ]*:)?)?\s*(.*)$/is.exec(sold ??
       <p class="mt-1 text-sm text-base-content/80">
         Read this too. It can hold details that matter.
       </p>
-      <p class="mt-1">{check.rest}</p>
+      <p class="mt-1 text-pretty">
+        <WholeText text={check.rest} />
+      </p>
     </>
   )}
 </section>

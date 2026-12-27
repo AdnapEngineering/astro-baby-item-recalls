@@ -54,11 +54,13 @@ test.describe(() => {
     // Without JavaScript, as it is all in the page.
     await page.goto('recalls/1/');
     const card = unitCheck(page);
-    await expect(card.getByRole('listitem')).toHaveText([
-      'Compare the model number on the crib label with AC-123 before use.',
-      'Only cribs without a QC2026 sticker are included in this recall.',
+    // The picked sentences run on as one paragraph, spaced as in the notice.
+    for (const words of [
+      'Compare the model number on the crib label with AC-123 before use. Only cribs without a QC2026 sticker are included in this recall.',
       'Sold: Acme stores nationwide from May 2025 to June 2026 for about $200.',
-    ]);
+    ])
+      await expect(card.getByRole('paragraph').getByText(words, { exact: true })).toBeVisible();
+    await expect(card.getByRole('list')).toHaveCount(0);
     // Bold is for the number to look for, so not for one that the recalled cribs do not have.
     await expect(card.getByText('AC-123', { exact: true })).toHaveCSS('font-weight', '700');
     await expect(card.getByText('QC2026')).toHaveCSS('font-weight', '400');
