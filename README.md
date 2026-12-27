@@ -6,7 +6,7 @@ Check whether a crib, car seat, toy or anything else you own for a child has bee
 
 ![The home page on a computer: search beside a photo of a family, then three numbered steps for checking a product](docs/home-wide.webp)
 
-![Three phone screens: the home page, headed "Check your child's gear for recalls", search results for "high chair", and a stroller recall that starts with what to do](docs/screens.webp)
+![Three phone screens: the home page, headed "Check your child's gear for recalls", search results for "high chair", and a high chair recall that opens with "Is yours included?", its model number in bold](docs/screens.webp)
 
 ## Why I built it
 
@@ -39,7 +39,7 @@ Search runs in the browser on one file, so there's no server to look after. [PLA
 
 **Built with** Astro, React, TypeScript, Tailwind, daisyUI, Turso (SQLite), Drizzle and Zod.
 
-**Tested with** more than 500 unit tests (Vitest) and more than 80 browser tests (Playwright), which include accessibility scans with axe. They run on every pull request, and again before new code goes live.
+**Tested with** more than 700 unit tests (Vitest) and more than 100 browser tests (Playwright), which include accessibility scans with axe. They run on every pull request, and again before new code goes live.
 
 ## Run it
 
