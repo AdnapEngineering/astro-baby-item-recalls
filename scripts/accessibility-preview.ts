@@ -176,7 +176,16 @@ try {
   // it running on the port after the tests.
   server = spawn(
     'npm',
-    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4322', '--ignore-lock'],
+    [
+      'run',
+      'preview',
+      '--',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      process.env.E2E_PORT || '4322',
+      '--ignore-lock',
+    ],
     { stdio: 'inherit' }
   );
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {

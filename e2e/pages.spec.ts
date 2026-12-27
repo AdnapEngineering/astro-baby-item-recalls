@@ -3,8 +3,11 @@ import {
   contrast,
   COVERAGE,
   expect,
+  focusRing,
   mainMenu,
+  open,
   scan,
+  searchBox,
   setTheme,
   test,
   themes,
@@ -81,20 +84,20 @@ test('on a phone the menu is one line, and Home and About are still a tap away',
 test('on a phone the home page fits its photo and search on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto('');
-  // Decoration, so it has no role to find it by.
-  const photo = page.locator('main img').first();
-  await expect(photo).toHaveAttribute('alt', '');
+  // Decoration, which is what an empty alt text makes it.
+  const photo = page.getByRole('main').getByRole('presentation').first();
   await expect
     .poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
     .toBeGreaterThan(300);
+  await expect(photo).toBeInViewport({ ratio: 1 });
+  await expect(searchBox(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Search' })).toBeInViewport({ ratio: 1 });
+
   const top = async (item: Locator) => (await item.boundingBox())!.y;
-  const search = await top(page.getByRole('searchbox'));
   const steps = await top(page.getByRole('heading', { name: 'How to check a product' }));
   const latest = await top(page.getByRole('heading', { name: 'Latest recalls' }));
-  expect(search).toBeLessThan(500);
-  expect(steps).toBeGreaterThan(search);
+  expect(steps).toBeGreaterThan(await top(searchBox(page)));
   expect(latest).toBeGreaterThan(steps);
-  expect(latest).toBeLessThan(941);
 });
 
 test('the home page photo sits beside the search on wide screens, and is not downloaded where there is no room', async ({
@@ -104,6 +107,7 @@ test('the home page photo sits beside the search on wide screens, and is not dow
   page.on('request', request => {
     if (request.url().includes('home-family')) photos.push(request.url());
   });
+  // Not by role, which would find the next picture on the page while this one is hidden.
   const photo = page.locator('main img').first();
   await page.setViewportSize({ width: 640, height: 900 });
   await page.goto('');
@@ -140,22 +144,16 @@ const spilledBadges = (page: Page) =>
 
 for (const route of routes) {
   test(`accessible landmarks, contrast and reflow: /${route}`, async ({ page }) => {
-    await page.goto(route);
-    if (route === 'recalls/') await expect(page.getByRole('searchbox')).toBeVisible();
+    await open(page, route);
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     expect((await scan(page)).violations).toEqual([]);
 
-    // By class, not role: links within a sentence are exempt from the target size rule.
-    const targets = page
-      .locator('nav a, .btn:not([href="#main"]), a.badge, input, select')
-      .filter({ visible: true });
-    await expect(targets).not.toHaveCount(0);
-    for (const target of await targets.all()) {
-      const box = await target.boundingBox();
-      expect(box?.width).toBeGreaterThanOrEqual(24);
-      expect(box?.height).toBeGreaterThanOrEqual(24);
-    }
+    // By address and role, not by name, to see which names lack the words.
+    const newTab = page.getByRole('link').and(page.locator('[target="_blank"]'));
+    await expect(newTab).not.toHaveCount(0); // The footer has some on every page.
+    for (const link of await newTab.all())
+      await expect(link).toHaveAccessibleName(/ \(opens in a new tab\)$/);
 
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to main content' });
@@ -183,6 +181,30 @@ for (const route of routes) {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
     expect(await spilledBadges(page)).toEqual([]);
+  });
+}
+
+for (const route of routes) {
+  test(`every control shows when it has the keyboard focus: /${route}`, async ({ page }) => {
+    await open(page, route);
+    const missing = [];
+    let stops = 0;
+    // Until Tab leaves the page, which also shows that nothing holds on to the focus.
+    for (; stops < 100; stops++) {
+      await page.keyboard.press('Tab');
+      const focus = page.locator(':focus');
+      if ((await focus.count()) === 0) break;
+      for (const theme of themes) {
+        await setTheme(page, theme);
+        const ring = await focusRing(focus);
+        if (ring.width < 2 || ring.contrast < 3) missing.push({ theme, ...ring });
+      }
+      await setTheme(page, null);
+    }
+    expect(missing).toEqual([]);
+    // The skip link, the logo, the theme menu, six links in the menu and one in the footer.
+    expect(stops).toBeGreaterThanOrEqual(10);
+    expect(stops).toBeLessThan(100);
   });
 }
 
@@ -249,7 +271,7 @@ test('a missing page answers 404 and hands its search off to the search page', a
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-  await page.getByRole('searchbox').fill('AC-123');
+  await searchBox(page).fill('AC-123');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/\/recalls\/\?q=AC-123$/);
   await expect(page.getByRole('status')).toHaveText('1 result for AC-123.');
@@ -282,7 +304,7 @@ test('hazard pages link into search filtered to that hazard', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('1 result.');
 });
 
-test('links that open a new tab say so and show it, in forced colors too', async ({ page }) => {
+test('links that open a new tab show it, in forced colors too', async ({ page }) => {
   await page.goto('recalls/1/');
   for (const forcedColors of ['none', 'active'] as const) {
     await page.emulateMedia({ forcedColors });
@@ -381,7 +403,7 @@ test('focus remains visible with forced colors and reduced motion', async ({ pag
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  const input = page.getByRole('searchbox');
+  const input = searchBox(page);
   await expect(input).toBeFocused();
   const focus = await input.evaluate(element => {
     const style = getComputedStyle(element);

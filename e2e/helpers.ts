@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
-export { expect } from '@playwright/test';
+export { expect };
 
 /**
  * Playwright's test, on the day of the fixture's last update. By a later one every page says that its
@@ -88,28 +88,58 @@ export async function scan(page: Page) {
   };
 }
 
-/** The contrast of an element's text, or its placeholder's, with what is behind it. */
-export const contrast = (locator: Locator, pseudo?: string) =>
-  locator.evaluate((element, pseudo) => {
-    // Painted on a canvas, to get any colour format as RGB and see-through ones over what is behind.
-    const paint = document.createElement('canvas').getContext('2d')!;
-    const luminance = (...layers: string[]) => {
-      for (const layer of layers) {
-        paint.fillStyle = layer;
-        paint.fillRect(0, 0, 1, 1);
-      }
-      const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map(value =>
-        value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4
+/** The contrast of one of an element's colours with what is behind that: the element's own background, or
+ * for something drawn outside it, the background around it. */
+const contrastOf = (
+  locator: Locator,
+  {
+    property = 'color',
+    pseudo,
+    outside = false,
+  }: { property?: string; pseudo?: string; outside?: boolean }
+) =>
+  locator.evaluate(
+    (element, { property, pseudo, outside }) => {
+      // Painted on a canvas, to get any colour format as RGB and see-through ones over what is behind.
+      const paint = document.createElement('canvas').getContext('2d')!;
+      const luminance = (...layers: string[]) => {
+        for (const layer of layers) {
+          paint.fillStyle = layer;
+          paint.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map(value =>
+          value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4
+        );
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const surfaces: string[] = [];
+      for (let box = outside ? element.parentElement : element; box; box = box.parentElement)
+        surfaces.unshift(getComputedStyle(box).backgroundColor);
+      const behind = luminance(...surfaces);
+      const front = luminance(
+        ...surfaces,
+        getComputedStyle(element, pseudo).getPropertyValue(property)
       );
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      return (Math.max(behind, front) + 0.05) / (Math.min(behind, front) + 0.05);
+    },
+    { property, pseudo, outside }
+  );
+
+/** The contrast of an element's text, or its placeholder's, with what is behind it. */
+export const contrast = (locator: Locator, pseudo?: string) => contrastOf(locator, { pseudo });
+
+/** The outline of the element with the focus: its width, 0 if there is none, and its contrast with
+ * the page around the element. */
+export const focusRing = async (locator: Locator) => ({
+  ...(await locator.evaluate(element => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(element);
+    return {
+      control: element.outerHTML.slice(0, 120),
+      width: outlineStyle === 'none' ? 0 : parseFloat(outlineWidth),
     };
-    const surfaces: string[] = [];
-    for (let box: Element | null = element; box; box = box.parentElement)
-      surfaces.unshift(getComputedStyle(box).backgroundColor);
-    const behind = luminance(...surfaces);
-    const text = luminance(...surfaces, getComputedStyle(element, pseudo).color);
-    return (Math.max(behind, text) + 0.05) / (Math.min(behind, text) + 0.05);
-  }, pseudo);
+  })),
+  contrast: await contrastOf(locator, { property: 'outline-color', outside: true }),
+});
 
 // The fixture's other CPSC recall is of January 2024, too long before to count as covered.
 export const COVERAGE =
@@ -147,3 +177,15 @@ export async function smallOriginals(page: Page) {
  */
 export const photoCount = (dialog: Locator, text: string) =>
   dialog.getByText(text, { exact: true }).last();
+
+/** The search field, by the label that screen readers read out. The same on every page that has one. */
+export const searchBox = (page: Page) =>
+  page.getByRole('searchbox', { name: 'Search by product, brand, or store', exact: true });
+
+/** Opens a page and waits for its form, where that appears only once its script has run. */
+export async function open(page: Page, route: string) {
+  await page.goto(route);
+  if (route === 'recalls/') await expect(searchBox(page)).toBeVisible();
+  if (route === 'my-gear/')
+    await expect(page.getByRole('textbox', { name: 'Brand' })).toBeVisible();
+}

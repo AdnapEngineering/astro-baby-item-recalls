@@ -85,7 +85,7 @@ test.describe('on a phone', () => {
   });
 });
 
-test('photo slider moves between photos by button and keeps focus at the ends', async ({
+test('photo slider moves between photos by button and keeps focus at the ends @webkit', async ({
   page,
 }) => {
   await page.goto('recalls/1/');
@@ -239,7 +239,9 @@ test('pressing a spot on the full size photo zooms in on it', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
 });
 
-test('full size steps through the photos and closes on the one last viewed', async ({ page }) => {
+test('full size steps through the photos and closes on the one last viewed @webkit', async ({
+  page,
+}) => {
   await smallOriginals(page);
   await page.goto('recalls/1/');
   const open = page.getByRole('button', { name: 'View full size' });
@@ -302,7 +304,8 @@ test('the photo viewer announces a new photo in one message, and nothing on open
 }) => {
   await smallOriginals(page);
   await page.goto('recalls/1/');
-  const dialog = page.locator('dialog');
+  // Closed at first, when it is hidden from everyone.
+  const dialog = page.getByRole('dialog', { includeHidden: true });
   type Change = { live: boolean; text: string; at: number };
   // When each text changed. Orca drops a change within 0.1 s of another one.
   await dialog.evaluate(viewer => {

@@ -1,4 +1,4 @@
-import { expect, test } from './helpers';
+import { expect, searchBox, test } from './helpers';
 
 test('the search page preloads its index and downloads it once', async ({ page }) => {
   const requests: string[] = [];
@@ -20,7 +20,7 @@ test('the search page preloads its index and downloads it once', async ({ page }
 
 test('the search page preloads every script its island uses', async ({ page }) => {
   await page.goto('recalls/');
-  await expect(page.getByRole('searchbox')).toBeVisible();
+  await expect(searchBox(page)).toBeVisible();
   const { preloaded, loaded } = await page.evaluate(() => ({
     preloaded: [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
       link => link.href
@@ -38,30 +38,32 @@ test('the search page preloads every script its island uses', async ({ page }) =
   expect(loaded.filter(url => !preloaded.includes(url) && !pageScripts.includes(url))).toEqual([]);
 });
 
-test('the search island script carries no zod or keyword tables', async ({ page, request }) => {
-  // Walks the island's chunk and every chunk it imports. Any value import that reaches
-  // recalls.ts, from any module the island uses, brings zod with it.
-  await page.goto('recalls/');
-  const entry = await page.locator('astro-island').getAttribute('component-url');
-  const seen = new Set<string>();
-  const queue = [new URL(entry!, page.url()).href];
-  let code = '';
-  while (queue.length) {
-    const url = queue.pop()!;
-    if (seen.has(url)) continue;
-    seen.add(url);
-    const text = await (await request.get(url)).text();
-    code += text;
-    // Static (from "./x"), side-effect (import "./x") and dynamic (import("./x")) imports.
-    for (const [, spec] of text.matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) {
-      queue.push(new URL(spec, url).href);
+for (const route of ['recalls/', 'my-gear/']) {
+  test(`the script of ${route} carries no zod or keyword tables`, async ({ page, request }) => {
+    // Walks the island's chunk and every chunk it imports. Any value import that reaches
+    // recalls.ts, from any module the island uses, brings zod with it.
+    await page.goto(route);
+    const entry = await page.locator('astro-island').getAttribute('component-url');
+    const seen = new Set<string>();
+    const queue = [new URL(entry!, page.url()).href];
+    let code = '';
+    while (queue.length) {
+      const url = queue.pop()!;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const text = await (await request.get(url)).text();
+      code += text;
+      // Static (from "./x"), side-effect (import "./x") and dynamic (import("./x")) imports.
+      for (const [, spec] of text.matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) {
+        queue.push(new URL(spec, url).href);
+      }
     }
-  }
-  expect(seen.size).toBeGreaterThan(1);
-  // Minified names change, so match zod internals and a keyword from the tables, one that search has
-  // no other name for.
-  expect(code).not.toMatch(/_zod|ZodError|positioning/);
-});
+    expect(seen.size).toBeGreaterThan(1);
+    // Minified names change, so match zod internals and a keyword from the tables, one that search has
+    // no other name for.
+    expect(code).not.toMatch(/_zod|ZodError|positioning/);
+  });
+}
 
 test('hovering a recall prefetches its page, on static lists and in search results', async ({
   page,
@@ -75,7 +77,7 @@ test('hovering a recall prefetches its page, on static lists and in search resul
   // by watching the page. The first page holds only recall 1 (the fixture's page size is 1),
   // so recall 2's row is new.
   await page.goto('recalls/');
-  await page.getByRole('searchbox').fill('Bobo');
+  await searchBox(page).fill('Bobo');
   await expect(page.getByRole('status')).toHaveText('1 result for Bobo.');
   prefetched = page.waitForRequest(request => request.url().endsWith('/recalls/2/'));
   await page.getByRole('link', { name: /^Bobo recalls/ }).hover();
