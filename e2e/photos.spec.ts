@@ -366,6 +366,40 @@ test('quick presses on Next each move one photo', async ({ page }) => {
   await expect(page.getByText('Photo 3 of 3').filter({ visible: true })).toHaveCount(1);
 });
 
+test('Next, Next and Previous in quick succession end on the second photo', async ({ page }) => {
+  await page.goto('recalls/1/');
+  const slider = page.getByRole('region', { name: 'Product photos' });
+  await expect(slider.getByRole('button', { name: 'Next photo' })).toBeVisible();
+  // The second press comes as the first photo arrives, which may be before or after the browser says
+  // that its scrolling has ended, so it is tried a few times. The third comes halfway to the last.
+  const ends = await slider.evaluate(async region => {
+    const find = (part: string) => region.querySelector<HTMLElement>(`[data-${part}]`)!;
+    const [track, next, previous] = [find('track'), find('next'), find('prev')];
+    const passes = (part: number) =>
+      new Promise<void>(resolve => {
+        // Looks between frames as well, when a real press can come too.
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () =>
+          track.scrollLeft >= track.clientWidth * part - 1 ? resolve() : port2.postMessage(0);
+        port2.postMessage(0);
+      });
+    const ends = [];
+    for (let i = 0; i < 8; i++) {
+      next.click();
+      await passes(1);
+      next.click();
+      await passes(1.6);
+      previous.click();
+      await new Promise(resolve => setTimeout(resolve, 900));
+      ends.push(find('counter').textContent);
+      find('thumb="0"').click();
+      await new Promise(resolve => setTimeout(resolve, 900));
+    }
+    return ends;
+  });
+  expect(ends).toEqual(Array(8).fill('Photo 2 of 3'));
+});
+
 test('a press on Next counts even when the page freezes for a moment on the way', async ({
   page,
 }) => {
