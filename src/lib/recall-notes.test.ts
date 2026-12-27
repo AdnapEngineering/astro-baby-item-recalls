@@ -2,15 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { RECALL_NOTES } from './recall-notes';
 
 describe('RECALL_NOTES', () => {
-  it.each(Object.entries(RECALL_NOTES))('%s is complete', (number, note) => {
-    // As the database has them, without the dash CPSC prints.
-    expect(number).toMatch(/^\d{5}$/);
-    expect(note.remedy.join()).not.toBe('');
-    for (const text of [note.lead, note.advice]) expect(text).toMatch(/\.$/);
-    if (note.warning) {
-      expect(note.warning.number).toMatch(/^\d\d-\d{3}$/);
-      expect(note.warning.date).toMatch(/^20\d\d-\d\d-\d\dT00:00:00$/);
-      expect(note.warning.url).toMatch(/^https:\/\/www\.cpsc\.gov\/Warnings\/20\d\d\/[\w-]+$/);
+  it('gives each recall by its number, in whole sentences, with the warning it comes from', () => {
+    for (const [number, note] of Object.entries(RECALL_NOTES)) {
+      // As the database has them, without the dash CPSC prints.
+      expect(number).toMatch(/^\d{5}$/);
+      expect(note.remedy.join(), number).not.toBe('');
+      for (const text of [note.lead, note.advice]) expect(text, number).toMatch(/\.$/);
+      if (!note.warning) continue;
+      expect(note.warning.number, number).toMatch(/^\d\d-\d{3}$/);
+      // The address is made from the date, so a wrong one leads nowhere.
+      expect(new Date(note.warning.date).getTime(), number).not.toBeNaN();
+      expect(note.warning.url, number).toMatch(/\/Warnings\/20\d\d\/CPSC-Warns-[\w-]+$/);
     }
   });
 

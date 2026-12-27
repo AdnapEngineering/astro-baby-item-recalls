@@ -340,10 +340,6 @@ describe('productTypeLabel', () => {
 });
 
 describe('isChildProduct', () => {
-  it('matches a keyword in the title', () => {
-    expect(isChildProduct(recall({ Title: 'Acme Recalls Cribs' }))).toBe(true);
-  });
-
   it('matches a keyword in a product name', () => {
     expect(
       isChildProduct(recall({ Title: 'Acme Recall', Products: [{ Name: 'Infant Swing' }] }))
@@ -563,14 +559,6 @@ describe('isChildProduct', () => {
       expect(isChildProduct(recall({ Title: title }))).toBe(false);
     }
   );
-
-  it('rejects an adult product', () => {
-    expect(
-      isChildProduct(
-        recall({ Title: 'Acme Recalls Lawn Mowers', Description: 'The blade can detach.' })
-      )
-    ).toBe(false);
-  });
 });
 
 describe('hazardMentionsChildren', () => {

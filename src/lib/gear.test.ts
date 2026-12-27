@@ -10,10 +10,9 @@ import {
   parseGear,
   visit,
 } from './gear';
-import type { SearchEntry } from './search';
+import { searchEntry } from './test-recalls';
 
-const entry = (title: string) =>
-  ({ title, text: '', hazardTags: [], productTypes: [] }) as unknown as SearchEntry;
+const entry = (title: string) => searchEntry({ title });
 
 const SNUGRIDE = entry("Graco Children's Products, Inc. recalls Graco Snugride car seats AC-123");
 const GRACO_SWING = entry('Graco recalls Glider infant swings, sold for $35');
