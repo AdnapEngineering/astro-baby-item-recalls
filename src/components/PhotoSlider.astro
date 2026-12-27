@@ -452,16 +452,22 @@ const many = photos.length > 1;
     if (lightboxStage) new ResizeObserver(redraw).observe(lightboxStage);
 
     if (count > 1) {
-      track.addEventListener(
-        'scroll',
-        () => {
-          requestAnimationFrame(update);
-          // Once it comes to rest, wherever a swipe left it is the place to count from.
-          window.clearTimeout(settle);
-          settle = window.setTimeout(() => (target = current()), 150);
-        },
-        { passive: true }
-      );
+      track.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
+      // Once it comes to rest, wherever a swipe left it is the place to count from. Safari before
+      // 26.2 does not say when that is, so there a pause in the scrolling has to do. A pause can also
+      // be a slow phone halfway to the next photo, where counting again loses a press on Next.
+      const rest = () => (target = current());
+      if ('onscrollend' in window) track.addEventListener('scrollend', rest);
+      else {
+        track.addEventListener(
+          'scroll',
+          () => {
+            window.clearTimeout(settle);
+            settle = window.setTimeout(rest, 150);
+          },
+          { passive: true }
+        );
+      }
       if (thumbsWrap) thumbsWrap.hidden = false;
     }
 

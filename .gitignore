@@ -5,6 +5,7 @@ public/thumbs/
 public/photos/
 test-results/
 playwright-report/
+.vitest/
 
 # local SQLite database
 data/
