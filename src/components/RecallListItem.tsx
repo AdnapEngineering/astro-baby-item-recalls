@@ -11,7 +11,7 @@ export default function RecallListItem({
 }: {
   recall: RecallSummary;
   /** One below the heading the list sits under, so the outline never skips a level. */
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: 2 | 3 | 4 | 5;
   /** Marks a recall the visitor has not had the chance to see before. */
   isNew?: boolean;
 }) {

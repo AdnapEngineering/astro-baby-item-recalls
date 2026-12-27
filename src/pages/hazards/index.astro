@@ -29,11 +29,14 @@ const groups = await getHazardGroups();
           <li>
             <a
               href={withBase(`/hazards/${group.slug}/`)}
-              class="tile card card-border border-base-300 bg-base-100 shadow-xs flex-row items-center justify-between gap-3 p-4"
+              class="tile card card-border border-base-300 bg-base-100 shadow-xs flex-row flex-wrap items-center justify-between gap-3 p-4"
             >
-              <span class="flex min-w-0 items-center gap-3">
+              <span class="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-3">
                 <CategoryIcon slug={group.slug} />
-                <span class="font-semibold">{group.name}</span>
+                {/* With large text on a narrow phone, this goes below the icon and the count below this. */}
+                <span class="min-w-0 flex-1 basis-20 font-semibold wrap-anywhere">
+                  {group.name}
+                </span>
               </span>
               <span class="flex shrink-0 items-center gap-2">
                 <span class="tile-count badge badge-neutral">{group.recalls.length}</span>

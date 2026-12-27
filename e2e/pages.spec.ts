@@ -208,6 +208,29 @@ for (const route of routes) {
   });
 }
 
+test('on a phone nothing runs off the page with text at twice its size', async ({ page }) => {
+  for (const route of [
+    '',
+    'about/',
+    'recalls/',
+    'recalls/1/',
+    'products/',
+    'hazards/',
+    'my-gear/#gear=Acme',
+  ]) {
+    await page.goto('no-such-page/'); // So that an address with a # loads anew.
+    await page.goto(route);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        `/${route} at ${width}px`
+      ).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 // What axe does not check: placeholders, inactive buttons, and colours that show only on hover.
 for (const theme of themes) {
   test(`placeholders, inactive buttons and hovered links are readable: ${theme}`, async ({

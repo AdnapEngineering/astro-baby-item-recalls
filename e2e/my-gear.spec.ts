@@ -16,8 +16,16 @@ test.describe('my gear', () => {
     await page.getByRole('textbox', { name: 'Model' }).fill('AC123 2024');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status')).toContainText('1 of 1 item may match a recall.');
-    await expect(page.getByText('Brand and model match')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Acme Convertible Crib' })).toBeVisible();
+    // Under the item's own heading, so that a screen reader can go from one kind of match to the next.
+    await expect(
+      page.getByRole('heading', { name: 'Brand and model match', level: 4 })
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('list', { name: 'Brand and model match' })
+        .getByRole('heading', { level: 5 })
+        .getByRole('link', { name: 'Acme Convertible Crib' })
+    ).toBeVisible();
     await expect(page.getByText('New', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Brand' })).toBeFocused();
     expect((await scan(page)).violations).toEqual([]);
@@ -197,7 +205,7 @@ test.describe('my gear', () => {
       await route.fulfill({ response, json: [...entries, ...more] });
     });
     await page.goto('my-gear/#gear=Acme%7Ccrib%7C');
-    const recalls = page.getByRole('heading', { level: 4 });
+    const recalls = page.getByRole('list', { name: 'Possible match' }).getByRole('listitem');
     await expect(recalls).toHaveCount(3);
     const all = page.getByRole('button', { name: 'Show all 5 under possible match' });
     await all.focus();

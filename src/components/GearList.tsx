@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { fdaKind } from '../lib/food';
 import {
   FIRST_VISIT_DAYS,
@@ -445,6 +445,7 @@ function MatchGroup({
 }) {
   const [all, setAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
+  const titleId = useId();
   // The button goes once pressed, so focus moves to the first recall it revealed.
   useEffect(() => {
     if (all) list.current?.children[SHOWN]?.querySelector('a')?.focus();
@@ -452,14 +453,16 @@ function MatchGroup({
   if (!recalls.length) return null;
   return (
     <div className="mt-3">
-      <p className="font-medium">{title}</p>
+      <h4 id={titleId} className="font-medium">
+        {title}
+      </h4>
       <p className="mb-2 text-sm text-base-content/80">{hint}</p>
-      <ul ref={list} className="space-y-3">
+      <ul ref={list} className="space-y-3" aria-labelledby={titleId}>
         {(all ? recalls : recalls.slice(0, SHOWN)).map(recall => (
           <RecallListItem
             key={recall.recallId}
             recall={recall}
-            headingLevel={4}
+            headingLevel={5}
             isNew={isNew(recall)}
           />
         ))}
