@@ -1,4 +1,4 @@
-import { blockIndex, COVERAGE, expect, scan, test, warningsLink } from './helpers';
+import { blockIndex, blockStorage, COVERAGE, expect, scan, test, warningsLink } from './helpers';
 
 test.describe('my gear', () => {
   const CRIB = '#gear=Acme%7Ccrib%7CAC-123';
@@ -110,6 +110,115 @@ test.describe('my gear', () => {
     await page.goto('about/');
     await page.goto('my-gear/');
     await expect(page.getByRole('heading', { level: 3 })).toHaveText('Acme AC-123 crib');
+  });
+
+  test("a shared list can be kept instead of one's own", async ({ page }) => {
+    await page.goto(`my-gear/${CRIB}`);
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Acme AC-123 crib');
+    await page.goto('about/');
+    await page.goto('my-gear/#gear=Bobo');
+    await page.getByRole('button', { name: 'Save this list here' }).click();
+    await expect(page.getByRole('region', { name: 'Shared list' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Your list (1)' })).toBeFocused();
+    await expect(page.getByRole('status')).toContainText('now the one saved on this device');
+    await page.goto('about/');
+    await page.goto('my-gear/');
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Bobo');
+  });
+
+  test('the link to the list can be copied, and says so when it cannot', async ({ page }) => {
+    await page.addInitScript(() => {
+      const copied: string[] = [];
+      Object.assign(window, { copied });
+      navigator.clipboard.writeText = async text => {
+        if (copied.push(text) > 1) throw new Error('Not allowed');
+      };
+    });
+    await page.goto(`my-gear/${CRIB}`);
+    const copy = page.getByRole('button', { name: 'Copy link to this list' });
+    await copy.click();
+    await expect(page.getByRole('status')).toContainText('Link copied.');
+    expect(
+      (await page.evaluate(() => (window as unknown as { copied: string[] }).copied))[0]
+    ).toMatch(/\/my-gear\/#gear=Acme%7Ccrib%7CAC-123$/);
+    await copy.click();
+    await expect(page.getByRole('status')).toContainText('Could not copy the link.');
+  });
+
+  test('an item is not added twice, nor to a full list, and what was typed stays', async ({
+    page,
+  }) => {
+    const brand = page.getByRole('textbox', { name: 'Brand' });
+    await page.goto('my-gear/#gear=Bobo');
+    await expect(page.getByRole('heading', { name: 'Your list (1)' })).toBeVisible();
+    await brand.fill('bobo');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText('bobo is already on your list.');
+    await expect(page.getByRole('heading', { name: 'Your list (1)' })).toBeVisible();
+    await expect(brand).toHaveValue('bobo');
+
+    const full = Array.from({ length: 50 }, (_, i) => `gear=Brand${i}`).join('&');
+    await page.goto('about/');
+    await page.goto(`my-gear/#${full}`);
+    await expect(page.getByRole('heading', { name: 'Your list (50)' })).toBeVisible();
+    await brand.fill('Acme');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await expect(page.getByRole('status')).toContainText('A list holds up to 50 items.');
+    await expect(page.getByRole('heading', { name: 'Your list (50)' })).toBeVisible();
+    await expect(brand).toHaveValue('Acme');
+    await expect(brand).toBeFocused();
+  });
+
+  test('removing one of several items moves the focus to the list and says what went', async ({
+    page,
+  }) => {
+    await page.goto(`my-gear/${CRIB}&gear=Bobo`);
+    await page.getByRole('button', { name: 'Remove Acme AC-123 crib' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Your list (1)' })).toBeFocused();
+    await expect(page.getByRole('status')).toContainText('Removed Acme AC-123 crib. 1 of 1 item');
+    await expect(page).toHaveURL(/#gear=Bobo%7C%7C$/);
+  });
+
+  test('many matches show three first, and Show all moves the focus to the fourth', async ({
+    page,
+  }) => {
+    // The fixture has one crib, so the index is answered with four more like it.
+    await page.route('**/search-index.*.json', async route => {
+      const response = await route.fetch();
+      const entries = await response.json();
+      const crib = entries.find((entry: { slug: string }) => entry.slug === '1');
+      const more = [101, 102, 103, 104].map(id => ({
+        ...crib,
+        recallId: id,
+        slug: String(id),
+        heading: { text: `Acme Crib ${id}`, more: 0 },
+      }));
+      await route.fulfill({ response, json: [...entries, ...more] });
+    });
+    await page.goto('my-gear/#gear=Acme%7Ccrib%7C');
+    const recalls = page.getByRole('heading', { level: 4 });
+    await expect(recalls).toHaveCount(3);
+    const all = page.getByRole('button', { name: 'Show all 5 under possible match' });
+    await all.focus();
+    await page.keyboard.press('Enter');
+    await expect(recalls).toHaveCount(5);
+    await expect(all).toHaveCount(0);
+    await expect(recalls.nth(3).getByRole('link')).toBeFocused();
+  });
+
+  test('works when the browser blocks storage', async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
+    await blockStorage(page);
+    await page.goto('my-gear/');
+    await page.getByRole('textbox', { name: 'Brand' }).fill('Bobo');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText('Added Bobo. 1 of 1 item may match');
+    // The address holds the list, so it is still there after a reload.
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText('Bobo');
+    expect(errors).toEqual([]);
   });
 
   test('a list that could not be checked can be tried again', async ({ page }) => {

@@ -34,7 +34,9 @@ describe('readChildSeatRows', () => {
 });
 
 describe('readZippedChildSeatRows', () => {
-  it.skipIf(spawnSync('zip', ['-v']).error)('streams child-seat rows out of a zip', async () => {
+  // CI has zip, so there this fails instead of being skipped without a word.
+  const noZip = Boolean(spawnSync('zip', ['-v']).error);
+  it.skipIf(noZip && !process.env.CI)('streams child-seat rows out of a zip', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'nhtsa-test-'));
     try {
       const text = join(dir, 'FLAT_RCL_POST_2010.txt');

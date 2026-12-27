@@ -155,6 +155,23 @@ test('a recall page says where the numbers are when the notice leaves them out',
   await expect(unitCheck(page).getByRole('link', { name: '1-800-555-0142' })).toBeVisible();
 });
 
+test('on a computer Copy link copies the address and says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async copied => void Object.assign(window, { copied });
+  });
+  await page.goto('recalls/1/');
+  await page.getByRole('link', { name: 'Company contact details' }).click();
+  await expect(page).toHaveURL(/#contact$/);
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  await expect(page.getByText('Recall link copied to clipboard.')).toBeAttached();
+  // Without the place on the page.
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toMatch(
+    /\/recalls\/1\/$/
+  );
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+});
+
 test('a link that cannot be copied says so on the button', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.clipboard.writeText = () => Promise.reject(new Error('Not allowed'));

@@ -189,3 +189,13 @@ export async function open(page: Page, route: string) {
   if (route === 'my-gear/')
     await expect(page.getByRole('textbox', { name: 'Brand' })).toBeVisible();
 }
+
+/** Makes the browser refuse localStorage, as some do in private windows or by a setting. */
+export const blockStorage = (page: Page) =>
+  page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });

@@ -110,6 +110,26 @@ test('photo slider moves between photos by button and keeps focus at the ends @w
   expect((await scan(page)).violations).toEqual([]);
 });
 
+test('a small photo in the strip leads to that photo, and is marked as the current one', async ({
+  page,
+}) => {
+  await page.goto('recalls/1/');
+  const slider = page.getByRole('region', { name: 'Product photos' });
+  const strip = slider.getByRole('group', { name: 'Choose a photo' });
+  const current = strip.getByRole('button').and(page.locator('[aria-current="true"]'));
+  await expect(current).toHaveAccessibleName('Show photo 1 of 3');
+  const third = strip.getByRole('button', { name: 'Show photo 3 of 3' });
+  await third.focus();
+  await page.keyboard.press('Enter');
+  await expect(slider.getByText('Photo 3 of 3')).toBeVisible();
+  await expect(current).toHaveAccessibleName('Show photo 3 of 3');
+  await expect(slider.getByRole('img', { name: /photo 3$/ })).toBeInViewport();
+  await expect(third).toBeFocused();
+  // Previous counts from there.
+  await slider.getByRole('button', { name: 'Previous photo' }).click();
+  await expect(current).toHaveAccessibleName('Show photo 2 of 3');
+});
+
 test('recall pages draw the smaller copies, and full size opens the original', async ({ page }) => {
   const requested: string[] = [];
   let releaseFirst = () => {};
