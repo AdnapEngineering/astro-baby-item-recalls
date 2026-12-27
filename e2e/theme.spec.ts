@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expect, mainMenu, ORIGINAL, setTheme, smallOriginals, test } from './helpers';
+import {
+  blockStorage,
+  expect,
+  mainMenu,
+  ORIGINAL,
+  setTheme,
+  smallOriginals,
+  test,
+} from './helpers';
 
 test.describe('theme menu', () => {
   const menu = (page: Page) => page.getByRole('combobox', { name: 'Theme' });
@@ -92,13 +100,7 @@ test.describe('theme menu', () => {
   test('still changes the page when the browser blocks storage', async ({ page }) => {
     const errors: Error[] = [];
     page.on('pageerror', error => errors.push(error));
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'localStorage', {
-        get() {
-          throw new DOMException('Blocked', 'SecurityError');
-        },
-      });
-    });
+    await blockStorage(page);
     await page.goto('about/');
     await expect(menu(page)).toHaveValue('auto');
     await menu(page).selectOption('Dark');

@@ -205,6 +205,17 @@ test('remedy filter is shareable, combinable, and removable', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('1 result for AC123.');
 });
 
+test('filters in the address that do not exist are left out', async ({ page }) => {
+  await page.goto('recalls/?hazard=zzz&type=zzz&remedy=zzz');
+  // There once the search has run, and only if it found more than one: what the page says before then
+  // is the same.
+  await expect(page.getByRole('button', { name: 'Show 1 more' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('4 recalls, newest first.');
+  for (const name of ['Product type', 'Hazard', 'Remedy'])
+    await expect(page.getByRole('combobox', { name })).toHaveValue('');
+  await expect(page.getByRole('group', { name: 'Active filters' })).toHaveCount(0);
+});
+
 test('a remedy in the address matches whatever its case', async ({ page }) => {
   await page.goto('recalls/?remedy=Refund');
   await expect(page.getByRole('combobox', { name: 'Remedy' })).toHaveValue('Refund');

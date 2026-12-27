@@ -75,6 +75,7 @@ Pages draw smaller WebP copies of CPSC's photos when `public/thumbs/` (list rows
 | `src/lib/varied-photos.ts`        | Picks photos that look different from each other for the product tiles; uses sharp                                           |
 | `src/db/migrations/`              | Hand-written SQL migrations, applied manually to an existing database                                                        |
 | `scripts/ingest.ts`               | The ingest job — fetches CPSC recalls and upserts into Turso                                                                 |
+| `scripts/ingest-window.ts`        | One window of that job: stores its children's recalls, then removes those CPSC no longer has                                 |
 | `scripts/ingest-nhtsa.ts`         | The NHTSA ingest — downloads the recalls flat file and upserts its car seat campaigns                                        |
 | `scripts/fetch-nhtsa.ts`          | Downloads the flat file with retries and streams its child-seat rows through `unzip -p`                                      |
 | `src/lib/nhtsa.ts`                | NHTSA row parsing, campaign grouping, and conversion to the CPSC record shape                                                |
